@@ -231,7 +231,7 @@ export function CommandCenter() {
 
       <footer className="pt-2 pb-4 text-center text-[11px] font-mono text-[#5B6B75]">
         {isSyntheticDev
-          ? 'synthetic_dev fixture active for layout preview — live/replay metrics bind to TARANG API.'
+          ? 'synthetic_dev fixture active for layout preview — runtime/replay metrics bind to TARANG API.'
           : 'TARANG Replay Telemetry · Values bound directly to StreamFrame & TrustEnvelope API contracts.'}
       </footer>
     </div>
