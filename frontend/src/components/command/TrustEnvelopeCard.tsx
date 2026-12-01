@@ -1,24 +1,104 @@
 import type { TrustEnvelope } from '../../api/types'
 import { formatMachineState, getUncertaintyBand } from '../../utils/modalityMeta'
 import { CheckCircleIcon, DiamondIcon, InfoIcon, ShieldIcon } from '../Icons'
+import { StatusChip, type UiVariant } from '../StatusChip'
 
 export interface TrustEnvelopeCardProps {
-  trust: TrustEnvelope
+  trust: TrustEnvelope | null
   onInspect: () => void
+  variant?: UiVariant
+  errorMessage?: string | null
 }
 
-export function TrustEnvelopeCard({ trust, onInspect }: TrustEnvelopeCardProps) {
+export function TrustEnvelopeCard({
+  trust,
+  onInspect,
+  variant,
+  errorMessage,
+}: TrustEnvelopeCardProps) {
+  const effectiveVariant: UiVariant =
+    variant ??
+    (!trust
+      ? 'empty'
+      : trust.abstained
+        ? 'abstained'
+        : trust.inferred_count > 0
+          ? 'degraded'
+          : 'healthy')
+
+  if (effectiveVariant === 'loading') {
+    return (
+      <section
+        aria-label="Trust Envelope"
+        data-variant="loading"
+        className="tarang-card p-5 h-64 animate-pulse bg-white/80 space-y-3"
+      >
+        <div className="h-4 w-36 rounded bg-[#E6E9EC]" />
+        <div className="h-10 rounded bg-[#F1F5F9]" />
+        <div className="h-20 rounded bg-[#F8FAFC]" />
+      </section>
+    )
+  }
+
+  if (effectiveVariant === 'error') {
+    return (
+      <section
+        aria-label="Trust Envelope"
+        data-variant="error"
+        className="tarang-card p-5 border-[#D64545]/45 bg-[#FEF2F2]/60 space-y-2"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#991B1B]">Trust Envelope</h3>
+          <StatusChip variant="error" />
+        </div>
+        <p className="text-xs font-mono text-[#991B1B]">
+          {errorMessage ?? 'Unable to load TrustEnvelope calibration data.'}
+        </p>
+      </section>
+    )
+  }
+
+  if (effectiveVariant === 'empty' || !trust) {
+    return (
+      <section
+        aria-label="Trust Envelope"
+        data-variant="empty"
+        className="tarang-card p-5 bg-[#F8FAFC] space-y-2"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#0F1B22]">Trust Envelope</h3>
+          <StatusChip variant="empty" />
+        </div>
+        <p className="text-xs font-mono text-[#5B6B75]">
+          No calibrated prediction envelope emitted yet.
+        </p>
+      </section>
+    )
+  }
+
   const uncertaintyBand = getUncertaintyBand(trust.uncertainty)
 
   return (
-    <section className="tarang-card p-5 space-y-4">
+    <section
+      data-variant={effectiveVariant}
+      className={`tarang-card p-5 space-y-4 ${
+        trust.abstained
+          ? 'border-slate-700'
+          : effectiveVariant === 'recovering'
+            ? 'border-[#0E7C7B]'
+            : ''
+      }`}
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-[#D7F2EA] text-[#0E7C7B] flex items-center justify-center">
             <ShieldIcon className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-[#0F1B22]">Trust Envelope</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold text-[#0F1B22]">Trust Envelope</h3>
+              <StatusChip variant={effectiveVariant} />
+            </div>
             <p className="text-xs text-[#5B6B75]">
               Epistemic uncertainty &amp; abstention shield
             </p>
@@ -46,9 +126,19 @@ export function TrustEnvelopeCard({ trust, onInspect }: TrustEnvelopeCardProps) 
         </span>
       </div>
 
+      {/* Confidence and Ensemble Uncertainty rendered as strictly separate quantities with tooltips */}
       <div className="grid grid-cols-2 gap-3 text-xs font-mono">
         <div className="rounded-xl border border-[#E6E9EC] p-3">
-          <div className="text-[10px] text-[#5B6B75] uppercase">Calibrated Conf.</div>
+          <div className="flex items-center justify-between text-[10px] text-[#5B6B75] uppercase">
+            <span>Calibrated Conf.</span>
+            <span
+              title="Calibrated max class probability after temperature scaling (separate from ensemble uncertainty)."
+              aria-label="Calibrated Confidence tooltip"
+              className="cursor-help"
+            >
+              <InfoIcon className="w-3 h-3" />
+            </span>
+          </div>
           <div className="text-lg font-bold text-[#0F1B22] mt-0.5">
             {(trust.confidence * 100).toFixed(1)}%
           </div>
@@ -58,7 +148,11 @@ export function TrustEnvelopeCard({ trust, onInspect }: TrustEnvelopeCardProps) 
         <div className="rounded-xl border border-[#E6E9EC] p-3">
           <div className="flex items-center justify-between text-[10px] text-[#5B6B75] uppercase">
             <span>Uncertainty</span>
-            <span title="Normalized ensemble predictive entropy (0.00-1.00)">
+            <span
+              title="Normalized ensemble predictive entropy (0.00-1.00), independent of confidence."
+              aria-label="Ensemble Uncertainty tooltip"
+              className="cursor-help"
+            >
               <InfoIcon className="w-3 h-3" />
             </span>
           </div>
@@ -77,6 +171,7 @@ export function TrustEnvelopeCard({ trust, onInspect }: TrustEnvelopeCardProps) 
         <span className="inline-flex items-center gap-1 text-[#B45309]">
           <DiamondIcon className="w-3 h-3" />
           {trust.inferred_count} Inferred
+          {trust.inferred_count > 0 ? ' (Ghost Channel)' : ''}
         </span>
       </div>
 

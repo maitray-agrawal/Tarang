@@ -7,24 +7,93 @@ import {
   MODALITY_META,
 } from '../../utils/modalityMeta'
 import { CheckCircleIcon, DiamondIcon } from '../Icons'
+import { StatusChip, type UiVariant } from '../StatusChip'
 
 export interface SensorHealthListProps {
   modalities: ModalityStatus[]
-  onReconnect: (modality: Modality) => void
+  onReconnect?: (modality: Modality) => void
+  variant?: UiVariant
+  errorMessage?: string | null
 }
 
 export function SensorHealthList({
   modalities,
   onReconnect,
+  variant = 'healthy',
+  errorMessage,
 }: SensorHealthListProps) {
-  return (
-    <section className="tarang-card p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+  if (variant === 'loading') {
+    return (
+      <section
+        aria-label="Sensor Health & Degradation Status"
+        data-variant="loading"
+        className="tarang-card p-5 space-y-3"
+      >
+        <div className="flex items-center justify-between">
+          <div className="h-4 w-48 rounded bg-[#E6E9EC] animate-pulse" />
+          <StatusChip variant="loading" />
+        </div>
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div key={idx} className="h-14 rounded-xl bg-[#F8FAFC] animate-pulse" />
+        ))}
+      </section>
+    )
+  }
+
+  if (variant === 'error') {
+    return (
+      <section
+        aria-label="Sensor Health & Degradation Status"
+        data-variant="error"
+        className="tarang-card p-5 border-[#D64545]/45 bg-[#FEF2F2]/60 space-y-2"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#991B1B]">
+            Sensor Health &amp; Degradation Status
+          </h3>
+          <StatusChip variant="error" />
+        </div>
+        <p className="text-xs font-mono text-[#991B1B]">
+          {errorMessage ?? 'Unable to fetch sensor health status from API.'}
+        </p>
+      </section>
+    )
+  }
+
+  if (variant === 'empty' || modalities.length === 0) {
+    return (
+      <section
+        aria-label="Sensor Health & Degradation Status"
+        data-variant="empty"
+        className="tarang-card p-5 bg-[#F8FAFC] space-y-2"
+      >
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-[#0F1B22]">
             Sensor Health &amp; Degradation Status
           </h3>
-          {/* Screen 2 fix: never label replay telemetry as "Live" */}
+          <StatusChip variant="empty" />
+        </div>
+        <p className="text-xs font-mono text-[#5B6B75]">
+          No sensor channel telemetry available for the active replay window.
+        </p>
+      </section>
+    )
+  }
+
+  return (
+    <section
+      data-variant={variant}
+      className="tarang-card p-5 space-y-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-[#0F1B22]">
+              Sensor Health &amp; Degradation Status
+            </h3>
+            {variant !== 'healthy' && <StatusChip variant={variant} />}
+          </div>
+          {/* Never label replay telemetry as "Live" */}
           <p className="text-xs font-mono text-[#5B6B75]">
             Replay physical telemetry channel validation &amp; fault diagnostics
           </p>
@@ -32,14 +101,17 @@ export function SensorHealthList({
 
         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
           {['OK', 'DEGRADED', 'FAILED', 'RECOVERING', 'CONTEXT'].map((tag) => (
-            <span key={tag} className={`px-2 py-0.5 rounded-full ${getHealthChipClasses(tag)}`}>
+            <span
+              key={tag}
+              className={`px-2 py-0.5 rounded-full ${getHealthChipClasses(tag)}`}
+            >
               {tag}
             </span>
           ))}
         </div>
       </div>
 
-      {/* Responsive flex/grid rows (Screen 3 fix: never clip via horizontal table) */}
+      {/* Responsive flex/grid rows (no horizontal-clipping table) */}
       <div role="list" aria-label="Sensor health status rows" className="space-y-2.5">
         {modalities.map((item) => {
           const meta = MODALITY_META[item.modality]
@@ -47,6 +119,7 @@ export function SensorHealthList({
           const chipLabel = getHealthChipLabel(item)
           const inferred = item.provenance === 'inferred'
           const canReconnect =
+            Boolean(onReconnect) &&
             physical &&
             (item.recovery_phase === 'failed' || item.availability === 'missing')
 
@@ -86,7 +159,6 @@ export function SensorHealthList({
               </div>
 
               <div className="flex flex-wrap items-center gap-4">
-                {/* Provenance Badge */}
                 {physical ? (
                   inferred ? (
                     <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#FFEDD5] text-[#B45309] border border-[#F5921E]/40 text-[11px] font-mono font-semibold">
@@ -105,7 +177,6 @@ export function SensorHealthList({
                   </span>
                 )}
 
-                {/* Reliability Bar */}
                 <div className="w-32">
                   <div className="flex items-center justify-between text-[11px] font-mono mb-1">
                     <span className="text-[#5B6B75]">Reliability</span>
@@ -130,7 +201,7 @@ export function SensorHealthList({
                   </div>
                 </div>
 
-                {canReconnect && (
+                {canReconnect && onReconnect ? (
                   <button
                     type="button"
                     onClick={() => onReconnect(item.modality)}
@@ -138,7 +209,7 @@ export function SensorHealthList({
                   >
                     Reconnect
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           )

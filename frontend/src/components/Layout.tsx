@@ -10,6 +10,7 @@ import {
   ShieldIcon,
   SlidersIcon,
 } from './Icons'
+import { SourceBadge } from './SourceBadge'
 import { TrustDrawer } from './TrustDrawer'
 
 const NAV_ITEMS = [
@@ -23,9 +24,14 @@ export function Layout({ children }: { children: ReactNode }) {
   const {
     connectionMode,
     isSyntheticDev,
+    dataOrigin,
     apiError,
     health,
     machines,
+    selectedMachineId,
+    setSelectedMachineId,
+    timeRange,
+    setTimeRange,
     runs,
     selectedRunId,
     setSelectedRunId,
@@ -38,10 +44,16 @@ export function Layout({ children }: { children: ReactNode }) {
     openDrawer,
   } = useTarang()
 
-  const dataOrigin = currentFrame?.data_origin ?? currentFrame?.source ?? 'replay'
-  const isLiveTelemetry = dataOrigin === 'live'
-  const machineLabel =
-    currentFrame?.machine?.id ?? machines[0]?.id ?? 'CNC MILL / VM20i'
+  const resolvedOrigin =
+    dataOrigin === 'synthetic_dev'
+      ? 'synthetic_dev'
+      : (currentFrame?.data_origin ?? currentFrame?.source ?? 'replay')
+  const isLiveTelemetry = resolvedOrigin === 'live'
+  const legacyStreamLabel = isLiveTelemetry ? 'LIVE' : 'REPLAY'
+  const machineOptions =
+    machines.length > 0
+      ? machines
+      : [{ id: selectedMachineId, spindle_rpm: 0, feed_mm_min: 0, tool: '' }]
   const alertCount = events.filter(
     (e) => e.level === 'warn' || e.level === 'error',
   ).length
@@ -156,32 +168,34 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex-1 pl-[240px] min-w-0 flex flex-col">
         {/* Sticky Top Header Bar */}
         <header className="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-md border-b border-[#E6E9EC] px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <label className="sr-only" htmlFor="machine-select">
-              Machine
-            </label>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] text-xs font-mono font-semibold text-[#0F1B22]">
-              <span id="machine-select">{machineLabel}</span>
-            </div>
-
-            {/* Stream Origin Pill: REPLAY unless explicitly 'live' */}
-            <span
-              data-testid="stream-origin-badge"
-              className={
-                isLiveTelemetry
-                  ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#D7F2EA] text-[#0E7C7B] border border-[#0E7C7B]/30'
-                  : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#FFF7ED] text-[#B45309] border border-[#F5921E]/40'
-              }
+          <div className="flex items-center gap-2.5 min-w-0">
+            <select
+              id="machine-select"
+              aria-label="Machine selector"
+              value={selectedMachineId}
+              onChange={(e) => setSelectedMachineId(e.target.value)}
+              className="h-8 max-w-[210px] rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] px-2.5 text-xs font-mono font-semibold text-[#0F1B22]"
             >
-              <span
-                className={
-                  isLiveTelemetry
-                    ? 'w-1.5 h-1.5 rounded-full bg-[#0E7C7B]'
-                    : 'w-1.5 h-1.5 rounded-full bg-[#F5921E]'
-                }
-              />
-              {isLiveTelemetry ? 'LIVE' : 'REPLAY'}
-            </span>
+              {machineOptions.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id}
+                </option>
+              ))}
+            </select>
+
+            <SourceBadge dataOrigin={resolvedOrigin} />
+            <span className="sr-only">{legacyStreamLabel}</span>
+
+            <select
+              aria-label="Time range selector"
+              value={timeRange}
+              onChange={(e) => setTimeRange(e.target.value)}
+              className="hidden md:block h-8 rounded-lg border border-[#E6E9EC] bg-white px-2 text-xs font-mono text-[#0F1B22]"
+            >
+              <option value="5m">Last 5 Min</option>
+              <option value="15m">Last 15 Min</option>
+              <option value="30m">Last 30 Min</option>
+            </select>
 
             <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-[#F1F5F9] text-[#5B6B75] border border-dashed border-[#7A8791]/50">
               Context: MTConnect Stream Active
@@ -201,7 +215,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   aria-label="Replay run selector"
                   value={selectedRunId}
                   onChange={(e) => setSelectedRunId(e.target.value)}
-                  className="h-8 max-w-[200px] rounded-lg border border-[#E6E9EC] bg-white px-2.5 text-xs font-mono text-[#0F1B22]"
+                  className="h-8 max-w-[180px] rounded-lg border border-[#E6E9EC] bg-white px-2 text-xs font-mono text-[#0F1B22]"
                 >
                   {runs.map((run) => (
                     <option key={run.run_id} value={run.run_id}>

@@ -1,14 +1,18 @@
-import { FusionDonutCard } from '../components/command/FusionDonutCard'
+import { ContextRow } from '../components/command/ContextRow'
+import { EventsList } from '../components/command/EventsList'
+import { FusionDonut } from '../components/command/FusionDonut'
 import { KPIRow } from '../components/command/KPIRow'
-import { MachineContextRow } from '../components/command/MachineContextRow'
-import { MultiModalSignalView } from '../components/command/MultiModalSignalView'
-import { QuickWhatIfCard } from '../components/command/QuickWhatIfCard'
-import { RecentReplayEventsCard } from '../components/command/RecentReplayEventsCard'
 import { SensorHealthList } from '../components/command/SensorHealthList'
+import { SignalChart } from '../components/command/SignalChart'
 import { TrustEnvelopeCard } from '../components/command/TrustEnvelopeCard'
+import { WhatIfPanel } from '../components/command/WhatIfPanel'
 import { DiamondIcon } from '../components/Icons'
+import type { UiVariant } from '../components/StatusChip'
 import { useTarang } from '../context/TarangContext'
 import type { CommandScenario } from '../fixtures/syntheticDev'
+import { useEvents } from '../hooks/useEvents'
+import { useSensorsHealth } from '../hooks/useSensorsHealth'
+import { useTrustLatest } from '../hooks/useTrustLatest'
 import { isPhysicalModality } from '../utils/modalityMeta'
 
 const SCENARIO_PILLS: Array<{ id: CommandScenario; label: string }> = [
@@ -25,7 +29,7 @@ export function CommandCenter() {
     isSyntheticDev,
     apiError,
     currentFrame,
-    events,
+    events: streamEvents,
     recoveryStatus,
     syntheticScenario,
     setSyntheticScenario,
@@ -34,6 +38,12 @@ export function CommandCenter() {
     retryConnection,
     openDrawer,
   } = useTarang()
+
+  // Dedicated REST hooks synchronize when polling fallback is active without duplicating WS loads
+  const restHooksEnabled = connectionMode === 'polling_fallback'
+  const sensorsHook = useSensorsHealth(restHooksEnabled)
+  const trustHook = useTrustLatest(restHooksEnabled)
+  const eventsHook = useEvents(50, restHooksEnabled)
 
   if (isLoading && !currentFrame) {
     return (
@@ -83,7 +93,16 @@ export function CommandCenter() {
     )
   }
 
-  const { trust, modalities, machine, signals, ghost } = currentFrame
+  const modalities =
+    restHooksEnabled && sensorsHook.data.length > 0
+      ? sensorsHook.data
+      : currentFrame.modalities
+  const trust =
+    restHooksEnabled && trustHook.data ? trustHook.data : currentFrame.trust
+  const events =
+    restHooksEnabled && eventsHook.data.length > 0 ? eventsHook.data : streamEvents
+  const { machine, signals, ghost } = currentFrame
+
   const physical = modalities.filter((m) => isPhysicalModality(m.modality))
   const recoveringModality = physical.find(
     (m) => m.recovery_phase === 'probation' || m.recovery_phase === 'restoring',
@@ -94,6 +113,16 @@ export function CommandCenter() {
   const recoveringItem = recoveringModality
     ? recoveryStatus.find((r) => r.modality === recoveringModality.modality)
     : undefined
+
+  const panelVariant: UiVariant = trust.abstained
+    ? 'abstained'
+    : recoveringModality
+      ? 'recovering'
+      : failedModality
+        ? 'failed'
+        : physical.some((m) => m.availability === 'degraded')
+          ? 'degraded'
+          : 'healthy'
 
   return (
     <div className="space-y-5">
@@ -127,7 +156,7 @@ export function CommandCenter() {
         </div>
       )}
 
-      {/* Operational State Alert Strip (Abstained / Recovering / One Modality Failed) */}
+      {/* Operational State Alert Strip */}
       {trust.abstained ? (
         <div
           role="alert"
@@ -199,33 +228,45 @@ export function CommandCenter() {
         </div>
       ) : null}
 
-      <MachineContextRow
+      <ContextRow
         machine={machine}
         runId={currentFrame.run_id}
         windowId={currentFrame.window_id}
+        variant={panelVariant}
       />
 
-      <KPIRow trust={trust} modalities={modalities} events={events} />
+      <KPIRow
+        trust={trust}
+        modalities={modalities}
+        events={events}
+        variant={panelVariant}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-5">
-          <MultiModalSignalView
+          <SignalChart
             signals={signals}
             modalities={modalities}
             ghost={ghost}
             abstained={trust.abstained}
+            variant={panelVariant}
           />
           <SensorHealthList
             modalities={modalities}
             onReconnect={(m) => void triggerReconnect(m)}
+            variant={panelVariant}
           />
         </div>
 
         <div className="lg:col-span-4 space-y-5">
-          <FusionDonutCard modalities={modalities} />
-          <TrustEnvelopeCard trust={trust} onInspect={openDrawer} />
-          <RecentReplayEventsCard events={events} />
-          <QuickWhatIfCard />
+          <FusionDonut modalities={modalities} variant={panelVariant} />
+          <TrustEnvelopeCard
+            trust={trust}
+            onInspect={openDrawer}
+            variant={panelVariant}
+          />
+          <EventsList events={events} variant={panelVariant} />
+          <WhatIfPanel variant={panelVariant} />
         </div>
       </div>
 
