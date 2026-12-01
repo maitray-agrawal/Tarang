@@ -1,0 +1,39 @@
+# ---- Brain + agent config: NEVER pushed ----
+.brain/
+.agents/
+.agent/
+AGENTS.md
+GEMINI.md
+
+# ---- Secrets ----
+.env
+.env.*
+!.env.example
+mcp_config.json
+*.pem
+
+# ---- Data and model artifacts ----
+data/raw/
+data/processed/
+*.wav
+artifacts/
+mlruns/
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ---- Node ----
+node_modules/
+dist/
+.vite/
+coverage/
+.vercel/
+
+# ---- OS / editor ----
+.DS_Store
+.idea/

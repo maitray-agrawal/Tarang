@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# main-only + local verification before any push.
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" != "refs/heads/main" ]; then
+    echo "BLOCKED: only main may be pushed (got $remote_ref)."; exit 1
+  fi
+done
+exec scripts/verify.sh --fast

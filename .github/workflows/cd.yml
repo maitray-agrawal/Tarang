@@ -1,0 +1,71 @@
+name: cd
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-backend:
+    name: deploy backend (Railway)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Skip notice
+        if: env.RAILWAY_TOKEN == ''
+        run: echo "RAILWAY_TOKEN not set - backend deploy skipped"
+      - name: Deploy
+        if: env.RAILWAY_TOKEN != '' && hashFiles('backend/Dockerfile') != ''
+        run: |
+          npm i -g @railway/cli
+          railway up --service "$RAILWAY_SERVICE" --ci
+
+  deploy-frontend:
+    name: deploy frontend (Vercel)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Skip notice
+        if: env.VERCEL_TOKEN == ''
+        run: echo "VERCEL_TOKEN not set - frontend deploy skipped"
+      - name: Deploy
+        if: env.VERCEL_TOKEN != '' && hashFiles('frontend/package.json') != ''
+        run: |
+          npm i -g vercel
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+  smoke:
+    name: smoke test
+    needs: [deploy-backend, deploy-frontend]
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip notice
+        if: env.BACKEND_URL == ''
+        run: echo "BACKEND_URL variable not set - smoke skipped"
+      - name: Smoke
+        if: env.BACKEND_URL != ''
+        run: bash scripts/smoke.sh "$BACKEND_URL" "$FRONTEND_URL"
