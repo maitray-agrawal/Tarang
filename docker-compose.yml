@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tarang}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tarang}
+      POSTGRES_DB: ${POSTGRES_DB:-tarang}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tarang} -d ${POSTGRES_DB:-tarang}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://tarang:tarang@db:5432/tarang}
+      TARANG_ENV: ${TARANG_ENV:-development}
+      MODEL_DIR: ${MODEL_DIR:-/app/artifacts/models}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      PORT: ${PORT:-8000}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
