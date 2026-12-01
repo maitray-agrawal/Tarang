@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.fft import dct
 from scipy.stats import kurtosis, skew
 
 from app.ingestion.loaders import load_mtc_df, load_wav_window, stream_acc_windows
@@ -28,6 +30,7 @@ def _safe_spectral_stats(signal: np.ndarray, sr_hz: float, prefix: str) -> dict[
             f"{prefix}_skew": np.nan,
             f"{prefix}_zcr": np.nan,
             f"{prefix}_spec_centroid_hz": np.nan,
+            f"{prefix}_spec_bandwidth_hz": np.nan,
             f"{prefix}_spec_rolloff85_hz": np.nan,
             f"{prefix}_dom_freq_hz": np.nan,
             f"{prefix}_spec_flatness": np.nan,
@@ -52,6 +55,7 @@ def _safe_spectral_stats(signal: np.ndarray, sr_hz: float, prefix: str) -> dict[
     total_pow = float(np.sum(power)) + 1e-18
 
     centroid = float(np.sum(freqs * power) / total_pow)
+    bandwidth = float(np.sqrt(np.sum(np.square(freqs - centroid) * power) / total_pow))
     dom_freq = float(freqs[int(np.argmax(power))])
     cum_pow = np.cumsum(power) / total_pow
     roll_idx = int(np.searchsorted(cum_pow, 0.85))
@@ -74,6 +78,7 @@ def _safe_spectral_stats(signal: np.ndarray, sr_hz: float, prefix: str) -> dict[
         f"{prefix}_skew": sk,
         f"{prefix}_zcr": zcr,
         f"{prefix}_spec_centroid_hz": centroid,
+        f"{prefix}_spec_bandwidth_hz": bandwidth,
         f"{prefix}_spec_rolloff85_hz": rolloff,
         f"{prefix}_dom_freq_hz": dom_freq,
         f"{prefix}_spec_flatness": flatness,
@@ -81,6 +86,57 @@ def _safe_spectral_stats(signal: np.ndarray, sr_hz: float, prefix: str) -> dict[
         f"{prefix}_band_mid_ratio": float(np.sum(power[mid_mask]) / total_pow),
         f"{prefix}_band_high_ratio": float(np.sum(power[high_mask]) / total_pow),
     }
+
+
+@lru_cache(maxsize=16)
+def _mel_filterbank(sr_hz: int, n_fft: int = 1024, n_mels: int = 40) -> np.ndarray:
+    """Build deterministic Slaney-style triangular Mel filterbank without numba overhead."""
+    f_min = 20.0
+    f_max = sr_hz * 0.5
+    mel_min = 2595.0 * np.log10(1.0 + f_min / 700.0)
+    mel_max = 2595.0 * np.log10(1.0 + f_max / 700.0)
+    mel_pts = np.linspace(mel_min, mel_max, n_mels + 2, dtype=np.float64)
+    hz_pts = 700.0 * (np.power(10.0, mel_pts / 2595.0) - 1.0)
+    fft_freqs = np.fft.rfftfreq(n_fft, d=1.0 / sr_hz)
+
+    fb = np.zeros((n_mels, len(fft_freqs)), dtype=np.float64)
+    for m in range(1, n_mels + 1):
+        f_left, f_center, f_right = hz_pts[m - 1], hz_pts[m], hz_pts[m + 1]
+        up = (fft_freqs - f_left) / max(1e-12, f_center - f_left)
+        down = (f_right - fft_freqs) / max(1e-12, f_right - f_center)
+        tri = np.maximum(0.0, np.minimum(up, down))
+        norm = 2.0 / max(1e-12, f_right - f_left)
+        fb[m - 1] = tri * norm
+    return fb
+
+
+def _extract_mfcc_stats(
+    signal: np.ndarray,
+    sr_hz: float,
+    prefix: str,
+    n_mfcc: int = 13,
+    n_fft: int = 1024,
+    hop_length: int = 512,
+) -> dict[str, float]:
+    """Compute mean 13-band MFCCs for one acoustic channel using pure NumPy/SciPy."""
+    if signal.size < 4 or sr_hz <= 0:
+        return {f"{prefix}_mfcc_{i:02d}": np.nan for i in range(1, n_mfcc + 1)}
+
+    arr = signal.astype(np.float64, copy=False)
+    arr = arr - float(np.mean(arr))
+    if arr.size < n_fft:
+        arr = np.pad(arr, (0, n_fft - arr.size), mode="constant")
+
+    n_frames = 1 + (arr.size - n_fft) // hop_length
+    idx = np.arange(n_fft)[None, :] + (np.arange(n_frames) * hop_length)[:, None]
+    frames = arr[idx] * np.hanning(n_fft)[None, :]
+    power = np.square(np.abs(np.fft.rfft(frames, axis=1)))
+    mel_bank = _mel_filterbank(int(round(sr_hz)), n_fft=n_fft, n_mels=40)
+    mel_energy = np.maximum(power @ mel_bank.T, 1e-12)
+    log_mel = np.log(mel_energy)
+    mfccs = dct(log_mel, type=2, axis=1, norm="ortho")[:, :n_mfcc]
+    mean_mfcc = np.mean(mfccs, axis=0)
+    return {f"{prefix}_mfcc_{i:02d}": float(mean_mfcc[i - 1]) for i in range(1, n_mfcc + 1)}
 
 
 def extract_vibration_features(vib_arr: np.ndarray | None, sr_hz: float) -> dict[str, float]:
@@ -100,11 +156,12 @@ def extract_vibration_features(vib_arr: np.ndarray | None, sr_hz: float) -> dict
 def extract_acoustic_features(
     wav_channels: dict[str, np.ndarray], sr_hz: float
 ) -> dict[str, float]:
-    """Extract spectral and temporal features for acoustic channels s0, s1, s2."""
+    """Extract spectral, temporal, and 13-band MFCC features for acoustic channels s0, s1, s2."""
     feats: dict[str, float] = {}
     for ch in ("s0", "s1", "s2"):
         arr = wav_channels.get(ch, np.empty(0))
         feats.update(_safe_spectral_stats(arr, sr_hz, f"aco_{ch}"))
+        feats.update(_extract_mfcc_stats(arr, sr_hz, f"aco_{ch}", n_mfcc=13))
     return feats
 
 

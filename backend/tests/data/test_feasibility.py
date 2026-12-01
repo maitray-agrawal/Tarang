@@ -209,3 +209,18 @@ def test_real_splits_parquet_and_feature_groups_if_present() -> None:
     assert not (set(fg["model_feature_columns"]) & set(fg["forbidden_columns"]))
     assert set(fg["mtconnect_leakage_audit"]["excluded_test_runs"]) == test_runs
     assert len(fg["power_linked_context_columns"]) >= 6
+
+    scaler_path = FEATURES_PATH.parent / "scaler_imi_vm20i.json"
+    if scaler_path.exists():
+        from app.preprocessing.scaler import TrainOnlyFeatureScaler
+
+        scaler = TrainOnlyFeatureScaler.load(scaler_path)
+        assert set(scaler.fit_run_ids).issubset(run_sets["train"])
+        assert not (set(scaler.fit_run_ids) & (run_sets["val"] | test_runs))
+        assert set(scaler.feature_columns) == set(fg["model_feature_columns"])
+
+    sig_path = FEATURES_PATH.parent / "signal_store_imi_vm20i.parquet"
+    if sig_path.exists():
+        sig_df = pd.read_parquet(sig_path)
+        assert not (set(sig_df["run_id"].unique()) & test_runs)
+        assert set(sig_df["split"].unique()).issubset({"train", "val"})

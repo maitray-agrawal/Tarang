@@ -16,13 +16,18 @@ from app.preprocessing.features import (
     extract_run_window_features,
     extract_vibration_features,
 )
+from app.preprocessing.scaler import TrainOnlyFeatureScaler
+from app.preprocessing.signal_store import build_dev_signal_store, build_run_signal_store
 from app.preprocessing.windowing import WindowSpec, generate_run_windows
 
 __all__ = [
     "META_COLUMNS",
     "RAW_MTC_COLUMN_PROVENANCE",
+    "TrainOnlyFeatureScaler",
     "WindowSpec",
+    "build_dev_signal_store",
     "build_feature_groups_manifest",
+    "build_run_signal_store",
     "classify_feature_column",
     "extract_acoustic_features",
     "extract_mtconnect_context_features",

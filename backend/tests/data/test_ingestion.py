@@ -241,6 +241,14 @@ def test_windowing_excludes_transition_and_extracts_features(tmp_path: Path) -> 
     ):
         assert col in feat_df.columns
     assert "current_A_mean" not in feat_df.columns
+    for ch in ("s0", "s1", "s2"):
+        assert f"aco_{ch}_spec_bandwidth_hz" in feat_df.columns
+        for k in range(1, 14):
+            assert f"aco_{ch}_mfcc_{k:02d}" in feat_df.columns
+
+    # Deterministic repeat extraction
+    feat_df_2 = extract_run_window_features(manifest, windows)
+    pd.testing.assert_frame_equal(feat_df, feat_df_2)
 
 
 def test_feature_groups_rejects_forbidden_and_tracks_power_linked(tmp_path: Path) -> None:
@@ -394,3 +402,65 @@ def test_pipeline_skips_metadata_only_runs(tmp_path: Path) -> None:
     assert len(res["validated_runs"]) == 6
     saved_splits = json.loads((out_dir / "splits.json").read_text(encoding="utf-8"))
     assert "dataset99" not in str(saved_splits)
+
+
+def test_scaler_fits_on_train_only_and_is_deterministic(tmp_path: Path) -> None:
+    from app.preprocessing.scaler import TrainOnlyFeatureScaler
+
+    train_df = pd.DataFrame(
+        {
+            "run_id": ["r1", "r1", "r2"],
+            "split": ["train", "train", "train"],
+            "f1": [1.0, 2.0, 3.0],
+            "f2": [10.0, 10.0, 10.0],
+        }
+    )
+    val_df = pd.DataFrame(
+        {"run_id": ["r3"], "split": ["val"], "f1": [1000.0], "f2": [-500.0]}
+    )
+    test_df = pd.DataFrame(
+        {"run_id": ["r4"], "split": ["test"], "f1": [9999.0], "f2": [9999.0]}
+    )
+
+    with pytest.raises(ValueError, match="Leakage guard triggered"):
+        TrainOnlyFeatureScaler.fit(pd.concat([train_df, val_df], ignore_index=True), ["f1", "f2"])
+    with pytest.raises(ValueError, match="Leakage guard triggered"):
+        TrainOnlyFeatureScaler.fit(pd.concat([train_df, test_df], ignore_index=True), ["f1", "f2"])
+
+    scaler1 = TrainOnlyFeatureScaler.fit(train_df, ["f1", "f2"])
+    scaler_path = tmp_path / "scaler.json"
+    scaler1.save(scaler_path)
+    scaler2 = TrainOnlyFeatureScaler.load(scaler_path)
+
+    assert scaler1.config_hash == scaler2.config_hash
+    assert scaler1.stds["f2"] == 1.0  # constant column guarded
+    arr_train = scaler1.transform_array(train_df)
+    assert np.all(np.isfinite(arr_train))
+    assert float(np.mean(arr_train[:, 0])) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_signal_store_determinism_and_excludes_test_split(tmp_path: Path) -> None:
+    from app.preprocessing.signal_store import build_dev_signal_store
+
+    r1 = tmp_path / "imi_vm20i" / "dataset1"
+    r2 = tmp_path / "imi_vm20i" / "dataset2"
+    _write_synthetic_run(r1, duration_s=4.0, label_rows=[(0.5, 3.0, "0")])
+    _write_synthetic_run(r2, duration_s=4.0, label_rows=[(0.5, 3.0, "2")])
+    m1 = validate_and_describe_run(r1, machine_config="imi_vm20i")
+    m2 = validate_and_describe_run(r2, machine_config="imi_vm20i")
+
+    wins = {
+        m1.run_id: generate_run_windows(m1, window_s=1.0, hop_s=0.5, min_label_overlap=0.8),
+        m2.run_id: generate_run_windows(m2, window_s=1.0, hop_s=0.5, min_label_overlap=0.8),
+    }
+    split_lookup = {m1.run_id: "train", m2.run_id: "test"}
+    sig_1 = build_dev_signal_store([m1, m2], wins, split_lookup, points_per_window=32)
+    sig_2 = build_dev_signal_store([m1, m2], wins, split_lookup, points_per_window=32)
+
+    pd.testing.assert_frame_equal(sig_1, sig_2)
+    assert set(sig_1["run_id"].unique()) == {m1.run_id}
+    assert "dataset2" not in set(sig_1["run_id"].unique())
+    for col in ("vibration_json", "acoustic_json", "power_json", "mtconnect_json"):
+        vals = json.loads(sig_1[col].iloc[0])
+        assert len(vals) == 32
+        assert np.all(np.isfinite(vals))
