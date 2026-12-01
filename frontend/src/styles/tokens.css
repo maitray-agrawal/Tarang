@@ -1,0 +1,83 @@
+:root {
+  /* Canonical TARANG Variant-C Industrial Tokens (.brain/DESIGN.md §3.1) */
+  --bg-sidebar: #0B2A33;
+  --bg-sidebar-border: #081F26;
+  --bg-page: #F6F7F8;
+  --bg-surface-subtle: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --border-subtle: #E6E9EC;
+
+  --text-primary: #0F1B22;
+  --text-strong: #0F172A;
+  --text-muted: #5B6B75;
+  --text-subtle: #64748B;
+
+  --color-primary: #0E7C7B;
+  --color-primary-dark: #0A5C5B;
+  --color-mint: #D7F2EA;
+  --color-warning: #F5921E;
+  --color-warning-surface: #FFF7ED;
+  --color-danger: #D64545;
+  --color-danger-surface: #FEF2F2;
+
+  /* Modality Semantic Palette */
+  --color-vibration: #0E7C7B;
+  --color-acoustic: #F5921E;
+  --color-current: #1F6FEB;
+  --color-mtconnect: #7A8791;
+
+  /* Geometry & Elevation */
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-card: 0 1px 8px rgba(0, 0, 0, 0.04);
+
+  /* Typography */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.tarang-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.bg-abstained-hatch {
+  background-color: #1E293B;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.06),
+    rgba(255, 255, 255, 0.06) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+}
+
+/* Custom subtle scrollbars matching Screen 08 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

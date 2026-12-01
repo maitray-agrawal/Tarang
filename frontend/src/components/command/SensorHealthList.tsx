@@ -1,0 +1,149 @@
+import type { Modality, ModalityStatus } from '../../api/types'
+import {
+  formatFailureType,
+  getHealthChipClasses,
+  getHealthChipLabel,
+  isPhysicalModality,
+  MODALITY_META,
+} from '../../utils/modalityMeta'
+import { CheckCircleIcon, DiamondIcon } from '../Icons'
+
+export interface SensorHealthListProps {
+  modalities: ModalityStatus[]
+  onReconnect: (modality: Modality) => void
+}
+
+export function SensorHealthList({
+  modalities,
+  onReconnect,
+}: SensorHealthListProps) {
+  return (
+    <section className="tarang-card p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold text-[#0F1B22]">
+            Sensor Health &amp; Degradation Status
+          </h3>
+          {/* Screen 2 fix: never label replay telemetry as "Live" */}
+          <p className="text-xs font-mono text-[#5B6B75]">
+            Replay physical telemetry channel validation &amp; fault diagnostics
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+          {['OK', 'DEGRADED', 'FAILED', 'RECOVERING', 'CONTEXT'].map((tag) => (
+            <span key={tag} className={`px-2 py-0.5 rounded-full ${getHealthChipClasses(tag)}`}>
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Responsive flex/grid rows (Screen 3 fix: never clip via horizontal table) */}
+      <div role="list" aria-label="Sensor health status rows" className="space-y-2.5">
+        {modalities.map((item) => {
+          const meta = MODALITY_META[item.modality]
+          const physical = isPhysicalModality(item.modality)
+          const chipLabel = getHealthChipLabel(item)
+          const inferred = item.provenance === 'inferred'
+          const canReconnect =
+            physical &&
+            (item.recovery_phase === 'failed' || item.availability === 'missing')
+
+          return (
+            <div
+              key={item.modality}
+              role="listitem"
+              className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-4 ${
+                !physical
+                  ? 'bg-[#F8FAFC] border-dashed border-[#7A8791]/50'
+                  : inferred
+                    ? 'bg-[#FFF7ED]/60 border-[#F5921E]/40'
+                    : 'bg-white border-[#E6E9EC]'
+              }`}
+            >
+              <div className="min-w-[220px] flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: meta.color }}
+                  />
+                  <span className="font-semibold text-sm text-[#0F1B22]">
+                    {meta.label}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${getHealthChipClasses(
+                      chipLabel,
+                    )}`}
+                  >
+                    {chipLabel}
+                  </span>
+                </div>
+                <div className="mt-1 text-[11px] font-mono text-[#5B6B75]">
+                  {meta.sensorTag} · Fault: {formatFailureType(item.failure_type)} · Phase:{' '}
+                  {item.recovery_phase}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                {/* Provenance Badge */}
+                {physical ? (
+                  inferred ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#FFEDD5] text-[#B45309] border border-[#F5921E]/40 text-[11px] font-mono font-semibold">
+                      <DiamondIcon className="w-3 h-3" />
+                      Ghost Inferred
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#D7F2EA] text-[#0E7C7B] text-[11px] font-mono font-semibold">
+                      <CheckCircleIcon className="w-3.5 h-3.5" />
+                      Observed
+                    </span>
+                  )
+                ) : (
+                  <span className="px-2 py-1 rounded-md bg-[#E2E8F0] text-[#475569] text-[11px] font-mono">
+                    Context Only
+                  </span>
+                )}
+
+                {/* Reliability Bar */}
+                <div className="w-32">
+                  <div className="flex items-center justify-between text-[11px] font-mono mb-1">
+                    <span className="text-[#5B6B75]">Reliability</span>
+                    <span className="font-semibold text-[#0F1B22]">
+                      {item.reliability.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.min(100, Math.max(0, item.reliability * 100))}%`,
+                        backgroundColor: !physical
+                          ? '#7A8791'
+                          : item.reliability < 0.3
+                            ? '#D64545'
+                            : item.reliability < 0.75
+                              ? '#F5921E'
+                              : '#0E7C7B',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {canReconnect && (
+                  <button
+                    type="button"
+                    onClick={() => onReconnect(item.modality)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#0E7C7B] hover:bg-[#0A5C5B] text-white text-[11px] font-semibold"
+                  >
+                    Reconnect
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}

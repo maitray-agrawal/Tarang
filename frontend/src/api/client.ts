@@ -3,15 +3,61 @@ import type {
   FaultCreatedResponse,
   FaultSpec,
   HealthResponse,
+  MachineInfo,
   Modality,
   ModalityStatus,
   ReconnectResponse,
+  RecoveryStatusItem,
+  SystemEvent,
   TrustEnvelope,
 } from './types'
 
 const BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 ).replace(/\/$/, '')
+
+export interface ReplayRunSummary {
+  run_id: string
+  label?: string
+  machine_id?: string
+  split?: string
+  duration_s?: number
+  window_count?: number
+  synthetic_dev?: boolean
+}
+
+export interface ReplayStartRequest {
+  run_id: string
+  speed?: number
+}
+
+export interface FusionWeightsResponse {
+  weights: Partial<Record<Modality, number>>
+  history?: Array<{
+    seq: number
+    ts: string
+    weights: Partial<Record<Modality, number>>
+  }>
+}
+
+export interface WhatIfRequest {
+  faults: FaultSpec[]
+  run_id: string
+}
+
+export interface WhatIfBaselineRow {
+  method: string
+  macro_f1: number
+  ece: number
+  coverage: number
+  guard_action?: string
+}
+
+export interface WhatIfResponse {
+  run_id: string
+  rows: WhatIfBaselineRow[]
+  synthetic_dev?: boolean
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
@@ -24,25 +70,87 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new Error(`API ${response.status} ${response.statusText} for ${path}`)
   }
+  if (response.status === 204) {
+    return undefined as T
+  }
   return (await response.json()) as T
+}
+
+export function getApiBaseUrl(): string {
+  return BASE_URL
+}
+
+export function getWebSocketUrl(path = '/ws/stream'): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  if (BASE_URL.startsWith('https://')) {
+    return `wss://${BASE_URL.slice('https://'.length)}${normalizedPath}`
+  }
+  if (BASE_URL.startsWith('http://')) {
+    return `ws://${BASE_URL.slice('http://'.length)}${normalizedPath}`
+  }
+  return `ws://localhost:8000${normalizedPath}`
 }
 
 export function getHealth(): Promise<HealthResponse> {
   return request<HealthResponse>('/health')
 }
 
+export function getMachines(): Promise<MachineInfo[]> {
+  return request<MachineInfo[]>('/api/machines')
+}
+
+export function getRuns(): Promise<ReplayRunSummary[]> {
+  return request<ReplayRunSummary[]>('/api/runs')
+}
+
+export function startReplay(payload: ReplayStartRequest): Promise<void> {
+  return request<void>('/api/replay/start', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function pauseReplay(): Promise<void> {
+  return request<void>('/api/replay/pause', { method: 'POST' })
+}
+
+export function resumeReplay(): Promise<void> {
+  return request<void>('/api/replay/resume', { method: 'POST' })
+}
+
+export function seekReplay(seq: number): Promise<void> {
+  return request<void>('/api/replay/seek', {
+    method: 'POST',
+    body: JSON.stringify({ seq }),
+  })
+}
+
 export function getSensorsHealth(): Promise<ModalityStatus[]> {
   return request<ModalityStatus[]>('/api/sensors/health')
+}
+
+export function getFusionWeights(): Promise<FusionWeightsResponse> {
+  return request<FusionWeightsResponse>('/api/fusion/weights')
 }
 
 export function getTrustLatest(): Promise<TrustEnvelope> {
   return request<TrustEnvelope>('/api/trust/latest')
 }
 
+export function getTrustByWindow(windowId: string): Promise<TrustEnvelope> {
+  return request<TrustEnvelope>(`/api/trust/${encodeURIComponent(windowId)}`)
+}
+
 export function postFailure(spec: FaultSpec): Promise<FaultCreatedResponse> {
   return request<FaultCreatedResponse>('/api/failures', {
     method: 'POST',
     body: JSON.stringify(spec),
+  })
+}
+
+export function deleteFailure(faultId: string): Promise<void> {
+  return request<void>(`/api/failures/${encodeURIComponent(faultId)}`, {
+    method: 'DELETE',
   })
 }
 
@@ -53,6 +161,25 @@ export function reconnect(modality: Modality): Promise<ReconnectResponse> {
   })
 }
 
+export function getRecoveryStatus(): Promise<RecoveryStatusItem[]> {
+  return request<RecoveryStatusItem[]>('/api/recovery/status')
+}
+
+export function runWhatIf(payload: WhatIfRequest): Promise<WhatIfResponse> {
+  return request<WhatIfResponse>('/api/whatif/run', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function getExperiments(): Promise<ExperimentResult[]> {
   return request<ExperimentResult[]>('/api/experiments')
+}
+
+export function getExperimentById(id: string): Promise<ExperimentResult> {
+  return request<ExperimentResult>(`/api/experiments/${encodeURIComponent(id)}`)
+}
+
+export function getEvents(limit = 50): Promise<SystemEvent[]> {
+  return request<SystemEvent[]>(`/api/events?limit=${limit}`)
 }

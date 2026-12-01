@@ -1,23 +1,32 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Layout } from './components/Layout'
+import { TarangProvider } from './context/TarangContext'
+import { CommandCenter } from './pages/CommandCenter'
+import { FailureLab } from './pages/FailureLab'
+import { ResearchBench } from './pages/ResearchBench'
+import { SignalsFusion } from './pages/SignalsFusion'
 
-function Home() {
+export function AppRoutes() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-950 px-6 text-slate-100">
-      <h1 className="text-4xl font-bold tracking-tight">TARANG</h1>
-      <p className="mt-3 text-slate-400">
-        When Sensors Fail, Intelligence Continues.
-      </p>
-    </main>
+    <Layout>
+      <Routes>
+        <Route path="/" element={<CommandCenter />} />
+        <Route path="/signals" element={<SignalsFusion />} />
+        <Route path="/failures" element={<FailureLab />} />
+        <Route path="/bench" element={<ResearchBench />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Layout>
   )
 }
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-      </Routes>
-    </BrowserRouter>
+    <TarangProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </TarangProvider>
   )
 }
 
