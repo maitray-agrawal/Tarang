@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,9 +21,15 @@ from app.schemas import (
     Provenance,
     RecoveryPhase,
 )
-from app.services.health import PHYSICAL_MODALITIES, HealthProvider
+from app.services.health import (
+    PHYSICAL_MODALITIES,
+    AvailabilityOnlyHealthProvider,
+    HealthProvider,
+)
 
 logger = logging.getLogger(__name__)
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+REPO_ROOT = BACKEND_DIR.parent
 
 SIGNAL_DNA_CLASSES: tuple[str, ...] = (
     FailureType.NONE.value,
@@ -194,7 +201,7 @@ def extract_signal_dna_features(
         near_rail = np.abs(np.abs(valid) - max_abs) <= (1e-3 * max_abs)
         clip_ratio = float(np.mean(near_rail))
         # Distinguish a single clean sine peak from true clipping (>= 3% pinned at rail)
-        if int(np.sum(near_rail)) <= 2 and n > 64:
+        if int(np.sum(near_rail)) <= 2 and n >= 16:
             clip_ratio = 0.0
     else:
         clip_ratio = 0.0
@@ -273,6 +280,7 @@ class SignalDNAModel:
             learning_rate=0.08,
             l2_regularization=1.0,
             min_samples_leaf=10,
+            class_weight="balanced",
             random_state=seed,
         )
         clf.fit(X, np.asarray(y_fault_type, dtype=object))
@@ -319,9 +327,9 @@ class SignalDNAModel:
         feats = extract_signal_dna_features(signal, ref_stats=ref, meta=m)
         vec = _vectorize_dna_features(feats).reshape(1, -1)
 
-        pred_type = str(self.clf.predict(vec)[0])
         probs = self.clf.predict_proba(vec)[0]
         cls_list = [str(c) for c in self.clf.classes_]
+        pred_type = cls_list[int(np.argmax(probs))]
         p_none = float(probs[cls_list.index(FailureType.NONE.value)]) if (
             FailureType.NONE.value in cls_list
         ) else 0.5
@@ -339,6 +347,69 @@ class SignalDNAModel:
             "features": feats,
         }
 
+    def predict_batch(
+        self,
+        items: list[tuple[str, np.ndarray | None, dict[str, Any] | None]],
+    ) -> list[dict[str, Any]]:
+        """Vectorized batch Signal DNA prediction across multiple modalities in one call."""
+        results: list[dict[str, Any] | None] = [None] * len(items)
+        eval_indices: list[int] = []
+        eval_feats: list[dict[str, float]] = []
+        eval_vecs: list[np.ndarray] = []
+
+        for idx, (modality, signal, meta) in enumerate(items):
+            m = meta or {}
+            ref = self.ref_stats_by_mod.get(modality)
+            if (
+                modality == Modality.POWER.value
+                and m.get("natural_mtc_gap", False)
+                and not m.get("is_injected_fault", False)
+                and float(m.get("injected_missing_ratio", 0.0)) == 0.0
+            ):
+                if signal is None or np.asarray(signal).size == 0 or np.all(np.isfinite(signal)):
+                    feats = extract_signal_dna_features(signal, ref_stats=ref, meta=m)
+                    results[idx] = {
+                        "failure_type": FailureType.NONE.value,
+                        "reliability": 0.92,
+                        "natural_gap_protected": True,
+                        "features": feats,
+                    }
+                    continue
+            feats = extract_signal_dna_features(signal, ref_stats=ref, meta=m)
+            eval_indices.append(idx)
+            eval_feats.append(feats)
+            eval_vecs.append(_vectorize_dna_features(feats))
+
+        if eval_vecs:
+            mat = np.vstack(eval_vecs)
+            probs = self.clf.predict_proba(mat)
+            reg_rels = np.clip(self.reg.predict(mat), 0.0, 1.0)
+            cls_list = [str(c) for c in self.clf.classes_]
+            p_none_idx = (
+                cls_list.index(FailureType.NONE.value)
+                if FailureType.NONE.value in cls_list
+                else None
+            )
+            for row_i, orig_i in enumerate(eval_indices):
+                feats = eval_feats[row_i]
+                p_row = probs[row_i]
+                pred_type = cls_list[int(np.argmax(p_row))]
+                p_none = float(p_row[p_none_idx]) if p_none_idx is not None else 0.5
+                reliability = round(
+                    float(np.clip(0.5 * float(reg_rels[row_i]) + 0.5 * p_none, 0.0, 1.0)), 4
+                )
+                if pred_type == FailureType.DROPOUT.value or feats["missing_ratio"] >= 0.99:
+                    pred_type = FailureType.DROPOUT.value
+                    reliability = 0.0
+                results[orig_i] = {
+                    "failure_type": pred_type,
+                    "reliability": reliability,
+                    "natural_gap_protected": False,
+                    "features": feats,
+                }
+
+        return [r for r in results if r is not None]
+
     def save(self, path: Path) -> None:
         """Persist SignalDNAModel artifact with joblib."""
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -353,12 +424,89 @@ class SignalDNAModel:
         return obj
 
 
-class SignalDNAHealthProvider(HealthProvider):
-    """Injectable HealthProvider backed by a trained SignalDNAModel."""
+def resolve_signal_dna_model_path(model_dir: str | Path | None = None) -> Path | None:
+    """Resolve `signal_dna.joblib` without relying on gitignored artifacts/ by default."""
+    candidates: list[Path] = []
+    if model_dir is not None and str(model_dir).strip():
+        raw = Path(model_dir)
+        if raw.is_absolute():
+            candidates.append(raw / "signal_dna.joblib")
+        else:
+            candidates.extend(
+                [
+                    BACKEND_DIR / raw / "signal_dna.joblib",
+                    Path.cwd() / raw / "signal_dna.joblib",
+                    REPO_ROOT / raw / "signal_dna.joblib",
+                ]
+            )
+    else:
+        candidates.extend(
+            [
+                BACKEND_DIR / "model_store" / "signal_dna.joblib",
+                Path.cwd() / "model_store" / "signal_dna.joblib",
+            ]
+        )
 
-    def __init__(self, model: SignalDNAModel) -> None:
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+class SignalDNAHealthProvider(HealthProvider):
+    """Default HealthProvider backed by a trained SignalDNAModel in model_store/."""
+
+    def __init__(
+        self,
+        model: SignalDNAModel,
+        *,
+        model_path: Path | None = None,
+    ) -> None:
         self._model = model
-        logger.info("HealthProvider: using trained SignalDNAHealthProvider (seed=%d)", model.seed)
+        self.model_path = model_path
+        self.last_latency_ms: float = 0.0
+        logger.info(
+            "HealthProvider: using trained SignalDNAHealthProvider (seed=%d, model_path=%s)",
+            model.seed,
+            str(model_path) if model_path is not None else "in-memory",
+        )
+
+    @classmethod
+    def from_model_store(cls, model_dir: str | Path | None = None) -> SignalDNAHealthProvider:
+        """Load promoted SignalDNAModel from `backend/model_store` (or explicit `model_dir`)."""
+        resolved = resolve_signal_dna_model_path(model_dir)
+        if resolved is None:
+            raise FileNotFoundError(
+                f"Signal DNA model not found for model_dir={model_dir!r} "
+                f"(default store: {BACKEND_DIR / 'model_store'})"
+            )
+        return cls(SignalDNAModel.load(resolved), model_path=resolved)
+
+    @staticmethod
+    def _modality_meta(
+        base_meta: dict[str, Any],
+        mod: Modality,
+        fault: FaultSpec | None,
+    ) -> dict[str, Any]:
+        inj_mod = base_meta.get("injected_modality")
+        targets_mod = bool(
+            (fault is not None and fault.type != FailureType.NONE)
+            or (base_meta.get("is_injected_fault", False) and inj_mod in (None, mod.value))
+        )
+        mod_meta: dict[str, Any] = {
+            "natural_mtc_gap": (
+                bool(base_meta.get("natural_mtc_gap", False))
+                if mod == Modality.POWER
+                else False
+            ),
+            "is_injected_fault": targets_mod,
+            "injected_missing_ratio": (
+                float(base_meta.get("injected_missing_ratio", 0.0))
+                if targets_mod
+                else 0.0
+            ),
+        }
+        return mod_meta
 
     def evaluate(
         self,
@@ -368,25 +516,49 @@ class SignalDNAHealthProvider(HealthProvider):
         active_faults: dict[Modality, FaultSpec] | None = None,
         signals: dict[str, Any] | None = None,
     ) -> list[ModalityStatus]:
+        t0 = time.perf_counter()
         meta = window_meta or {}
         faults = active_faults or {}
         sig_map = signals or {}
 
-        raw_w: dict[Modality, float] = {}
-        items: list[ModalityStatus] = []
-        for mod in PHYSICAL_MODALITIES:
-            present = bool(meta.get(f"has_{mod.value}", True))
+        batch_indices: list[int] = []
+        batch_items: list[tuple[str, np.ndarray | None, dict[str, Any] | None]] = []
+        for idx, mod in enumerate(PHYSICAL_MODALITIES):
             arr = sig_map.get(mod.value)
             if arr is not None:
-                pred = self._model.predict_one(mod.value, np.asarray(arr), meta=meta)
+                batch_indices.append(idx)
+                batch_items.append(
+                    (
+                        mod.value,
+                        np.asarray(arr),
+                        self._modality_meta(meta, mod, faults.get(mod)),
+                    )
+                )
+
+        batch_preds: dict[int, dict[str, Any]] = {}
+        if batch_items:
+            preds = self._model.predict_batch(batch_items)
+            batch_preds = dict(zip(batch_indices, preds, strict=True))
+
+        raw_w: dict[Modality, float] = {}
+        items: list[ModalityStatus] = []
+        for idx, mod in enumerate(PHYSICAL_MODALITIES):
+            present = bool(meta.get(f"has_{mod.value}", True))
+            fault = faults.get(mod)
+            if idx in batch_preds:
+                pred = batch_preds[idx]
                 f_type = FailureType(pred["failure_type"])
                 rel = float(pred["reliability"])
-            elif mod in faults and faults[mod].type != FailureType.NONE:
-                f_type = faults[mod].type
+                # Explicit active DROPOUT fault overrides residual scale reliably
+                if fault is not None and fault.type == FailureType.DROPOUT:
+                    f_type = FailureType.DROPOUT
+                    rel = 0.0
+            elif fault is not None and fault.type != FailureType.NONE:
+                f_type = fault.type
                 rel = (
                     0.0
                     if f_type == FailureType.DROPOUT
-                    else max(0.05, 1.0 - faults[mod].severity)
+                    else max(0.05, 1.0 - fault.severity)
                 )
             elif not present:
                 f_type = FailureType.DROPOUT
@@ -439,4 +611,17 @@ class SignalDNAHealthProvider(HealthProvider):
                 weight=0.0,
             )
         )
+        self.last_latency_ms = round((time.perf_counter() - t0) * 1000.0, 4)
         return out
+
+
+def build_default_health_provider(model_dir: str | Path | None = None) -> HealthProvider:
+    """Load SignalDNAHealthProvider from model_store; fall back to availability-only if missing."""
+    try:
+        return SignalDNAHealthProvider.from_model_store(model_dir=model_dir)
+    except FileNotFoundError as exc:
+        logger.warning(
+            "Signal DNA model unavailable (%s); falling back to AvailabilityOnlyHealthProvider",
+            exc,
+        )
+        return AvailabilityOnlyHealthProvider()

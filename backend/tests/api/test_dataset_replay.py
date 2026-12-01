@@ -25,8 +25,10 @@ from app.schemas import (
     Source,
     StreamFrame,
 )
+from app.sensor_intelligence.signal_dna import SignalDNAHealthProvider
+from app.services.dataset_source import DatasetFrameSource
 from app.services.faults import FaultService
-from app.services.health import HealthProvider
+from app.services.health import AvailabilityOnlyHealthProvider, HealthProvider
 
 
 def _write_dataset_fixture_dir(base: Path) -> Path:
@@ -220,7 +222,8 @@ def test_health_provider_injection_and_fault_service_hooks(
             ),
             fault_service=fs,
         )
-    assert "AvailabilityOnlyHealthProvider" in caplog.text
+        assert "SignalDNAHealthProvider" in caplog.text
+        assert isinstance(app_default.state.health_provider, SignalDNAHealthProvider)
 
     with TestClient(app_default) as client:
         # Register a power dropout fault -> HealthProvider drops power weight to 0.0
@@ -272,24 +275,74 @@ def test_health_provider_injection_and_fault_service_hooks(
         assert vib.reliability == 0.5
 
 
-def test_real_demo_bundle_replay_if_present(tmp_path: Path) -> None:
-    demo_dir = Path(__file__).resolve().parents[3] / "data" / "processed" / "demo"
-    if not (demo_dir / "signal_store_imi_vm20i.parquet").exists():
-        pytest.skip("Local demo bundle not generated; skipping real demo replay test.")
+    # Explicit fallback to AvailabilityOnlyHealthProvider (direct injection & missing MODEL_DIR)
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        app_fallback = create_app(
+            Settings(
+                DATABASE_URL=f"sqlite:///{(tmp_path / 'fallback.db').as_posix()}",
+                TARANG_ENV="test",
+                REPLAY_SOURCE="dataset",
+                DATA_DIR=str(data_dir),
+                MODEL_DIR=str(tmp_path / "empty_model_store"),
+            )
+        )
+    assert isinstance(app_fallback.state.health_provider, AvailabilityOnlyHealthProvider)
+    assert "AvailabilityOnlyHealthProvider" in caplog.text
+    with TestClient(app_fallback) as client:
+        assert client.get("/health").json()["model_loaded"] is False
 
-    db_file = tmp_path / "real_demo.db"
+    app_explicit_avail = create_app(
+        Settings(
+            DATABASE_URL=f"sqlite:///{(tmp_path / 'avail_exp.db').as_posix()}",
+            TARANG_ENV="test",
+            REPLAY_SOURCE="dataset",
+            DATA_DIR=str(data_dir),
+        ),
+        health_provider=AvailabilityOnlyHealthProvider(),
+    )
+    with TestClient(app_explicit_avail) as client:
+        assert client.get("/health").json()["model_loaded"] is False
+
+
+def test_clean_clone_committed_demo_bundle_and_model_store_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Backend starts from clean clone without data/ or artifacts/ via demo_data & model_store."""
+    demo_dir = Path(__file__).resolve().parents[2] / "demo_data"
+    model_dir = Path(__file__).resolve().parents[2] / "model_store"
+    assert (demo_dir / "signal_store_imi_vm20i.parquet").exists()
+    assert (demo_dir / "LICENSE_NOTICE.txt").exists()
+    assert (model_dir / "signal_dna.joblib").exists()
+
+    # Force default Settings resolution to use committed backend/demo_data without data/ dir
+    import app.services.dataset_source as ds_mod
+
+    monkeypatch.setattr(ds_mod, "REPO_ROOT", tmp_path / "clean_clone_without_data")
+
+    db_file = tmp_path / "clean_clone.db"
     app = create_app(
         Settings(
             DATABASE_URL=f"sqlite:///{db_file.as_posix()}",
-            TARANG_ENV="test",
-            REPLAY_SOURCE="dataset",
-            DATA_DIR=str(demo_dir),
+            TARANG_ENV="development",
         )
     )
+    assert isinstance(app.state.replay_service._source, DatasetFrameSource)
+    assert isinstance(app.state.health_provider, SignalDNAHealthProvider)
     with TestClient(app) as client:
+        assert client.get("/health").json()["model_loaded"] is True
         runs = client.get("/api/runs").json()
         assert {r["run_id"] for r in runs} == {"dataset16", "dataset17", "dataset3"}
+        assert "dataset4" not in {r["run_id"] for r in runs}
+        assert "dataset5" not in {r["run_id"] for r in runs}
+
+        trust = client.get("/api/trust/latest").json()
+        assert trust["abstained"] is True
+        assert trust["model_version"] == "tarang-dataset-availability-only"
+
         with client.websocket_connect("/ws/stream") as ws:
             frame = StreamFrame.model_validate(ws.receive_json())
             assert frame.source == Source.REPLAY
+            assert frame.trust.abstained is True
+            assert frame.trust.model_version == "tarang-dataset-availability-only"
             assert len(frame.signals["vibration"]) == 32

@@ -1,0 +1,1400 @@
+{
+  "contract_version": "1.1",
+  "electrical_modality": "power",
+  "electrical_unit": "WATT",
+  "direct_current_available": false,
+  "column_count": 162,
+  "column_to_group": {
+    "window_id": "meta",
+    "machine_config": "meta",
+    "run_id": "meta",
+    "t_start_s": "meta",
+    "t_end_s": "meta",
+    "label": "meta",
+    "label_overlap_ratio": "meta",
+    "tool": "meta",
+    "workpiece": "meta",
+    "has_vibration": "meta",
+    "has_acoustic": "meta",
+    "has_power": "meta",
+    "has_mtconnect": "meta",
+    "power_unit": "meta",
+    "vib_acc0_rms": "vibration",
+    "vib_acc0_peak": "vibration",
+    "vib_acc0_crest": "vibration",
+    "vib_acc0_std": "vibration",
+    "vib_acc0_kurtosis": "vibration",
+    "vib_acc0_skew": "vibration",
+    "vib_acc0_zcr": "vibration",
+    "vib_acc0_spec_centroid_hz": "vibration",
+    "vib_acc0_spec_bandwidth_hz": "vibration",
+    "vib_acc0_spec_rolloff85_hz": "vibration",
+    "vib_acc0_dom_freq_hz": "vibration",
+    "vib_acc0_spec_flatness": "vibration",
+    "vib_acc0_band_low_ratio": "vibration",
+    "vib_acc0_band_mid_ratio": "vibration",
+    "vib_acc0_band_high_ratio": "vibration",
+    "vib_acc1_rms": "vibration",
+    "vib_acc1_peak": "vibration",
+    "vib_acc1_crest": "vibration",
+    "vib_acc1_std": "vibration",
+    "vib_acc1_kurtosis": "vibration",
+    "vib_acc1_skew": "vibration",
+    "vib_acc1_zcr": "vibration",
+    "vib_acc1_spec_centroid_hz": "vibration",
+    "vib_acc1_spec_bandwidth_hz": "vibration",
+    "vib_acc1_spec_rolloff85_hz": "vibration",
+    "vib_acc1_dom_freq_hz": "vibration",
+    "vib_acc1_spec_flatness": "vibration",
+    "vib_acc1_band_low_ratio": "vibration",
+    "vib_acc1_band_mid_ratio": "vibration",
+    "vib_acc1_band_high_ratio": "vibration",
+    "aco_s0_rms": "acoustic",
+    "aco_s0_peak": "acoustic",
+    "aco_s0_crest": "acoustic",
+    "aco_s0_std": "acoustic",
+    "aco_s0_kurtosis": "acoustic",
+    "aco_s0_skew": "acoustic",
+    "aco_s0_zcr": "acoustic",
+    "aco_s0_spec_centroid_hz": "acoustic",
+    "aco_s0_spec_bandwidth_hz": "acoustic",
+    "aco_s0_spec_rolloff85_hz": "acoustic",
+    "aco_s0_dom_freq_hz": "acoustic",
+    "aco_s0_spec_flatness": "acoustic",
+    "aco_s0_band_low_ratio": "acoustic",
+    "aco_s0_band_mid_ratio": "acoustic",
+    "aco_s0_band_high_ratio": "acoustic",
+    "aco_s0_mfcc_01": "acoustic",
+    "aco_s0_mfcc_02": "acoustic",
+    "aco_s0_mfcc_03": "acoustic",
+    "aco_s0_mfcc_04": "acoustic",
+    "aco_s0_mfcc_05": "acoustic",
+    "aco_s0_mfcc_06": "acoustic",
+    "aco_s0_mfcc_07": "acoustic",
+    "aco_s0_mfcc_08": "acoustic",
+    "aco_s0_mfcc_09": "acoustic",
+    "aco_s0_mfcc_10": "acoustic",
+    "aco_s0_mfcc_11": "acoustic",
+    "aco_s0_mfcc_12": "acoustic",
+    "aco_s0_mfcc_13": "acoustic",
+    "aco_s1_rms": "acoustic",
+    "aco_s1_peak": "acoustic",
+    "aco_s1_crest": "acoustic",
+    "aco_s1_std": "acoustic",
+    "aco_s1_kurtosis": "acoustic",
+    "aco_s1_skew": "acoustic",
+    "aco_s1_zcr": "acoustic",
+    "aco_s1_spec_centroid_hz": "acoustic",
+    "aco_s1_spec_bandwidth_hz": "acoustic",
+    "aco_s1_spec_rolloff85_hz": "acoustic",
+    "aco_s1_dom_freq_hz": "acoustic",
+    "aco_s1_spec_flatness": "acoustic",
+    "aco_s1_band_low_ratio": "acoustic",
+    "aco_s1_band_mid_ratio": "acoustic",
+    "aco_s1_band_high_ratio": "acoustic",
+    "aco_s1_mfcc_01": "acoustic",
+    "aco_s1_mfcc_02": "acoustic",
+    "aco_s1_mfcc_03": "acoustic",
+    "aco_s1_mfcc_04": "acoustic",
+    "aco_s1_mfcc_05": "acoustic",
+    "aco_s1_mfcc_06": "acoustic",
+    "aco_s1_mfcc_07": "acoustic",
+    "aco_s1_mfcc_08": "acoustic",
+    "aco_s1_mfcc_09": "acoustic",
+    "aco_s1_mfcc_10": "acoustic",
+    "aco_s1_mfcc_11": "acoustic",
+    "aco_s1_mfcc_12": "acoustic",
+    "aco_s1_mfcc_13": "acoustic",
+    "aco_s2_rms": "acoustic",
+    "aco_s2_peak": "acoustic",
+    "aco_s2_crest": "acoustic",
+    "aco_s2_std": "acoustic",
+    "aco_s2_kurtosis": "acoustic",
+    "aco_s2_skew": "acoustic",
+    "aco_s2_zcr": "acoustic",
+    "aco_s2_spec_centroid_hz": "acoustic",
+    "aco_s2_spec_bandwidth_hz": "acoustic",
+    "aco_s2_spec_rolloff85_hz": "acoustic",
+    "aco_s2_dom_freq_hz": "acoustic",
+    "aco_s2_spec_flatness": "acoustic",
+    "aco_s2_band_low_ratio": "acoustic",
+    "aco_s2_band_mid_ratio": "acoustic",
+    "aco_s2_band_high_ratio": "acoustic",
+    "aco_s2_mfcc_01": "acoustic",
+    "aco_s2_mfcc_02": "acoustic",
+    "aco_s2_mfcc_03": "acoustic",
+    "aco_s2_mfcc_04": "acoustic",
+    "aco_s2_mfcc_05": "acoustic",
+    "aco_s2_mfcc_06": "acoustic",
+    "aco_s2_mfcc_07": "acoustic",
+    "aco_s2_mfcc_08": "acoustic",
+    "aco_s2_mfcc_09": "acoustic",
+    "aco_s2_mfcc_10": "acoustic",
+    "aco_s2_mfcc_11": "acoustic",
+    "aco_s2_mfcc_12": "acoustic",
+    "aco_s2_mfcc_13": "acoustic",
+    "pwr_watt_mean": "power",
+    "pwr_watt_std": "power",
+    "pwr_watt_min": "power",
+    "pwr_watt_max": "power",
+    "pwr_watt_p95": "power",
+    "pwr_watt_slope": "power",
+    "pwr_sample_count": "power",
+    "pwr_gap_ratio": "power",
+    "ctx_spindle_rpm_mean": "context",
+    "ctx_spindle_rpm_max": "context",
+    "ctx_spindle_rpm_std": "context",
+    "ctx_feed_mm_s_mean": "context",
+    "ctx_feed_mm_s_max": "context",
+    "ctx_feed_mm_s_std": "context",
+    "ctx_s_load_pct_mean": "context",
+    "ctx_s_load_pct_max": "context",
+    "ctx_s_load_pct_std": "context",
+    "ctx_x_load_pct_mean": "context",
+    "ctx_x_load_pct_max": "context",
+    "ctx_x_load_pct_std": "context",
+    "ctx_y_load_pct_mean": "context",
+    "ctx_y_load_pct_max": "context",
+    "ctx_y_load_pct_std": "context",
+    "ctx_z_load_pct_mean": "context",
+    "ctx_z_load_pct_max": "context",
+    "ctx_z_load_pct_std": "context",
+    "ctx_sm_acc_rms_mean": "context",
+    "ctx_sm_acc_rms_max": "context",
+    "ctx_sm_acc_rms_std": "context",
+    "ctx_sm_vel_rms_mean": "context",
+    "ctx_sm_vel_rms_max": "context",
+    "ctx_sm_vel_rms_std": "context",
+    "ctx_row_count": "context",
+    "split": "meta"
+  },
+  "groups": {
+    "vibration": [
+      "vib_acc0_rms",
+      "vib_acc0_peak",
+      "vib_acc0_crest",
+      "vib_acc0_std",
+      "vib_acc0_kurtosis",
+      "vib_acc0_skew",
+      "vib_acc0_zcr",
+      "vib_acc0_spec_centroid_hz",
+      "vib_acc0_spec_bandwidth_hz",
+      "vib_acc0_spec_rolloff85_hz",
+      "vib_acc0_dom_freq_hz",
+      "vib_acc0_spec_flatness",
+      "vib_acc0_band_low_ratio",
+      "vib_acc0_band_mid_ratio",
+      "vib_acc0_band_high_ratio",
+      "vib_acc1_rms",
+      "vib_acc1_peak",
+      "vib_acc1_crest",
+      "vib_acc1_std",
+      "vib_acc1_kurtosis",
+      "vib_acc1_skew",
+      "vib_acc1_zcr",
+      "vib_acc1_spec_centroid_hz",
+      "vib_acc1_spec_bandwidth_hz",
+      "vib_acc1_spec_rolloff85_hz",
+      "vib_acc1_dom_freq_hz",
+      "vib_acc1_spec_flatness",
+      "vib_acc1_band_low_ratio",
+      "vib_acc1_band_mid_ratio",
+      "vib_acc1_band_high_ratio"
+    ],
+    "acoustic": [
+      "aco_s0_rms",
+      "aco_s0_peak",
+      "aco_s0_crest",
+      "aco_s0_std",
+      "aco_s0_kurtosis",
+      "aco_s0_skew",
+      "aco_s0_zcr",
+      "aco_s0_spec_centroid_hz",
+      "aco_s0_spec_bandwidth_hz",
+      "aco_s0_spec_rolloff85_hz",
+      "aco_s0_dom_freq_hz",
+      "aco_s0_spec_flatness",
+      "aco_s0_band_low_ratio",
+      "aco_s0_band_mid_ratio",
+      "aco_s0_band_high_ratio",
+      "aco_s0_mfcc_01",
+      "aco_s0_mfcc_02",
+      "aco_s0_mfcc_03",
+      "aco_s0_mfcc_04",
+      "aco_s0_mfcc_05",
+      "aco_s0_mfcc_06",
+      "aco_s0_mfcc_07",
+      "aco_s0_mfcc_08",
+      "aco_s0_mfcc_09",
+      "aco_s0_mfcc_10",
+      "aco_s0_mfcc_11",
+      "aco_s0_mfcc_12",
+      "aco_s0_mfcc_13",
+      "aco_s1_rms",
+      "aco_s1_peak",
+      "aco_s1_crest",
+      "aco_s1_std",
+      "aco_s1_kurtosis",
+      "aco_s1_skew",
+      "aco_s1_zcr",
+      "aco_s1_spec_centroid_hz",
+      "aco_s1_spec_bandwidth_hz",
+      "aco_s1_spec_rolloff85_hz",
+      "aco_s1_dom_freq_hz",
+      "aco_s1_spec_flatness",
+      "aco_s1_band_low_ratio",
+      "aco_s1_band_mid_ratio",
+      "aco_s1_band_high_ratio",
+      "aco_s1_mfcc_01",
+      "aco_s1_mfcc_02",
+      "aco_s1_mfcc_03",
+      "aco_s1_mfcc_04",
+      "aco_s1_mfcc_05",
+      "aco_s1_mfcc_06",
+      "aco_s1_mfcc_07",
+      "aco_s1_mfcc_08",
+      "aco_s1_mfcc_09",
+      "aco_s1_mfcc_10",
+      "aco_s1_mfcc_11",
+      "aco_s1_mfcc_12",
+      "aco_s1_mfcc_13",
+      "aco_s2_rms",
+      "aco_s2_peak",
+      "aco_s2_crest",
+      "aco_s2_std",
+      "aco_s2_kurtosis",
+      "aco_s2_skew",
+      "aco_s2_zcr",
+      "aco_s2_spec_centroid_hz",
+      "aco_s2_spec_bandwidth_hz",
+      "aco_s2_spec_rolloff85_hz",
+      "aco_s2_dom_freq_hz",
+      "aco_s2_spec_flatness",
+      "aco_s2_band_low_ratio",
+      "aco_s2_band_mid_ratio",
+      "aco_s2_band_high_ratio",
+      "aco_s2_mfcc_01",
+      "aco_s2_mfcc_02",
+      "aco_s2_mfcc_03",
+      "aco_s2_mfcc_04",
+      "aco_s2_mfcc_05",
+      "aco_s2_mfcc_06",
+      "aco_s2_mfcc_07",
+      "aco_s2_mfcc_08",
+      "aco_s2_mfcc_09",
+      "aco_s2_mfcc_10",
+      "aco_s2_mfcc_11",
+      "aco_s2_mfcc_12",
+      "aco_s2_mfcc_13"
+    ],
+    "power": [
+      "pwr_watt_mean",
+      "pwr_watt_std",
+      "pwr_watt_min",
+      "pwr_watt_max",
+      "pwr_watt_p95",
+      "pwr_watt_slope",
+      "pwr_sample_count",
+      "pwr_gap_ratio"
+    ],
+    "context": [
+      "ctx_spindle_rpm_mean",
+      "ctx_spindle_rpm_max",
+      "ctx_spindle_rpm_std",
+      "ctx_feed_mm_s_mean",
+      "ctx_feed_mm_s_max",
+      "ctx_feed_mm_s_std",
+      "ctx_s_load_pct_mean",
+      "ctx_s_load_pct_max",
+      "ctx_s_load_pct_std",
+      "ctx_x_load_pct_mean",
+      "ctx_x_load_pct_max",
+      "ctx_x_load_pct_std",
+      "ctx_y_load_pct_mean",
+      "ctx_y_load_pct_max",
+      "ctx_y_load_pct_std",
+      "ctx_z_load_pct_mean",
+      "ctx_z_load_pct_max",
+      "ctx_z_load_pct_std",
+      "ctx_sm_acc_rms_mean",
+      "ctx_sm_acc_rms_max",
+      "ctx_sm_acc_rms_std",
+      "ctx_sm_vel_rms_mean",
+      "ctx_sm_vel_rms_max",
+      "ctx_sm_vel_rms_std",
+      "ctx_row_count"
+    ],
+    "meta": [
+      "window_id",
+      "machine_config",
+      "run_id",
+      "t_start_s",
+      "t_end_s",
+      "label",
+      "label_overlap_ratio",
+      "tool",
+      "workpiece",
+      "has_vibration",
+      "has_acoustic",
+      "has_power",
+      "has_mtconnect",
+      "power_unit",
+      "split"
+    ]
+  },
+  "model_feature_columns": [
+    "vib_acc0_rms",
+    "vib_acc0_peak",
+    "vib_acc0_crest",
+    "vib_acc0_std",
+    "vib_acc0_kurtosis",
+    "vib_acc0_skew",
+    "vib_acc0_zcr",
+    "vib_acc0_spec_centroid_hz",
+    "vib_acc0_spec_bandwidth_hz",
+    "vib_acc0_spec_rolloff85_hz",
+    "vib_acc0_dom_freq_hz",
+    "vib_acc0_spec_flatness",
+    "vib_acc0_band_low_ratio",
+    "vib_acc0_band_mid_ratio",
+    "vib_acc0_band_high_ratio",
+    "vib_acc1_rms",
+    "vib_acc1_peak",
+    "vib_acc1_crest",
+    "vib_acc1_std",
+    "vib_acc1_kurtosis",
+    "vib_acc1_skew",
+    "vib_acc1_zcr",
+    "vib_acc1_spec_centroid_hz",
+    "vib_acc1_spec_bandwidth_hz",
+    "vib_acc1_spec_rolloff85_hz",
+    "vib_acc1_dom_freq_hz",
+    "vib_acc1_spec_flatness",
+    "vib_acc1_band_low_ratio",
+    "vib_acc1_band_mid_ratio",
+    "vib_acc1_band_high_ratio",
+    "aco_s0_rms",
+    "aco_s0_peak",
+    "aco_s0_crest",
+    "aco_s0_std",
+    "aco_s0_kurtosis",
+    "aco_s0_skew",
+    "aco_s0_zcr",
+    "aco_s0_spec_centroid_hz",
+    "aco_s0_spec_bandwidth_hz",
+    "aco_s0_spec_rolloff85_hz",
+    "aco_s0_dom_freq_hz",
+    "aco_s0_spec_flatness",
+    "aco_s0_band_low_ratio",
+    "aco_s0_band_mid_ratio",
+    "aco_s0_band_high_ratio",
+    "aco_s0_mfcc_01",
+    "aco_s0_mfcc_02",
+    "aco_s0_mfcc_03",
+    "aco_s0_mfcc_04",
+    "aco_s0_mfcc_05",
+    "aco_s0_mfcc_06",
+    "aco_s0_mfcc_07",
+    "aco_s0_mfcc_08",
+    "aco_s0_mfcc_09",
+    "aco_s0_mfcc_10",
+    "aco_s0_mfcc_11",
+    "aco_s0_mfcc_12",
+    "aco_s0_mfcc_13",
+    "aco_s1_rms",
+    "aco_s1_peak",
+    "aco_s1_crest",
+    "aco_s1_std",
+    "aco_s1_kurtosis",
+    "aco_s1_skew",
+    "aco_s1_zcr",
+    "aco_s1_spec_centroid_hz",
+    "aco_s1_spec_bandwidth_hz",
+    "aco_s1_spec_rolloff85_hz",
+    "aco_s1_dom_freq_hz",
+    "aco_s1_spec_flatness",
+    "aco_s1_band_low_ratio",
+    "aco_s1_band_mid_ratio",
+    "aco_s1_band_high_ratio",
+    "aco_s1_mfcc_01",
+    "aco_s1_mfcc_02",
+    "aco_s1_mfcc_03",
+    "aco_s1_mfcc_04",
+    "aco_s1_mfcc_05",
+    "aco_s1_mfcc_06",
+    "aco_s1_mfcc_07",
+    "aco_s1_mfcc_08",
+    "aco_s1_mfcc_09",
+    "aco_s1_mfcc_10",
+    "aco_s1_mfcc_11",
+    "aco_s1_mfcc_12",
+    "aco_s1_mfcc_13",
+    "aco_s2_rms",
+    "aco_s2_peak",
+    "aco_s2_crest",
+    "aco_s2_std",
+    "aco_s2_kurtosis",
+    "aco_s2_skew",
+    "aco_s2_zcr",
+    "aco_s2_spec_centroid_hz",
+    "aco_s2_spec_bandwidth_hz",
+    "aco_s2_spec_rolloff85_hz",
+    "aco_s2_dom_freq_hz",
+    "aco_s2_spec_flatness",
+    "aco_s2_band_low_ratio",
+    "aco_s2_band_mid_ratio",
+    "aco_s2_band_high_ratio",
+    "aco_s2_mfcc_01",
+    "aco_s2_mfcc_02",
+    "aco_s2_mfcc_03",
+    "aco_s2_mfcc_04",
+    "aco_s2_mfcc_05",
+    "aco_s2_mfcc_06",
+    "aco_s2_mfcc_07",
+    "aco_s2_mfcc_08",
+    "aco_s2_mfcc_09",
+    "aco_s2_mfcc_10",
+    "aco_s2_mfcc_11",
+    "aco_s2_mfcc_12",
+    "aco_s2_mfcc_13",
+    "pwr_watt_mean",
+    "pwr_watt_std",
+    "pwr_watt_min",
+    "pwr_watt_max",
+    "pwr_watt_p95",
+    "pwr_watt_slope",
+    "pwr_sample_count",
+    "pwr_gap_ratio",
+    "ctx_spindle_rpm_mean",
+    "ctx_spindle_rpm_max",
+    "ctx_spindle_rpm_std",
+    "ctx_feed_mm_s_mean",
+    "ctx_feed_mm_s_max",
+    "ctx_feed_mm_s_std",
+    "ctx_s_load_pct_mean",
+    "ctx_s_load_pct_max",
+    "ctx_s_load_pct_std",
+    "ctx_x_load_pct_mean",
+    "ctx_x_load_pct_max",
+    "ctx_x_load_pct_std",
+    "ctx_y_load_pct_mean",
+    "ctx_y_load_pct_max",
+    "ctx_y_load_pct_std",
+    "ctx_z_load_pct_mean",
+    "ctx_z_load_pct_max",
+    "ctx_z_load_pct_std",
+    "ctx_sm_acc_rms_mean",
+    "ctx_sm_acc_rms_max",
+    "ctx_sm_acc_rms_std",
+    "ctx_sm_vel_rms_mean",
+    "ctx_sm_vel_rms_max",
+    "ctx_sm_vel_rms_std",
+    "ctx_row_count"
+  ],
+  "forbidden_columns": [
+    "Block_Number",
+    "COR_Status",
+    "Controller_Mode",
+    "Current_Tool",
+    "EStop_State",
+    "Execution",
+    "Machine_Mode",
+    "Machine_Time",
+    "Part_Count",
+    "Program_Name_Editing",
+    "Program_Name_Running",
+    "Program_Runtime_Seconds",
+    "Spindle_Time",
+    "X_Position",
+    "Y_Position",
+    "Z_Position",
+    "avail",
+    "dev_asset_chg",
+    "dev_asset_rem",
+    "label",
+    "run_id",
+    "split",
+    "time",
+    "tool",
+    "window_id",
+    "workpiece"
+  ],
+  "raw_mtc_forbidden_columns": [
+    "Block_Number",
+    "COR_Status",
+    "Controller_Mode",
+    "Current_Tool",
+    "EStop_State",
+    "Execution",
+    "Machine_Mode",
+    "Machine_Time",
+    "Part_Count",
+    "Program_Name_Editing",
+    "Program_Name_Running",
+    "Program_Runtime_Seconds",
+    "Spindle_Time",
+    "X_Position",
+    "Y_Position",
+    "Z_Position",
+    "avail",
+    "dev_asset_chg",
+    "dev_asset_rem",
+    "time"
+  ],
+  "audit_flagged_forbidden_context_columns": [],
+  "power_linked_context_columns": [
+    "ctx_s_load_pct_max",
+    "ctx_s_load_pct_mean",
+    "ctx_s_load_pct_std",
+    "ctx_sm_acc_rms_max",
+    "ctx_sm_acc_rms_mean",
+    "ctx_sm_acc_rms_std",
+    "ctx_sm_vel_rms_max",
+    "ctx_sm_vel_rms_mean",
+    "ctx_sm_vel_rms_std",
+    "ctx_x_load_pct_max",
+    "ctx_x_load_pct_mean",
+    "ctx_x_load_pct_std",
+    "ctx_y_load_pct_max",
+    "ctx_y_load_pct_mean",
+    "ctx_y_load_pct_std",
+    "ctx_z_load_pct_max",
+    "ctx_z_load_pct_mean",
+    "ctx_z_load_pct_std"
+  ],
+  "mtconnect_raw_provenance": {
+    "watt": {
+      "category": "power_source",
+      "reason": "Electrical true power (WATT); primary source for Modality.POWER."
+    },
+    "energy": {
+      "category": "power_source",
+      "reason": "Cumulative electrical energy (KILOWATT_HOUR); monotonic session counter."
+    },
+    "Spindle_Speed": {
+      "category": "context",
+      "reason": "Commanded/actual spindle RPM."
+    },
+    "Feed_Rate": {
+      "category": "context",
+      "reason": "Commanded/actual path feedrate (mm/s)."
+    },
+    "Rapid_Speed": {
+      "category": "context",
+      "reason": "Axis rapid traverse feedrate (mm/s)."
+    },
+    "Feed_Override": {
+      "category": "context",
+      "reason": "Operator feedrate override (%)."
+    },
+    "Spindle_Override": {
+      "category": "context",
+      "reason": "Operator spindle override (%)."
+    },
+    "Rapid_Override": {
+      "category": "context",
+      "reason": "Operator rapid override (%)."
+    },
+    "S_Axis_Load": {
+      "category": "context",
+      "reason": "Spindle load (%), strongly power-linked (r=+0.89 with watt on DEV)."
+    },
+    "X_Axis_Load": {
+      "category": "context",
+      "reason": "X-axis drive load (%), power-linked."
+    },
+    "Y_Axis_Load": {
+      "category": "context",
+      "reason": "Y-axis drive load (%), power-linked."
+    },
+    "Z_Axis_Load": {
+      "category": "context",
+      "reason": "Z-axis drive load (%), power-linked."
+    },
+    "smapeak": {
+      "category": "context",
+      "reason": "IFM spindle motor peak acceleration."
+    },
+    "smarms": {
+      "category": "context",
+      "reason": "IFM spindle motor RMS acceleration (power-linked)."
+    },
+    "smcrest": {
+      "category": "context",
+      "reason": "IFM spindle motor crest factor."
+    },
+    "smdisp": {
+      "category": "context",
+      "reason": "IFM spindle motor displacement RMS."
+    },
+    "smvrms": {
+      "category": "context",
+      "reason": "IFM spindle motor velocity RMS (power-linked)."
+    },
+    "xmapeak": {
+      "category": "context",
+      "reason": "IFM X-motor peak acceleration."
+    },
+    "xmarms": {
+      "category": "context",
+      "reason": "IFM X-motor RMS acceleration."
+    },
+    "xmcrest": {
+      "category": "context",
+      "reason": "IFM X-motor crest factor."
+    },
+    "xmdisp": {
+      "category": "context",
+      "reason": "IFM X-motor displacement RMS."
+    },
+    "xmvrms": {
+      "category": "context",
+      "reason": "IFM X-motor velocity RMS."
+    },
+    "ymapeak": {
+      "category": "context",
+      "reason": "IFM Y-motor peak acceleration."
+    },
+    "ymarms": {
+      "category": "context",
+      "reason": "IFM Y-motor RMS acceleration."
+    },
+    "ymcrest": {
+      "category": "context",
+      "reason": "IFM Y-motor crest factor."
+    },
+    "ymdisp": {
+      "category": "context",
+      "reason": "IFM Y-motor displacement RMS."
+    },
+    "ymvrms": {
+      "category": "context",
+      "reason": "IFM Y-motor velocity RMS."
+    },
+    "zmapeak": {
+      "category": "context",
+      "reason": "IFM Z-motor peak acceleration."
+    },
+    "zmarms": {
+      "category": "context",
+      "reason": "IFM Z-motor RMS acceleration."
+    },
+    "zmcrest": {
+      "category": "context",
+      "reason": "IFM Z-motor crest factor."
+    },
+    "zmdisp": {
+      "category": "context",
+      "reason": "IFM Z-motor displacement RMS."
+    },
+    "zmvrms": {
+      "category": "context",
+      "reason": "IFM Z-motor velocity RMS."
+    },
+    "time": {
+      "category": "forbidden",
+      "reason": "Relative timestamp within run."
+    },
+    "Program_Name_Running": {
+      "category": "forbidden",
+      "reason": "Encodes NC filename / defect tag (e.g. *_AB.NC) -> direct class/run leak."
+    },
+    "Program_Name_Editing": {
+      "category": "forbidden",
+      "reason": "Encodes NC filename / defect tag -> direct class/run leak."
+    },
+    "Current_Tool": {
+      "category": "forbidden",
+      "reason": "Tool slot ID fingerprints specific runs and defective tools."
+    },
+    "Execution": {
+      "category": "forbidden",
+      "reason": "Controller execution/alarm status (ERROR/ACTIVE/STOPPED) leaks early stops."
+    },
+    "Block_Number": {
+      "category": "forbidden",
+      "reason": "G-code line pointer fingerprints cutting segments and run identity."
+    },
+    "Part_Count": {
+      "category": "forbidden",
+      "reason": "Cumulative shop-floor counter uniquely identifies recording session."
+    },
+    "Machine_Time": {
+      "category": "forbidden",
+      "reason": "Cumulative machine odometer uniquely identifies recording session."
+    },
+    "Spindle_Time": {
+      "category": "forbidden",
+      "reason": "Cumulative spindle odometer uniquely identifies recording session."
+    },
+    "Program_Runtime_Seconds": {
+      "category": "forbidden",
+      "reason": "Run-elapsed timer leaks segment progression within a run."
+    },
+    "EStop_State": {
+      "category": "forbidden",
+      "reason": "Safety trip/estop event directly encodes abnormal early-stop runs."
+    },
+    "Controller_Mode": {
+      "category": "forbidden",
+      "reason": "Controller mode reflects operator state / stop state."
+    },
+    "Machine_Mode": {
+      "category": "forbidden",
+      "reason": "Discrete CNC mode indicator leaks session/stop state."
+    },
+    "COR_Status": {
+      "category": "forbidden",
+      "reason": "Static controller flag."
+    },
+    "avail": {
+      "category": "forbidden",
+      "reason": "Static MTConnect availability event."
+    },
+    "dev_asset_chg": {
+      "category": "forbidden",
+      "reason": "Static MTConnect asset event."
+    },
+    "dev_asset_rem": {
+      "category": "forbidden",
+      "reason": "Static MTConnect asset event."
+    },
+    "X_Position": {
+      "category": "forbidden",
+      "reason": "Machine table coordinate fingerprints fixture/pass/run identity."
+    },
+    "Y_Position": {
+      "category": "forbidden",
+      "reason": "Machine table coordinate fingerprints fixture/pass/run identity."
+    },
+    "Z_Position": {
+      "category": "forbidden",
+      "reason": "Spindle Z coordinate fingerprints cut depth / pass / workpiece identity."
+    }
+  },
+  "mtconnect_leakage_audit": {
+    "dev_runs_audited": [
+      "dataset1",
+      "dataset16",
+      "dataset17",
+      "dataset18",
+      "dataset19",
+      "dataset2",
+      "dataset26",
+      "dataset27",
+      "dataset3"
+    ],
+    "dev_window_count": 799,
+    "excluded_test_runs": [
+      "dataset4",
+      "dataset5"
+    ],
+    "threshold_macro_f1": 0.6,
+    "loro_context_only_macro_f1": {
+      "HistGradientBoosting": 0.2612,
+      "RandomForest": 0.257,
+      "LogisticRegression": 0.323
+    },
+    "loro_context_subgroups_hgb_macro_f1": {
+      "kinematic_speed_feed": 0.1075,
+      "axis_loads": 0.3061,
+      "spindle_motor_vib": 0.335
+    },
+    "per_column_hgb_macro_f1": {
+      "ctx_spindle_rpm_mean": 0.1116,
+      "ctx_spindle_rpm_max": 0.0936,
+      "ctx_spindle_rpm_std": 0.0,
+      "ctx_feed_mm_s_mean": 0.1042,
+      "ctx_feed_mm_s_max": 0.0866,
+      "ctx_feed_mm_s_std": 0.1511,
+      "ctx_s_load_pct_mean": 0.182,
+      "ctx_s_load_pct_max": 0.1426,
+      "ctx_s_load_pct_std": 0.2348,
+      "ctx_x_load_pct_mean": 0.2352,
+      "ctx_x_load_pct_max": 0.0638,
+      "ctx_x_load_pct_std": 0.1157,
+      "ctx_y_load_pct_mean": 0.1759,
+      "ctx_y_load_pct_max": 0.0901,
+      "ctx_y_load_pct_std": 0.1245,
+      "ctx_z_load_pct_mean": 0.0,
+      "ctx_z_load_pct_max": 0.0,
+      "ctx_z_load_pct_std": 0.0,
+      "ctx_sm_acc_rms_mean": 0.2738,
+      "ctx_sm_acc_rms_max": 0.2976,
+      "ctx_sm_acc_rms_std": 0.2861,
+      "ctx_sm_vel_rms_mean": 0.3174,
+      "ctx_sm_vel_rms_max": 0.3457,
+      "ctx_sm_vel_rms_std": 0.2297,
+      "ctx_row_count": 0.0175
+    },
+    "offending_columns_above_threshold": [],
+    "power_mean_pearson_corr_on_dev": {
+      "ctx_s_load_pct_mean": 0.8906,
+      "ctx_s_load_pct_max": 0.8306,
+      "ctx_sm_acc_rms_mean": 0.4643,
+      "ctx_sm_acc_rms_max": 0.4494,
+      "ctx_s_load_pct_std": 0.4454,
+      "ctx_sm_vel_rms_mean": 0.3873,
+      "ctx_sm_vel_rms_max": 0.3822,
+      "ctx_x_load_pct_mean": 0.3608,
+      "ctx_y_load_pct_mean": 0.3124,
+      "ctx_sm_acc_rms_std": 0.2684,
+      "ctx_sm_vel_rms_std": 0.2507,
+      "ctx_x_load_pct_max": 0.2134,
+      "ctx_spindle_rpm_mean": 0.1943,
+      "ctx_y_load_pct_max": 0.1928,
+      "ctx_spindle_rpm_max": 0.1921,
+      "ctx_feed_mm_s_mean": 0.1735,
+      "ctx_feed_mm_s_max": 0.1439,
+      "ctx_z_load_pct_mean": 0.1124,
+      "ctx_spindle_rpm_std": -0.1049,
+      "ctx_z_load_pct_max": 0.06,
+      "ctx_feed_mm_s_std": -0.0575,
+      "ctx_row_count": 0.035,
+      "ctx_y_load_pct_std": 0.0331,
+      "ctx_z_load_pct_std": -0.0266,
+      "ctx_x_load_pct_std": 0.0136
+    },
+    "power_linked_context_columns": [
+      "ctx_s_load_pct_max",
+      "ctx_s_load_pct_mean",
+      "ctx_s_load_pct_std",
+      "ctx_sm_acc_rms_max",
+      "ctx_sm_acc_rms_mean",
+      "ctx_sm_acc_rms_std",
+      "ctx_sm_vel_rms_max",
+      "ctx_sm_vel_rms_mean",
+      "ctx_sm_vel_rms_std",
+      "ctx_x_load_pct_max",
+      "ctx_x_load_pct_mean",
+      "ctx_x_load_pct_std",
+      "ctx_y_load_pct_max",
+      "ctx_y_load_pct_mean",
+      "ctx_y_load_pct_std",
+      "ctx_z_load_pct_max",
+      "ctx_z_load_pct_mean",
+      "ctx_z_load_pct_std"
+    ],
+    "raw_mtc_summary": {
+      "discovered_mtc_columns_count": 52,
+      "discovered_mtc_columns": [
+        "time",
+        "COR_Status",
+        "Controller_Mode",
+        "EStop_State",
+        "Machine_Mode",
+        "avail",
+        "dev_asset_chg",
+        "dev_asset_rem",
+        "Block_Number",
+        "Current_Tool",
+        "Execution",
+        "Part_Count",
+        "Program_Name_Editing",
+        "Program_Name_Running",
+        "Machine_Time",
+        "Spindle_Time",
+        "energy",
+        "watt",
+        "Feed_Override",
+        "Feed_Rate",
+        "Program_Runtime_Seconds",
+        "Rapid_Override",
+        "Rapid_Speed",
+        "S_Axis_Load",
+        "Spindle_Override",
+        "Spindle_Speed",
+        "smapeak",
+        "smarms",
+        "smcrest",
+        "smdisp",
+        "smvrms",
+        "X_Axis_Load",
+        "X_Position",
+        "xmapeak",
+        "xmarms",
+        "xmcrest",
+        "xmdisp",
+        "xmvrms",
+        "Y_Axis_Load",
+        "Y_Position",
+        "ymapeak",
+        "ymarms",
+        "ymcrest",
+        "ymdisp",
+        "ymvrms",
+        "Z_Axis_Load",
+        "Z_Position",
+        "zmapeak",
+        "zmarms",
+        "zmcrest",
+        "zmdisp",
+        "zmvrms"
+      ],
+      "unclassified_columns": [],
+      "by_category": {
+        "power_source": [
+          "energy",
+          "watt"
+        ],
+        "context": [
+          "Feed_Override",
+          "Feed_Rate",
+          "Rapid_Override",
+          "Rapid_Speed",
+          "S_Axis_Load",
+          "Spindle_Override",
+          "Spindle_Speed",
+          "smapeak",
+          "smarms",
+          "smcrest",
+          "smdisp",
+          "smvrms",
+          "X_Axis_Load",
+          "xmapeak",
+          "xmarms",
+          "xmcrest",
+          "xmdisp",
+          "xmvrms",
+          "Y_Axis_Load",
+          "ymapeak",
+          "ymarms",
+          "ymcrest",
+          "ymdisp",
+          "ymvrms",
+          "Z_Axis_Load",
+          "zmapeak",
+          "zmarms",
+          "zmcrest",
+          "zmdisp",
+          "zmvrms"
+        ],
+        "forbidden": [
+          "time",
+          "COR_Status",
+          "Controller_Mode",
+          "EStop_State",
+          "Machine_Mode",
+          "avail",
+          "dev_asset_chg",
+          "dev_asset_rem",
+          "Block_Number",
+          "Current_Tool",
+          "Execution",
+          "Part_Count",
+          "Program_Name_Editing",
+          "Program_Name_Running",
+          "Machine_Time",
+          "Spindle_Time",
+          "Program_Runtime_Seconds",
+          "X_Position",
+          "Y_Position",
+          "Z_Position"
+        ]
+      },
+      "provenance_table": {
+        "time": {
+          "category": "forbidden",
+          "reason": "Relative timestamp within run."
+        },
+        "COR_Status": {
+          "category": "forbidden",
+          "reason": "Static controller flag."
+        },
+        "Controller_Mode": {
+          "category": "forbidden",
+          "reason": "Controller mode reflects operator state / stop state."
+        },
+        "EStop_State": {
+          "category": "forbidden",
+          "reason": "Safety trip/estop event directly encodes abnormal early-stop runs."
+        },
+        "Machine_Mode": {
+          "category": "forbidden",
+          "reason": "Discrete CNC mode indicator leaks session/stop state."
+        },
+        "avail": {
+          "category": "forbidden",
+          "reason": "Static MTConnect availability event."
+        },
+        "dev_asset_chg": {
+          "category": "forbidden",
+          "reason": "Static MTConnect asset event."
+        },
+        "dev_asset_rem": {
+          "category": "forbidden",
+          "reason": "Static MTConnect asset event."
+        },
+        "Block_Number": {
+          "category": "forbidden",
+          "reason": "G-code line pointer fingerprints cutting segments and run identity."
+        },
+        "Current_Tool": {
+          "category": "forbidden",
+          "reason": "Tool slot ID fingerprints specific runs and defective tools."
+        },
+        "Execution": {
+          "category": "forbidden",
+          "reason": "Controller execution/alarm status (ERROR/ACTIVE/STOPPED) leaks early stops."
+        },
+        "Part_Count": {
+          "category": "forbidden",
+          "reason": "Cumulative shop-floor counter uniquely identifies recording session."
+        },
+        "Program_Name_Editing": {
+          "category": "forbidden",
+          "reason": "Encodes NC filename / defect tag -> direct class/run leak."
+        },
+        "Program_Name_Running": {
+          "category": "forbidden",
+          "reason": "Encodes NC filename / defect tag (e.g. *_AB.NC) -> direct class/run leak."
+        },
+        "Machine_Time": {
+          "category": "forbidden",
+          "reason": "Cumulative machine odometer uniquely identifies recording session."
+        },
+        "Spindle_Time": {
+          "category": "forbidden",
+          "reason": "Cumulative spindle odometer uniquely identifies recording session."
+        },
+        "energy": {
+          "category": "power_source",
+          "reason": "Cumulative electrical energy (KILOWATT_HOUR); monotonic session counter."
+        },
+        "watt": {
+          "category": "power_source",
+          "reason": "Electrical true power (WATT); primary source for Modality.POWER."
+        },
+        "Feed_Override": {
+          "category": "context",
+          "reason": "Operator feedrate override (%)."
+        },
+        "Feed_Rate": {
+          "category": "context",
+          "reason": "Commanded/actual path feedrate (mm/s)."
+        },
+        "Program_Runtime_Seconds": {
+          "category": "forbidden",
+          "reason": "Run-elapsed timer leaks segment progression within a run."
+        },
+        "Rapid_Override": {
+          "category": "context",
+          "reason": "Operator rapid override (%)."
+        },
+        "Rapid_Speed": {
+          "category": "context",
+          "reason": "Axis rapid traverse feedrate (mm/s)."
+        },
+        "S_Axis_Load": {
+          "category": "context",
+          "reason": "Spindle load (%), strongly power-linked (r=+0.89 with watt on DEV)."
+        },
+        "Spindle_Override": {
+          "category": "context",
+          "reason": "Operator spindle override (%)."
+        },
+        "Spindle_Speed": {
+          "category": "context",
+          "reason": "Commanded/actual spindle RPM."
+        },
+        "smapeak": {
+          "category": "context",
+          "reason": "IFM spindle motor peak acceleration."
+        },
+        "smarms": {
+          "category": "context",
+          "reason": "IFM spindle motor RMS acceleration (power-linked)."
+        },
+        "smcrest": {
+          "category": "context",
+          "reason": "IFM spindle motor crest factor."
+        },
+        "smdisp": {
+          "category": "context",
+          "reason": "IFM spindle motor displacement RMS."
+        },
+        "smvrms": {
+          "category": "context",
+          "reason": "IFM spindle motor velocity RMS (power-linked)."
+        },
+        "X_Axis_Load": {
+          "category": "context",
+          "reason": "X-axis drive load (%), power-linked."
+        },
+        "X_Position": {
+          "category": "forbidden",
+          "reason": "Machine table coordinate fingerprints fixture/pass/run identity."
+        },
+        "xmapeak": {
+          "category": "context",
+          "reason": "IFM X-motor peak acceleration."
+        },
+        "xmarms": {
+          "category": "context",
+          "reason": "IFM X-motor RMS acceleration."
+        },
+        "xmcrest": {
+          "category": "context",
+          "reason": "IFM X-motor crest factor."
+        },
+        "xmdisp": {
+          "category": "context",
+          "reason": "IFM X-motor displacement RMS."
+        },
+        "xmvrms": {
+          "category": "context",
+          "reason": "IFM X-motor velocity RMS."
+        },
+        "Y_Axis_Load": {
+          "category": "context",
+          "reason": "Y-axis drive load (%), power-linked."
+        },
+        "Y_Position": {
+          "category": "forbidden",
+          "reason": "Machine table coordinate fingerprints fixture/pass/run identity."
+        },
+        "ymapeak": {
+          "category": "context",
+          "reason": "IFM Y-motor peak acceleration."
+        },
+        "ymarms": {
+          "category": "context",
+          "reason": "IFM Y-motor RMS acceleration."
+        },
+        "ymcrest": {
+          "category": "context",
+          "reason": "IFM Y-motor crest factor."
+        },
+        "ymdisp": {
+          "category": "context",
+          "reason": "IFM Y-motor displacement RMS."
+        },
+        "ymvrms": {
+          "category": "context",
+          "reason": "IFM Y-motor velocity RMS."
+        },
+        "Z_Axis_Load": {
+          "category": "context",
+          "reason": "Z-axis drive load (%), power-linked."
+        },
+        "Z_Position": {
+          "category": "forbidden",
+          "reason": "Spindle Z coordinate fingerprints cut depth / pass / workpiece identity."
+        },
+        "zmapeak": {
+          "category": "context",
+          "reason": "IFM Z-motor peak acceleration."
+        },
+        "zmarms": {
+          "category": "context",
+          "reason": "IFM Z-motor RMS acceleration."
+        },
+        "zmcrest": {
+          "category": "context",
+          "reason": "IFM Z-motor crest factor."
+        },
+        "zmdisp": {
+          "category": "context",
+          "reason": "IFM Z-motor displacement RMS."
+        },
+        "zmvrms": {
+          "category": "context",
+          "reason": "IFM Z-motor velocity RMS."
+        }
+      }
+    }
+  },
+  "split_class_composition": {
+    "total_windows": 968,
+    "flagged_splits_missing_any_class": [],
+    "splits": {
+      "train": {
+        "run_count": 8,
+        "window_count": 633,
+        "class_counts": {
+          "abnormal": 245,
+          "defective_tool": 217,
+          "normal": 171
+        },
+        "missing_classes": [],
+        "runs": {
+          "dataset1": {
+            "window_count": 108,
+            "class_counts": {
+              "abnormal": 108,
+              "defective_tool": 0,
+              "normal": 0
+            },
+            "missing_classes": [
+              "defective_tool",
+              "normal"
+            ],
+            "note": null
+          },
+          "dataset15": {
+            "window_count": 0,
+            "class_counts": {
+              "abnormal": 0,
+              "defective_tool": 0,
+              "normal": 0
+            },
+            "missing_classes": [
+              "abnormal",
+              "defective_tool",
+              "normal"
+            ],
+            "note": "Zero 1.0s cutting windows (>=0.8 overlap threshold)"
+          },
+          "dataset17": {
+            "window_count": 15,
+            "class_counts": {
+              "abnormal": 6,
+              "defective_tool": 0,
+              "normal": 9
+            },
+            "missing_classes": [
+              "defective_tool"
+            ],
+            "note": null
+          },
+          "dataset18": {
+            "window_count": 13,
+            "class_counts": {
+              "abnormal": 3,
+              "defective_tool": 0,
+              "normal": 10
+            },
+            "missing_classes": [
+              "defective_tool"
+            ],
+            "note": null
+          },
+          "dataset19": {
+            "window_count": 44,
+            "class_counts": {
+              "abnormal": 0,
+              "defective_tool": 0,
+              "normal": 44
+            },
+            "missing_classes": [
+              "abnormal",
+              "defective_tool"
+            ],
+            "note": null
+          },
+          "dataset2": {
+            "window_count": 89,
+            "class_counts": {
+              "abnormal": 0,
+              "defective_tool": 89,
+              "normal": 0
+            },
+            "missing_classes": [
+              "abnormal",
+              "normal"
+            ],
+            "note": null
+          },
+          "dataset26": {
+            "window_count": 185,
+            "class_counts": {
+              "abnormal": 57,
+              "defective_tool": 128,
+              "normal": 0
+            },
+            "missing_classes": [
+              "normal"
+            ],
+            "note": null
+          },
+          "dataset27": {
+            "window_count": 179,
+            "class_counts": {
+              "abnormal": 71,
+              "defective_tool": 0,
+              "normal": 108
+            },
+            "missing_classes": [
+              "defective_tool"
+            ],
+            "note": null
+          }
+        }
+      },
+      "val": {
+        "run_count": 2,
+        "window_count": 166,
+        "class_counts": {
+          "abnormal": 28,
+          "defective_tool": 84,
+          "normal": 54
+        },
+        "missing_classes": [],
+        "runs": {
+          "dataset16": {
+            "window_count": 82,
+            "class_counts": {
+              "abnormal": 28,
+              "defective_tool": 0,
+              "normal": 54
+            },
+            "missing_classes": [
+              "defective_tool"
+            ],
+            "note": null
+          },
+          "dataset3": {
+            "window_count": 84,
+            "class_counts": {
+              "abnormal": 0,
+              "defective_tool": 84,
+              "normal": 0
+            },
+            "missing_classes": [
+              "abnormal",
+              "normal"
+            ],
+            "note": null
+          }
+        }
+      },
+      "test": {
+        "run_count": 2,
+        "window_count": 169,
+        "class_counts": {
+          "abnormal": 53,
+          "defective_tool": 75,
+          "normal": 41
+        },
+        "missing_classes": [],
+        "runs": {
+          "dataset4": {
+            "window_count": 75,
+            "class_counts": {
+              "abnormal": 0,
+              "defective_tool": 75,
+              "normal": 0
+            },
+            "missing_classes": [
+              "abnormal",
+              "normal"
+            ],
+            "note": null
+          },
+          "dataset5": {
+            "window_count": 94,
+            "class_counts": {
+              "abnormal": 53,
+              "defective_tool": 0,
+              "normal": 41
+            },
+            "missing_classes": [
+              "defective_tool"
+            ],
+            "note": null
+          }
+        }
+      }
+    }
+  }
+}

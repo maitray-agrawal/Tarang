@@ -22,9 +22,10 @@ from app.schemas import (
     SystemEvent,
     TrustEnvelope,
 )
+from app.sensor_intelligence.signal_dna import build_default_health_provider
 from app.services.dataset_source import DatasetFrameSource, FrameSource
 from app.services.faults import FaultService
-from app.services.health import AvailabilityOnlyHealthProvider, HealthProvider
+from app.services.health import HealthProvider, invoke_health_provider
 
 DEV_ALLOWED_ENVS = {"dev", "development", "test"}
 PROD_ENVS = {"prod", "production"}
@@ -183,7 +184,7 @@ class ReplayService:
     ) -> None:
         self._source = source
         self._repository = repository
-        self._health_provider = health_provider or AvailabilityOnlyHealthProvider()
+        self._health_provider = health_provider or build_default_health_provider()
         self._fault_service = fault_service or FaultService(repository=repository)
         self._base_interval_s = max(0.01, base_interval_s)
         self._speed = 1.0
@@ -310,6 +311,7 @@ class ReplayService:
             t_start_s, t_end_s = self._source.current_window_bounds()
             window_meta = self._source.current_window_meta()
             features = None
+            signals = self._source.current_window_signals()
         else:
             t_start_s = float(frame.seq) * 0.5
             t_end_s = t_start_s + 1.0
@@ -332,16 +334,23 @@ class ReplayService:
                 ),
             }
             features = None
+            signals = {
+                k: list(frame.signals[k])
+                for k in ("vibration", "acoustic", "power")
+                if k in frame.signals
+            }
         active_faults = self._fault_service.active_faults_for_window(
             run_id=frame.run_id,
             t_start_s=t_start_s,
             t_end_s=t_end_s,
         )
         hp = provider or self._health_provider
-        return hp.evaluate(
+        return invoke_health_provider(
+            hp,
             window_meta=window_meta,
             features=features,
             active_faults=active_faults,
+            signals=signals,
         )
 
     def get_fusion_weights(self) -> dict[str, Any]:

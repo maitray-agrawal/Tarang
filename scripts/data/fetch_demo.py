@@ -23,16 +23,22 @@ if str(BACKEND_DIR) not in sys.path:
 from app.preprocessing.feature_groups import build_feature_groups_manifest
 
 DEFAULT_PROCESSED_DIR = REPO_ROOT / "data" / "processed"
-DEFAULT_DEMO_DIR = DEFAULT_PROCESSED_DIR / "demo"
+DEFAULT_DEMO_DIR = BACKEND_DIR / "demo_data"
 DEFAULT_DEMO_RUNS: tuple[str, ...] = ("dataset16", "dataset3", "dataset17")
 
-LICENSE_NOTICE = """TARANG Demo Replay Subset
-Source dataset: manufuturetoday/multi-sensor-for-metal-milling-anomaly (Kaggle)
-Machine configuration: imi_vm20i
-License: CC BY 4.0 (Attribution required)
-Provenance: Downsampled 32-pt UI waveforms & window features from DEV runs only
-(outer test runs dataset4 and dataset5 strictly excluded).
-Not committed to git; fetched at deploy time via DEMO_DATA_URL or built locally.
+LICENSE_NOTICE = """TARANG Derived Demo Replay Bundle
+Source dataset: Multi-Sensor for Metal Milling Anomaly (manufuturetoday)
+Kaggle URL: https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly
+Citation: manufuturetoday (Kaggle), "Multi-Sensor for Metal Milling Anomaly" (imi_vm20i),
+          CC BY 4.0.
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Provenance & Transformations:
+- Derived subset committed under backend/demo_data/ for clean-clone & Docker/Railway replay.
+- Contains extracted window features, train-only scaler parameters, run labels, and
+  downsampled 32-pt UI waveforms for DEV runs only (dataset16, dataset3, dataset17).
+- Outer held-out test runs (dataset4, dataset5) are strictly excluded.
 """
 
 
@@ -110,7 +116,13 @@ def build_local_demo_subset(
     manifest = {
         "machine_config": config,
         "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "dataset": "manufuturetoday/multi-sensor-for-metal-milling-anomaly",
+        "dataset_url": "https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly",
+        "citation": (
+            'manufuturetoday (Kaggle), "Multi-Sensor for Metal Milling Anomaly" '
+            "(imi_vm20i), CC BY 4.0."
+        ),
         "demo_runs": sorted({str(r) for r in demo_feat["run_id"].unique()}),
         "window_count": len(demo_feat),
         "class_counts": {str(k): int(v) for k, v in demo_feat["label"].value_counts().items()},
@@ -163,7 +175,9 @@ def fetch_demo_from_url(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build or fetch TARANG CC BY 4.0 demo subset")
+    parser = argparse.ArgumentParser(
+        description="Optional refresh/fetch tool for TARANG CC BY 4.0 derived demo bundle"
+    )
     parser.add_argument("--config", default="imi_vm20i")
     parser.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
     parser.add_argument("--demo-dir", type=Path, default=DEFAULT_DEMO_DIR)

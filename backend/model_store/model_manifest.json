@@ -1,0 +1,119 @@
+{
+  "generated_at_utc": "2026-12-01T23:14:04.400059+00:00",
+  "seed": 42,
+  "evaluation_pool": "DEV_5_group_folds_only",
+  "final_model_fit_runs": [
+    "dataset1",
+    "dataset17",
+    "dataset18",
+    "dataset19",
+    "dataset2",
+    "dataset26",
+    "dataset27"
+  ],
+  "model_path": "backend/model_store/signal_dna.joblib",
+  "macro_f1": 0.8484,
+  "per_fault_metrics": {
+    "none": {
+      "precision": 0.2704,
+      "recall": 0.8302,
+      "f1": 0.408,
+      "support": 2397
+    },
+    "dropout": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 11985
+    },
+    "intermittent": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 11985
+    },
+    "noise": {
+      "precision": 0.9624,
+      "recall": 0.9574,
+      "f1": 0.9599,
+      "support": 11985
+    },
+    "drift": {
+      "precision": 0.9689,
+      "recall": 0.957,
+      "f1": 0.9629,
+      "support": 11985
+    },
+    "saturation": {
+      "precision": 0.9454,
+      "recall": 0.8738,
+      "f1": 0.9082,
+      "support": 11985
+    },
+    "flatline": {
+      "precision": 0.8219,
+      "recall": 0.9282,
+      "f1": 0.8718,
+      "support": 11985
+    },
+    "stale": {
+      "precision": 0.9537,
+      "recall": 0.5244,
+      "f1": 0.6767,
+      "support": 11985
+    }
+  },
+  "reliability_vs_severity": [
+    {
+      "severity": 0.0,
+      "mean_reliability": 0.7443,
+      "std_reliability": 0.2274,
+      "count": 2397
+    },
+    {
+      "severity": 0.2,
+      "mean_reliability": 0.3444,
+      "std_reliability": 0.2257,
+      "count": 16779
+    },
+    {
+      "severity": 0.4,
+      "mean_reliability": 0.256,
+      "std_reliability": 0.154,
+      "count": 16779
+    },
+    {
+      "severity": 0.6,
+      "mean_reliability": 0.2221,
+      "std_reliability": 0.1559,
+      "count": 16779
+    },
+    {
+      "severity": 0.8,
+      "mean_reliability": 0.1959,
+      "std_reliability": 0.1689,
+      "count": 16779
+    },
+    {
+      "severity": 1.0,
+      "mean_reliability": 0.1206,
+      "std_reliability": 0.0821,
+      "count": 16779
+    }
+  ],
+  "natural_mtc_gap_check": {
+    "natural_gap_windows_evaluated": 5,
+    "flagged_as_fault_count": 0,
+    "false_positive_rate": 0.0,
+    "confirmed_not_flagged": true
+  },
+  "signal_domain": "replay_32pt",
+  "model_size_bytes": 1054211,
+  "inference_latency_ms_per_window": {
+    "windows": 181,
+    "mean_ms": 15.182,
+    "p50_ms": 14.603,
+    "p95_ms": 21.222,
+    "max_ms": 28.107
+  }
+}

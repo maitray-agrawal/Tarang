@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
 from app.core.config import Settings
-from app.main import create_app
+from app.main import create_app, resolve_replay_source_mode
 from app.schemas import (
     HealthResponse,
     MachineInfo,
@@ -18,6 +18,7 @@ from app.schemas import (
     SystemEvent,
     TrustEnvelope,
 )
+from app.services.dataset_source import DatasetFrameSource
 from app.services.replay import DevFrameSource
 
 EXPECTED_TABLES = {
@@ -39,6 +40,7 @@ def _dev_client(tmp_path: Path) -> TestClient:
         Settings(
             DATABASE_URL=f"sqlite:///{db_file.as_posix()}",
             TARANG_ENV="dev",
+            REPLAY_SOURCE="dev",
             CORS_ORIGINS="http://localhost:5173",
         )
     )
@@ -139,18 +141,49 @@ def test_unimplemented_501_and_422_error_envelopes(tmp_path: Path) -> None:
 
 
 def test_dev_frame_source_refuses_production(tmp_path: Path) -> None:
-    """Verify DevFrameSource refuses TARANG_ENV=prod while /health stays up."""
+    """Verify DevFrameSource refuses prod and TARANG_ENV=prod enforces DatasetFrameSource."""
     with pytest.raises(RuntimeError):
         DevFrameSource("prod")
+    with pytest.raises(RuntimeError):
+        DevFrameSource("production")
 
+    assert resolve_replay_source_mode("prod", "dev") == "dataset"
+    assert resolve_replay_source_mode("production", "auto") == "dataset"
+
+    # TARANG_ENV=prod resolves REPLAY_SOURCE='dev' -> dataset source using backend/demo_data
     db_file = tmp_path / "prod.db"
     prod_app = create_app(
         Settings(
             DATABASE_URL=f"sqlite:///{db_file.as_posix()}",
             TARANG_ENV="prod",
+            REPLAY_SOURCE="dev",
         )
     )
+    assert isinstance(prod_app.state.replay_service._source, DatasetFrameSource)
     with TestClient(prod_app) as client:
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["model_loaded"] is True
+
+        runs = client.get("/api/runs").json()
+        assert runs and all(r["synthetic_dev"] is False for r in runs)
+        assert {r["run_id"] for r in runs}.issuperset({"dataset16", "dataset17", "dataset3"})
+
+        trust_resp = client.get("/api/trust/latest")
+        assert trust_resp.status_code == 200
+        trust = trust_resp.json()
+        assert trust["abstained"] is True
+        assert trust["model_version"] == "tarang-dataset-availability-only"
+
+    # Fail closed in prod if configured DATA_DIR is missing (never fall back to DevFrameSource)
+    prod_missing_app = create_app(
+        Settings(
+            DATABASE_URL=f"sqlite:///{(tmp_path / 'prod_missing.db').as_posix()}",
+            TARANG_ENV="prod",
+            DATA_DIR=str(tmp_path / "does_not_exist"),
+        )
+    )
+    with TestClient(prod_missing_app) as client:
         assert client.get("/health").status_code == 200
         trust_resp = client.get("/api/trust/latest")
         assert trust_resp.status_code == 503

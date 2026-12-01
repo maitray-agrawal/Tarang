@@ -1,0 +1,13 @@
+TARANG Derived Demo Replay Bundle
+Source dataset: Multi-Sensor for Metal Milling Anomaly (manufuturetoday)
+Kaggle URL: https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly
+Citation: manufuturetoday (Kaggle), "Multi-Sensor for Metal Milling Anomaly" (imi_vm20i),
+          CC BY 4.0.
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Provenance & Transformations:
+- Derived subset committed under backend/demo_data/ for clean-clone & Docker/Railway replay.
+- Contains extracted window features, train-only scaler parameters, run labels, and
+  downsampled 32-pt UI waveforms for DEV runs only (dataset16, dataset3, dataset17).
+- Outer held-out test runs (dataset4, dataset5) are strictly excluded.

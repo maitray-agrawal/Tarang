@@ -23,11 +23,13 @@ from app.schemas import (
     SystemEvent,
     TrustEnvelope,
 )
+from app.sensor_intelligence.signal_dna import build_default_health_provider
 from app.services.faults import FaultService
-from app.services.health import AvailabilityOnlyHealthProvider, HealthProvider
+from app.services.health import HealthProvider, invoke_health_provider
 
 BASE_REPLAY_TS = datetime(2026, 12, 2, 0, 0, 0, tzinfo=timezone.utc)
-REPO_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+REPO_ROOT = BACKEND_DIR.parent
 
 
 class FrameSource(ABC):
@@ -47,19 +49,19 @@ class FrameSource(ABC):
 
 
 def resolve_dataset_dir(data_dir: str | Path | None = None, config: str = "imi_vm20i") -> Path:
-    """Resolve processed data directory, falling back cleanly to demo subset if present."""
-    candidates: list[Path] = []
-    if data_dir:
+    """Resolve processed data directory, falling back cleanly to committed demo_data."""
+    if data_dir is not None and str(data_dir).strip():
         p = Path(data_dir)
-        candidates.append(p if p.is_absolute() else (REPO_ROOT / p))
-    candidates.extend(
-        [
+        candidates = [p if p.is_absolute() else (REPO_ROOT / p)]
+    else:
+        candidates = [
             REPO_ROOT / "data" / "processed",
             REPO_ROOT / "data" / "processed" / "demo",
+            BACKEND_DIR / "demo_data",
             Path.cwd() / "data" / "processed",
             Path.cwd() / "data" / "processed" / "demo",
+            Path.cwd() / "demo_data",
         ]
-    )
     for cand in candidates:
         feat = cand / f"features_{config}.parquet"
         sig = cand / f"signal_store_{config}.parquet"
@@ -94,7 +96,7 @@ class DatasetFrameSource(FrameSource):
         self._dir = resolve_dataset_dir(data_dir, config=config)
         self._config = config
         self._allowed_splits = tuple(allowed_splits)
-        self._health_provider = health_provider or AvailabilityOnlyHealthProvider()
+        self._health_provider = health_provider or build_default_health_provider()
         self._fault_service = fault_service
 
         feat_df = pd.read_parquet(self._dir / f"features_{config}.parquet")
@@ -185,6 +187,43 @@ class DatasetFrameSource(FrameSource):
             "natural_mtc_gap": bool(sig.get("natural_mtc_gap", False)),
         }
 
+    def current_window_signals(self) -> dict[str, list[float]]:
+        """Return active 32-pt signals (with any injected faults applied) for current window."""
+        run_records = self._runs[self._active_run_id]
+        rec = run_records[self._seq % len(run_records)]
+        sig = rec["sig"]
+        feat = rec["features"]
+        t_start = float(sig["t_start_s"])
+        t_end = float(sig["t_end_s"])
+        wid = str(sig["window_id"])
+        payload: dict[str, Any] = {
+            "vibration": json.loads(sig["vibration_json"]),
+            "acoustic": json.loads(sig["acoustic_json"]),
+            "power": json.loads(sig["power_json"]),
+            "mtconnect": json.loads(sig["mtconnect_json"]),
+            "features": dict(feat),
+            "meta": self.current_window_meta(),
+        }
+        if self._fault_service is not None:
+            faults = self._fault_service.active_faults_for_window(
+                run_id=self._active_run_id,
+                t_start_s=t_start,
+                t_end_s=t_end,
+            )
+            if faults:
+                payload = self._fault_service.apply_to_window_payload(
+                    run_id=self._active_run_id,
+                    window_id=wid,
+                    t_start_s=t_start,
+                    t_end_s=t_end,
+                    payload=payload,
+                )
+        return {
+            "vibration": list(payload["vibration"]),
+            "acoustic": list(payload["acoustic"]),
+            "power": list(payload["power"]),
+        }
+
     @property
     def machine_info(self) -> MachineInfo:
         rec = self._runs[self._active_run_id][0]["sig"]
@@ -251,10 +290,16 @@ class DatasetFrameSource(FrameSource):
                 payload=payload,
             )
 
-        modalities = self._health_provider.evaluate(
+        modalities = invoke_health_provider(
+            self._health_provider,
             window_meta=payload.get("meta", window_meta),
             features=payload.get("features", feat),
             active_faults=active_faults,
+            signals={
+                "vibration": list(payload["vibration"]),
+                "acoustic": list(payload["acoustic"]),
+                "power": list(payload["power"]),
+            },
         )
         observed_cnt = sum(
             1

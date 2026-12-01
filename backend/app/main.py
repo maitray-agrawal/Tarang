@@ -26,10 +26,14 @@ from app.core.config import Settings, get_settings
 from app.core.db import build_engine, init_db, make_session_factory
 from app.core.logging import configure_logging
 from app.repositories import TarangRepository
+from app.sensor_intelligence.signal_dna import (
+    SignalDNAHealthProvider,
+    build_default_health_provider,
+)
 from app.services.dataset_source import DatasetFrameSource, FrameSource
 from app.services.faults import FaultService
-from app.services.health import AvailabilityOnlyHealthProvider, HealthProvider
-from app.services.replay import DEV_ALLOWED_ENVS, DevFrameSource, ReplayService
+from app.services.health import HealthProvider
+from app.services.replay import DEV_ALLOWED_ENVS, PROD_ENVS, DevFrameSource, ReplayService
 
 APP_VERSION = "0.1.0"
 logger = logging.getLogger(__name__)
@@ -50,6 +54,20 @@ def _http_code_slug(status_code: int) -> str:
     return mapping.get(status_code, f"http_{status_code}")
 
 
+def resolve_replay_source_mode(tarang_env: str, replay_source: str) -> str:
+    """Resolve effective REPLAY_SOURCE mode, enforcing dataset replay in production."""
+    env_norm = tarang_env.strip().lower()
+    raw_mode = replay_source.strip().lower() or "auto"
+    if env_norm in PROD_ENVS:
+        if raw_mode == "dev":
+            logger.warning(
+                "TARANG_ENV=%s forbids REPLAY_SOURCE='dev'; resolving to 'dataset'",
+                tarang_env,
+            )
+        return "dataset"
+    return raw_mode
+
+
 def _select_replay_source(
     settings: Settings,
     *,
@@ -58,15 +76,22 @@ def _select_replay_source(
 ) -> FrameSource | None:
     """Select Replay FrameSource by REPLAY_SOURCE and TARANG_ENV settings."""
     env_norm = settings.TARANG_ENV.strip().lower()
-    mode = settings.REPLAY_SOURCE.strip().lower()
+    mode = resolve_replay_source_mode(settings.TARANG_ENV, settings.REPLAY_SOURCE)
     data_dir = settings.DATA_DIR.strip() or None
 
     if mode == "dataset":
-        return DatasetFrameSource(
-            data_dir=data_dir,
-            health_provider=health_provider,
-            fault_service=fault_service,
-        )
+        try:
+            return DatasetFrameSource(
+                data_dir=data_dir,
+                health_provider=health_provider,
+                fault_service=fault_service,
+            )
+        except FileNotFoundError:
+            logger.error(
+                "DatasetFrameSource unavailable for REPLAY_SOURCE='dataset' (DATA_DIR=%r)",
+                data_dir,
+            )
+            return None
     if mode == "auto":
         try:
             return DatasetFrameSource(
@@ -94,7 +119,7 @@ def create_app(
     session_factory = make_session_factory(engine)
     repository = TarangRepository(session_factory)
 
-    active_health_provider = health_provider or AvailabilityOnlyHealthProvider()
+    active_health_provider = health_provider or build_default_health_provider(settings.MODEL_DIR)
     active_fault_service = fault_service or FaultService(repository=repository)
     source = _select_replay_source(
         settings,
@@ -179,7 +204,7 @@ def create_app(
         return {
             "status": "ok",
             "version": APP_VERSION,
-            "model_loaded": False,
+            "model_loaded": isinstance(active_health_provider, SignalDNAHealthProvider),
         }
 
     application.include_router(machines.router)

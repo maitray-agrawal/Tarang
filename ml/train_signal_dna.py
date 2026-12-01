@@ -127,6 +127,42 @@ def load_dev_raw_windows(
     return dict(by_run)
 
 
+def load_dev_32pt_signal_store_windows(
+    *,
+    data_dir: Path = REPO_ROOT / "data" / "processed",
+    config: str = "imi_vm20i",
+) -> dict[str, list[dict[str, Any]]]:
+    """Load DEV-only 32-pt UI signal_store windows for replay-domain Signal DNA training."""
+    splits = json.loads((data_dir / "splits.json").read_text(encoding="utf-8"))
+    dev_pool = set(splits["fold_population_run_ids"])
+    sig_df = pd.read_parquet(data_dir / f"signal_store_{config}.parquet")
+    dev_df = sig_df[sig_df["split"].isin(["train", "val"])].copy()
+
+    by_run: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for rid, grp in dev_df.groupby("run_id", sort=True):
+        run_id = str(rid)
+        if run_id not in dev_pool:
+            raise ValueError(f"Non-DEV run encountered: {run_id!r}")
+        for row in grp.sort_values(["seq", "t_start_s"]).itertuples():
+            by_run[run_id].append(
+                {
+                    "run_id": run_id,
+                    "window_id": str(row.window_id),
+                    "split": str(row.split),
+                    "t_start_s": float(row.t_start_s),
+                    "t_end_s": float(row.t_end_s),
+                    "mtc_df": None,
+                    "signals": {
+                        "vibration": np.asarray(json.loads(row.vibration_json), dtype=np.float64),
+                        "acoustic": np.asarray(json.loads(row.acoustic_json), dtype=np.float64),
+                        "power": np.asarray(json.loads(row.power_json), dtype=np.float64),
+                    },
+                    "natural_mtc_gap": bool(row.natural_mtc_gap),
+                }
+            )
+    return dict(by_run)
+
+
 def _vectorize(feats: dict[str, float]) -> np.ndarray:
     return np.array([float(feats[k]) for k in SIGNAL_DNA_FEATURE_NAMES], dtype=np.float64)
 
@@ -362,12 +398,17 @@ def train_and_evaluate_signal_dna(
     )
     final_model.save(model_path)
 
+    try:
+        rel_model_path = model_path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        rel_model_path = str(model_path)
+
     report = {
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "seed": seed,
         "evaluation_pool": "DEV_5_group_folds_only",
         "final_model_fit_runs": sorted(outer_train_runs),
-        "model_path": str(model_path),
+        "model_path": rel_model_path,
         "macro_f1": round(float(np.mean(f1)), 4),
         "per_fault_metrics": per_fault,
         "reliability_vs_severity": rel_curve,
@@ -390,6 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--raw-root", type=Path, default=REPO_ROOT / "data" / "raw" / "msm")
     parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "data" / "processed")
     parser.add_argument("--config", default="imi_vm20i")
+    parser.add_argument("--domain", choices=("raw", "replay_32pt"), default="raw")
     parser.add_argument(
         "--report-path", type=Path, default=REPO_ROOT / "artifacts" / "signal_dna_report.json"
     )
@@ -401,12 +443,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     splits = json.loads((args.data_dir / "splits.json").read_text(encoding="utf-8"))
-    run_windows = load_dev_raw_windows(
-        raw_root=args.raw_root,
-        data_dir=args.data_dir,
-        config=args.config,
-        max_windows_per_run=args.max_windows_per_run,
-    )
+    if args.domain == "replay_32pt":
+        run_windows = load_dev_32pt_signal_store_windows(
+            data_dir=args.data_dir,
+            config=args.config,
+        )
+    else:
+        run_windows = load_dev_raw_windows(
+            raw_root=args.raw_root,
+            data_dir=args.data_dir,
+            config=args.config,
+            max_windows_per_run=args.max_windows_per_run,
+        )
     rep = train_and_evaluate_signal_dna(
         run_windows=run_windows,
         splits=splits,
@@ -414,6 +462,9 @@ def main(argv: list[str] | None = None) -> int:
         model_path=args.model_path,
         seed=args.seed,
     )
+    rep["signal_domain"] = args.domain
+    rep["model_size_bytes"] = args.model_path.stat().st_size
+    args.report_path.write_text(json.dumps(rep, indent=2), encoding="utf-8")
     print(json.dumps(rep, indent=2))
     return 0
 

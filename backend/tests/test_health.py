@@ -11,5 +11,5 @@ def test_health_returns_ok() -> None:
     assert response.json() == {
         "status": "ok",
         "version": "0.1.0",
-        "model_loaded": False,
+        "model_loaded": True,
     }

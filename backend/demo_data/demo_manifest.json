@@ -1,0 +1,31 @@
+{
+  "machine_config": "imi_vm20i",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "dataset": "manufuturetoday/multi-sensor-for-metal-milling-anomaly",
+  "dataset_url": "https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly",
+  "citation": "manufuturetoday (Kaggle), \"Multi-Sensor for Metal Milling Anomaly\" (imi_vm20i), CC BY 4.0.",
+  "demo_runs": [
+    "dataset16",
+    "dataset17",
+    "dataset3"
+  ],
+  "window_count": 181,
+  "class_counts": {
+    "defective_tool": 84,
+    "normal": 63,
+    "abnormal": 34
+  },
+  "excluded_test_runs": [
+    "dataset4",
+    "dataset5"
+  ],
+  "files_sha256": {
+    "feature_groups.json": "422af343fffafa244684b66e271d7157e0d4b3e88c6407ab0c884efc86026c90",
+    "features_imi_vm20i.parquet": "1797c92cd0c0694d98c18ef7db47ec3d9ca0c41a5dc11d8048a3c2b4e710a5e7",
+    "LICENSE_NOTICE.txt": "3b885cf68157279d8b0fddf7f8d637e808b38496ddff48e870868b8facf8bb96",
+    "scaler_imi_vm20i.json": "db77ca9f1c3baaca189eed74f2dd43d0bb534d69fc085ccb0108379535ca6d04",
+    "signal_store_imi_vm20i.parquet": "7d3ba15868fd20776d6a29c71a609ca8892fe1e876fe3eb53ad34eae85bbd402",
+    "splits.json": "54f355fefd9358a956127c33cec4e357d34b353b263551a5f00474549ebddce0"
+  }
+}

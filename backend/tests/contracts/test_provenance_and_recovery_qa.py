@@ -19,7 +19,13 @@ def _read_frontend(rel_path: str) -> str:
 def test_synthetic_dev_provenance_across_backend_and_frontend(tmp_path: Path) -> None:
     """Check synthetic_dev markers, replay-only origin, and no live/fabricated claims."""
     db_file = tmp_path / "prov.db"
-    app = create_app(Settings(DATABASE_URL=f"sqlite:///{db_file.as_posix()}", TARANG_ENV="dev"))
+    app = create_app(
+        Settings(
+            DATABASE_URL=f"sqlite:///{db_file.as_posix()}",
+            TARANG_ENV="dev",
+            REPLAY_SOURCE="dev",
+        )
+    )
     with TestClient(app) as client:
         runs = client.get("/api/runs").json()
         assert all(r["synthetic_dev"] is True for r in runs)

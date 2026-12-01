@@ -1,0 +1,68 @@
+{
+  "machine_config": "imi_vm20i",
+  "splits": {
+    "train": [
+      {
+        "run_id": "dataset17",
+        "machine_config": "imi_vm20i",
+        "workpiece": "AISI 1018",
+        "tool": "E",
+        "class_counts": {
+          "abnormal": 1,
+          "normal": 6
+        },
+        "class_durations_s": {
+          "abnormal": 3.52,
+          "normal": 8.278
+        },
+        "common_window_s": [
+          9e-06,
+          48.50808
+        ],
+        "time_coverage_pct": 99.873
+      }
+    ],
+    "val": [
+      {
+        "run_id": "dataset16",
+        "machine_config": "imi_vm20i",
+        "workpiece": "AISI 1018",
+        "tool": "E",
+        "class_counts": {
+          "abnormal": 20,
+          "normal": 44
+        },
+        "class_durations_s": {
+          "abnormal": 26.579,
+          "normal": 54.099
+        },
+        "common_window_s": [
+          8e-06,
+          262.432146
+        ],
+        "time_coverage_pct": 99.993
+      },
+      {
+        "run_id": "dataset3",
+        "machine_config": "imi_vm20i",
+        "workpiece": "AISI 4140",
+        "tool": "D*",
+        "class_counts": {
+          "defective_tool": 12
+        },
+        "class_durations_s": {
+          "defective_tool": 48.894
+        },
+        "common_window_s": [
+          1.8e-05,
+          105.491558
+        ],
+        "time_coverage_pct": 99.889
+      }
+    ]
+  },
+  "excluded_test_runs": [
+    "dataset4",
+    "dataset5"
+  ]
+}

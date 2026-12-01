@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 from abc import ABC, abstractmethod
 from typing import Any
@@ -37,6 +38,30 @@ class HealthProvider(ABC):
         active_faults: dict[Modality, FaultSpec] | None = None,
     ) -> list[ModalityStatus]:
         """Return ordered ModalityStatus entries across physical modalities + MTConnect."""
+
+
+def invoke_health_provider(
+    provider: HealthProvider,
+    *,
+    window_meta: dict[str, Any] | None = None,
+    features: dict[str, float] | None = None,
+    active_faults: dict[Modality, FaultSpec] | None = None,
+    signals: dict[str, Any] | None = None,
+) -> list[ModalityStatus]:
+    """Call `provider.evaluate` forwarding `signals` only when supported by its signature."""
+    sig = inspect.signature(provider.evaluate)
+    if "signals" in sig.parameters:
+        return provider.evaluate(
+            window_meta=window_meta,
+            features=features,
+            active_faults=active_faults,
+            signals=signals,
+        )
+    return provider.evaluate(
+        window_meta=window_meta,
+        features=features,
+        active_faults=active_faults,
+    )
 
 
 class AvailabilityOnlyHealthProvider(HealthProvider):

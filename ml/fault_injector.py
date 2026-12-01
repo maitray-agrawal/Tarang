@@ -485,6 +485,7 @@ def inject_fault_into_window(
         out[mod_key] = [round(float(v), 4) for v in corrupted]
         meta[f"has_{mod_key}"] = bool(miss_r < 0.99 and spec.type != FailureType.DROPOUT)
         meta["is_injected_fault"] = spec.type != FailureType.NONE
+        meta["injected_modality"] = mod_key if spec.type != FailureType.NONE else "none"
         meta["injected_fault_type"] = spec.type.value
         meta["injected_missing_ratio"] = float(miss_r)
 

@@ -24,7 +24,8 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://tarang:tarang@db:5432/tarang}
       TARANG_ENV: ${TARANG_ENV:-development}
-      MODEL_DIR: ${MODEL_DIR:-/app/artifacts/models}
+      REPLAY_SOURCE: ${REPLAY_SOURCE:-dataset}
+      MODEL_DIR: ${MODEL_DIR:-/app/model_store}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
       PORT: ${PORT:-8000}
     ports:

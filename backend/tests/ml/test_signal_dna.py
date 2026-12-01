@@ -113,3 +113,42 @@ def test_signal_dna_feature_signatures() -> None:
     assert f_flat["diff_zero_ratio"] == 1.0
     assert f_flat["flatline_variance"] == 0.0
     assert f_drift["drift_slope_z"] > f_clean["drift_slope_z"] + 2.0
+
+
+def test_signal_dna_batch_inference_and_fault_scoping(tmp_path: Path) -> None:
+    """Verify predict_batch, fault-metadata scoping per modality, and latency tracking."""
+    run_windows, splits = _synth_windows(n_runs_train=2, n_runs_val=1)
+    model_path = tmp_path / "signal_dna.joblib"
+    report_path = tmp_path / "signal_dna_report.json"
+    train_and_evaluate_signal_dna(
+        run_windows=run_windows,
+        splits=splits,
+        report_path=report_path,
+        model_path=model_path,
+        seed=42,
+    )
+    loaded = SignalDNAModel.load(model_path)
+    hp = SignalDNAHealthProvider(loaded, model_path=model_path)
+
+    sample = run_windows["tr_0"][0]["signals"]
+    # Vibration dropout metadata must not leak injected_missing_ratio into acoustic/power
+    statuses = hp.evaluate(
+        window_meta={
+            "has_vibration": False,
+            "has_acoustic": True,
+            "has_power": True,
+            "has_mtconnect": True,
+            "is_injected_fault": True,
+            "injected_modality": "vibration",
+            "injected_missing_ratio": 1.0,
+        },
+        signals={
+            "vibration": np.zeros(32),
+            "acoustic": sample["acoustic"],
+            "power": sample["power"],
+        },
+    )
+    by_mod = {s.modality.value: s for s in statuses}
+    assert by_mod["vibration"].failure_type == FailureType.DROPOUT
+    assert by_mod["acoustic"].failure_type != FailureType.DROPOUT
+    assert hp.last_latency_ms > 0.0
