@@ -410,10 +410,25 @@ def run_all_baselines(
     table_rows: list[dict[str, Any]] = []
     for method in methods:
         for family in families:
+            method_cfg = {
+                "machine_config": config["machine_config"],
+                "evaluation_pool": config["evaluation_pool"],
+                "method": method,
+                "family": family,
+                "seeds": config["seeds"],
+                "feature_count": config["feature_count"],
+                "n_dev_windows": config["n_dev_windows"],
+                "n_dev_runs": config["n_dev_runs"],
+            }
+            method_config_hash = hashlib.sha256(
+                json.dumps(method_cfg, sort_keys=True).encode("utf-8")
+            ).hexdigest()[:16]
+
             res = evaluate_baseline(
                 method, family, dev_df, splits, fg, seeds=seeds
             )
             res["config_hash"] = config_hash
+            res["method_config_hash"] = method_config_hash
             runs_list.append(res)
 
             oof = res["overall_oof"]
@@ -430,6 +445,7 @@ def run_all_baselines(
                     "brier_mean": oof["brier"]["mean"],
                     "brier_std": oof["brier"]["std"],
                     "config_hash": config_hash,
+                    "method_config_hash": method_config_hash,
                 }
             )
 
@@ -471,7 +487,8 @@ def main(argv: list[str] | None = None) -> int:
             f"{row['method']:16s} [{row['family']}] "
             f"F1={oof['macro_f1']['mean']:.4f}+/-{oof['macro_f1']['std']:.4f} "
             f"PR-AUC={oof['pr_auc']['mean']:.4f} ECE={oof['ece']['mean']:.4f} "
-            f"Brier={oof['brier']['mean']:.4f} hash={row['config_hash']}"
+            f"Brier={oof['brier']['mean']:.4f} mhash={row['method_config_hash']} "
+            f"hash={row['config_hash']}"
         )
     return 0
 
