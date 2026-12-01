@@ -165,60 +165,129 @@ def inspect_label_csv(label_path: Path) -> dict[str, Any]:
 
 
 def inspect_wav_files(wav_paths: list[Path]) -> dict[str, Any]:
-    """Measure sample rate, channels, duration, subtype, and read integrity for WAV files."""
+    """Stream-decode every WAV in chunks via soundfile.blocks for full integrity audit."""
     channels_info: list[dict[str, Any]] = []
     for wp in sorted(wav_paths):
         info = sf.info(str(wp))
         read_ok = True
+        decoded_frames = 0
         nan_or_inf = 0
-        rms = 0.0
+        clipping_count = 0
+        silent_sample_count = 0
+        long_silence_run_count = 0
+        max_silence_run_samples = 0
+        cur_silence_run = 0
+        sum_sq = 0.0
+        min_long_silence_samples = max(4800, round(0.1 * int(info.samplerate)))
+
         try:
-            with sf.SoundFile(str(wp), "r") as sfile:
-                head = sfile.read(min(4800, info.frames), dtype="float64")
-                if info.frames > 4800:
-                    sfile.seek(max(0, info.frames - 4800))
-                    tail = sfile.read(min(4800, info.frames), dtype="float64")
-                    sample_arr = np.concatenate([head, tail], axis=0)
-                else:
-                    sample_arr = head
-                nan_or_inf = int(np.size(sample_arr) - np.isfinite(sample_arr).sum())
-                if np.size(sample_arr) > 0:
-                    rms = float(np.sqrt(np.mean(np.square(sample_arr))))
+            for block in sf.blocks(
+                str(wp), blocksize=65536, dtype="float64", always_2d=True
+            ):
+                decoded_frames += len(block)
+                finite_mask = np.isfinite(block)
+                nan_or_inf += int(block.size - np.sum(finite_mask))
+                mono = block[:, 0]
+                finite_mono = mono[np.isfinite(mono)]
+                if finite_mono.size > 0:
+                    abs_mono = np.abs(finite_mono)
+                    clipping_count += int(np.sum(abs_mono >= 0.999))
+                    silent_mask = abs_mono <= 1e-6
+                    silent_sample_count += int(np.sum(silent_mask))
+                    sum_sq += float(np.sum(np.square(finite_mono)))
+
+                    # Track consecutive digital silence across block boundaries
+                    if np.all(silent_mask):
+                        cur_silence_run += len(silent_mask)
+                        max_silence_run_samples = max(max_silence_run_samples, cur_silence_run)
+                    elif np.any(silent_mask):
+                        padded = np.concatenate(([False], silent_mask, [False]))
+                        starts = np.flatnonzero(~padded[:-1] & padded[1:])
+                        ends = np.flatnonzero(padded[:-1] & ~padded[1:])
+                        lengths = ends - starts
+                        # Merge leading silence with previous block's trailing silence
+                        if silent_mask[0]:
+                            lengths[0] += cur_silence_run
+                        else:
+                            if cur_silence_run >= min_long_silence_samples:
+                                long_silence_run_count += 1
+                        if silent_mask[-1]:
+                            cur_silence_run = int(lengths[-1])
+                            completed = lengths[:-1]
+                        else:
+                            cur_silence_run = 0
+                            completed = lengths
+                        for rl in completed:
+                            if rl >= min_long_silence_samples:
+                                long_silence_run_count += 1
+                        if len(lengths) > 0:
+                            max_silence_run_samples = max(
+                                max_silence_run_samples, int(np.max(lengths))
+                            )
+                    else:
+                        if cur_silence_run >= min_long_silence_samples:
+                            long_silence_run_count += 1
+                        cur_silence_run = 0
+            if cur_silence_run >= min_long_silence_samples:
+                long_silence_run_count += 1
         except (OSError, RuntimeError, ValueError, sf.SoundFileError):
             read_ok = False
-        expected_frames = round(float(info.duration) * float(info.samplerate))
-        completeness = (
-            min(100.0, (int(info.frames) / expected_frames) * 100.0)
-            if expected_frames > 0
-            else 0.0
-        )
+
+        header_frames = int(info.frames)
+        sr_hz = int(info.samplerate)
+        frame_match = read_ok and (decoded_frames == header_frames) and (header_frames > 0)
+        decoded_ratio = round(decoded_frames / header_frames, 6) if header_frames > 0 else 0.0
+        rms = math.sqrt(sum_sq / max(1, decoded_frames)) if decoded_frames > 0 else 0.0
+        clip_ratio = clipping_count / max(1, decoded_frames)
+        silent_ratio = silent_sample_count / max(1, decoded_frames)
+
         channels_info.append(
             {
                 "file_name": wp.name,
                 "size_bytes": wp.stat().st_size,
-                "sample_rate_hz": int(info.samplerate),
+                "sample_rate_hz": sr_hz,
                 "channels": int(info.channels),
-                "frames": int(info.frames),
-                "expected_frames": expected_frames,
-                "pcm_frame_completeness_pct": round(completeness, 4),
+                "header_frames": header_frames,
+                "decoded_frames": decoded_frames,
+                "frame_count_mismatch": decoded_frames - header_frames,
+                "frame_count_match": frame_match,
+                "decoded_vs_header_ratio": decoded_ratio,
                 "duration_s": round(float(info.duration), 6),
                 "subtype": str(info.subtype),
                 "read_ok": read_ok,
-                "edge_nonfinite_count": nan_or_inf,
-                "edge_rms_norm": round(rms, 6),
+                "nan_inf_count": nan_or_inf,
+                "clipping_count": clipping_count,
+                "clipping_ratio": round(clip_ratio, 8),
+                "silent_sample_ratio": round(silent_ratio, 8),
+                "long_silence_run_count": long_silence_run_count,
+                "max_silence_run_samples": max_silence_run_samples,
+                "max_silence_run_s": round(max_silence_run_samples / max(1, sr_hz), 6),
+                "full_stream_rms": round(rms, 6),
             }
         )
+
     durations = [c["duration_s"] for c in channels_info]
     rates = sorted({c["sample_rate_hz"] for c in channels_info})
-    min_comp = min((c["pcm_frame_completeness_pct"] for c in channels_info), default=0.0)
+    wav_audit = {
+        "file_count": len(channels_info),
+        "all_decoded_frames_match_header": all(c["frame_count_match"] for c in channels_info)
+        if channels_info
+        else False,
+        "total_header_frames": sum(c["header_frames"] for c in channels_info),
+        "total_decoded_frames": sum(c["decoded_frames"] for c in channels_info),
+        "max_nan_inf_count": max((c["nan_inf_count"] for c in channels_info), default=0),
+        "max_clipping_ratio": max((c["clipping_ratio"] for c in channels_info), default=0.0),
+        "total_long_silence_runs": sum(c["long_silence_run_count"] for c in channels_info),
+        "max_silence_run_s": max((c["max_silence_run_s"] for c in channels_info), default=0.0),
+    }
     return {
         "file_count": len(channels_info),
         "all_read_ok": all(c["read_ok"] for c in channels_info) if channels_info else False,
         "sample_rates_hz": rates,
-        "min_pcm_frame_completeness_pct": min_comp,
         "min_duration_s": min(durations) if durations else None,
         "max_duration_s": max(durations) if durations else None,
         "duration_spread_s": round(max(durations) - min(durations), 6) if durations else None,
+        "wav_audit": wav_audit,
         "files": channels_info,
     }
 
@@ -467,14 +536,14 @@ def derive_run_physical_modalities(
         and {"acc0", "acc1"}.issubset(set(acc["columns"]))
         and acc["estimated_sample_rate_hz"] > 0
     )
+    aco_audit = wav.get("wav_audit", {}) if wav else {}
     aco_present = bool(
         wav is not None
         and wav["file_count"] > 0
         and wav["all_read_ok"]
-        and all(
-            f["edge_nonfinite_count"] == 0 and f["sample_rate_hz"] > 0 and f["frames"] > 0
-            for f in wav["files"]
-        )
+        and aco_audit.get("all_decoded_frames_match_header", False)
+        and aco_audit.get("max_nan_inf_count", 1) == 0
+        and all(f["sample_rate_hz"] > 0 and f["decoded_frames"] > 0 for f in wav["files"])
     )
     elec_meta = mtc["electrical"] if mtc else {}
     pwr_present = bool(
@@ -513,7 +582,7 @@ def derive_run_physical_modalities(
             else [],
             "unit": "PCM_16" if aco_present else None,
             "sample_rate_hz": wav["sample_rates_hz"][0] if aco_present and wav else 0.0,
-            "sample_count": min((f["frames"] for f in wav["files"]), default=0)
+            "sample_count": min((f["decoded_frames"] for f in wav["files"]), default=0)
             if aco_present and wav
             else 0,
         },
@@ -608,8 +677,14 @@ def compute_run_alignment(
             "non_monotonic_steps": acc["non_monotonic_steps"],
         }
     if wav:
+        wa = wav.get("wav_audit", {})
         sample_cov["acoustic"] = {
-            "min_pcm_frame_completeness_pct": wav["min_pcm_frame_completeness_pct"],
+            "all_decoded_frames_match_header": wa.get("all_decoded_frames_match_header", False),
+            "total_decoded_frames": wa.get("total_decoded_frames", 0),
+            "total_header_frames": wa.get("total_header_frames", 0),
+            "max_nan_inf_count": wa.get("max_nan_inf_count", 0),
+            "max_clipping_ratio": wa.get("max_clipping_ratio", 0.0),
+            "total_long_silence_runs": wa.get("total_long_silence_runs", 0),
             "duration_spread_s": wav["duration_spread_s"],
             "all_read_ok": wav["all_read_ok"],
         }
@@ -914,15 +989,15 @@ def evaluate_feasibility_gate(machines: dict[str, Any]) -> dict[str, Any]:
         "checks": checks,
         "contract_caveat": {
             "severity": "IMPORTANT_SCHEMA_FINDING",
-            "frozen_v1_modalities": ["vibration", "acoustic", "current", "mtconnect"],
+            "v1_1_modalities": ["vibration", "acoustic", "power", "mtconnect"],
             "imi_vm20i_physical_modalities_derived": verified_categories,
             "imi_vm20i_current_amperes_present": current_present_any,
             "imi_vm20i_electrical_measurement": (
                 "watt (WATTAGE / true_power, unit WATT) and energy (KILOWATT_HOUR) in mtc.csv"
             ),
             "rule_enforced": (
-                "Electrical power (W) is strictly preserved as watt / WATT and is NEVER "
-                "mapped or relabeled to Modality.current (A)."
+                "Contract v1.1 maps electrical true_power (WATT) to Modality.power; direct "
+                "electrical current (AMPERE) is absent and NEVER fabricated."
             ),
             "alternatives_evaluated": {
                 "imi_vmx30ui": {
@@ -962,11 +1037,43 @@ def main() -> None:
         machines[machine] = inspect_machine(machine, args.raw_root, inventory, summary_meta)
 
     gate = evaluate_feasibility_gate(machines)
+    vm_runs = [r for r in machines.get("imi_vm20i", {}).get("runs", []) if r.get("acoustic_wav")]
+    global_wav_audit = {
+        "runs_audited": len(vm_runs),
+        "total_wav_files": sum(r["acoustic_wav"]["file_count"] for r in vm_runs),
+        "all_decoded_frames_match_header": all(
+            r["acoustic_wav"]["wav_audit"]["all_decoded_frames_match_header"] for r in vm_runs
+        )
+        if vm_runs
+        else False,
+        "total_decoded_frames": sum(
+            r["acoustic_wav"]["wav_audit"]["total_decoded_frames"] for r in vm_runs
+        ),
+        "total_header_frames": sum(
+            r["acoustic_wav"]["wav_audit"]["total_header_frames"] for r in vm_runs
+        ),
+        "max_nan_inf_count": max(
+            (r["acoustic_wav"]["wav_audit"]["max_nan_inf_count"] for r in vm_runs),
+            default=0,
+        ),
+        "max_clipping_ratio": max(
+            (r["acoustic_wav"]["wav_audit"]["max_clipping_ratio"] for r in vm_runs),
+            default=0.0,
+        ),
+        "total_long_silence_runs": sum(
+            r["acoustic_wav"]["wav_audit"]["total_long_silence_runs"] for r in vm_runs
+        ),
+        "max_silence_run_s": max(
+            (r["acoustic_wav"]["wav_audit"]["max_silence_run_s"] for r in vm_runs),
+            default=0.0,
+        ),
+    }
     card = {
         "generated_at_utc": dt.datetime.now(dt.UTC).isoformat(),
         "dataset": inventory.get("dataset"),
         "license": inventory.get("license"),
         "raw_root": str(args.raw_root.relative_to(REPO_ROOT)).replace("\\", "/"),
+        "wav_audit": global_wav_audit,
         "feasibility_gate": gate,
         "machines": machines,
     }

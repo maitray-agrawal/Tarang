@@ -116,8 +116,10 @@ def test_discover_and_validate_run(tmp_path: Path) -> None:
     manifest = validate_and_describe_run(run_dir, machine_config="imi_vm20i")
     assert manifest.streams["vibration"].available is True
     assert manifest.streams["acoustic"].available is True
+    assert manifest.streams["power"].available is True
+    assert manifest.streams["power"].unit == "WATT"
     assert manifest.streams["mtconnect"].available is True
-    assert manifest.streams["current"].available is False
+    assert "current" not in manifest.streams
     assert manifest.time_coverage_pct >= 99.0
     assert manifest.label_coverage_pct == 100.0
 
@@ -224,11 +226,54 @@ def test_windowing_excludes_transition_and_extracts_features(tmp_path: Path) -> 
     assert len(feat_df) == len(windows)
     assert bool(feat_df["has_vibration"].all())
     assert bool(feat_df["has_acoustic"].all())
+    assert bool(feat_df["has_power"].all())
     assert bool(feat_df["has_mtconnect"].all())
-    assert not bool(feat_df["has_current"].any())
-    assert (feat_df["electrical_power_unit"] == "WATT").all()
-    assert "mtc_watt_W_mean" in feat_df.columns
+    assert (feat_df["power_unit"] == "WATT").all()
+    for col in (
+        "pwr_watt_mean",
+        "pwr_watt_std",
+        "pwr_watt_min",
+        "pwr_watt_max",
+        "pwr_watt_p95",
+        "pwr_watt_slope",
+        "pwr_sample_count",
+        "pwr_gap_ratio",
+    ):
+        assert col in feat_df.columns
     assert "current_A_mean" not in feat_df.columns
+
+
+def test_feature_groups_rejects_forbidden_and_tracks_power_linked(tmp_path: Path) -> None:
+    from app.preprocessing.feature_groups import (
+        build_feature_groups_manifest,
+        validate_feature_groups_doc,
+    )
+    from app.preprocessing.features import extract_power_features
+
+    # Natural MTC polling gap returns finite carry-forward level with gap_ratio=1.0
+    sparse_mtc = pd.DataFrame({"time": [0.0, 5.0], "watt": [2000.0, 2200.0]})
+    gap_feats = extract_power_features(sparse_mtc, 1.5, 2.5)
+    assert gap_feats["pwr_sample_count"] == 0.0
+    assert gap_feats["pwr_gap_ratio"] == 1.0
+    assert gap_feats["pwr_watt_mean"] == 2000.0
+
+    run_dir = tmp_path / "imi_vm20i" / "dataset1"
+    _write_synthetic_run(run_dir, duration_s=4.0, label_rows=[(0.5, 3.0, "0")])
+    manifest = validate_and_describe_run(run_dir, machine_config="imi_vm20i")
+    windows = generate_run_windows(manifest, window_s=1.0, hop_s=0.5, min_label_overlap=0.8)
+    feat_df = extract_run_window_features(manifest, windows)
+    feat_df["split"] = "train"
+
+    doc = build_feature_groups_manifest(list(feat_df.columns))
+    validate_feature_groups_doc(list(feat_df.columns), doc)
+    assert "ctx_s_load_pct_mean" in doc["power_linked_context_columns"]
+    assert "Program_Name_Running" in doc["forbidden_columns"]
+    assert not (set(doc["model_feature_columns"]) & set(doc["forbidden_columns"]))
+
+    bad_doc = dict(doc)
+    bad_doc["model_feature_columns"] = [*doc["model_feature_columns"], "Program_Name_Running"]
+    with pytest.raises(ValueError, match="Forbidden columns"):
+        validate_feature_groups_doc(list(feat_df.columns), bad_doc)
 
 
 def test_disjoint_run_level_splits_and_cli(tmp_path: Path) -> None:

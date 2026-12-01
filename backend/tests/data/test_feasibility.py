@@ -1,4 +1,4 @@
-"""Feasibility gate and real local MSM dataset checks (skipped in CI without raw data)."""
+"""Feasibility gate, streaming WAV audit, and feature-group schema checks."""
 
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ from types import ModuleType
 import numpy as np
 import pandas as pd
 import pytest
+import soundfile as sf
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INSPECT_SCRIPT_PATH = REPO_ROOT / "scripts" / "data" / "inspect_msm.py"
 DATASET_CARD_PATH = REPO_ROOT / "data" / "processed" / "dataset_card.json"
 SPLITS_PATH = REPO_ROOT / "data" / "processed" / "splits.json"
 FEATURES_PATH = REPO_ROOT / "data" / "processed" / "features_imi_vm20i.parquet"
+FEATURE_GROUPS_PATH = REPO_ROOT / "data" / "processed" / "feature_groups.json"
 
 
 def _load_inspect_module() -> ModuleType:
@@ -24,6 +26,26 @@ def _load_inspect_module() -> ModuleType:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def test_streaming_wav_audit_detects_silence_and_clipping(tmp_path: Path) -> None:
+    mod = _load_inspect_module()
+    sr = 48000
+    t = np.arange(sr, dtype=np.float64) / sr
+    wave = 0.1 * np.sin(2 * np.pi * 440.0 * t)
+    # Inject a 0.2s digital silence run (9600 samples) and 120 clipped samples
+    wave[10000:19600] = 0.0
+    wave[30000:30120] = 1.0
+    wav_path = tmp_path / "20240229_test_s0.wav"
+    sf.write(wav_path, wave, sr, subtype="PCM_16")
+
+    res = mod.inspect_wav_files([wav_path])
+    audit = res["wav_audit"]
+    assert audit["all_decoded_frames_match_header"] is True
+    assert audit["total_decoded_frames"] == sr
+    assert audit["max_nan_inf_count"] == 0
+    assert audit["total_long_silence_runs"] == 1
+    assert audit["max_clipping_ratio"] > 0.002
 
 
 def test_data_derived_physical_modality_gate_excludes_mtconnect_and_motor_vib() -> None:
@@ -42,12 +64,13 @@ def test_data_derived_physical_modality_gate_excludes_mtconnect_and_motor_vib() 
         "file_count": 3,
         "all_read_ok": True,
         "sample_rates_hz": [48000],
+        "wav_audit": {"all_decoded_frames_match_header": True, "max_nan_inf_count": 0},
         "files": [
             {
                 "file_name": f"r1_s{i}.wav",
-                "edge_nonfinite_count": 0,
+                "nan_inf_count": 0,
                 "sample_rate_hz": 48000,
-                "frames": 48000,
+                "decoded_frames": 48000,
             }
             for i in range(3)
         ],
@@ -76,7 +99,6 @@ def test_data_derived_physical_modality_gate_excludes_mtconnect_and_motor_vib() 
     assert phys_2["present_categories"] == ["acoustic", "electrical_power"]
     assert phys_2["present_category_count"] == 2
 
-    # Build a synthetic machine summary where usable runs only have 2 categories -> gate MUST FAIL
     fake_machines = {
         "imi_vm20i": {
             "usable_downloaded_runs": [f"dataset{i}" for i in range(1, 9)],
@@ -103,11 +125,16 @@ def test_data_derived_physical_modality_gate_excludes_mtconnect_and_motor_vib() 
     assert gate["verdict"] == "FAIL"
 
 
-def test_real_dataset_card_feasibility_if_present() -> None:
+def test_real_dataset_card_feasibility_and_wav_audit_if_present() -> None:
     if not DATASET_CARD_PATH.exists():
         pytest.skip(f"Local raw data card not generated yet: {DATASET_CARD_PATH}")
 
     card = json.loads(DATASET_CARD_PATH.read_text(encoding="utf-8"))
+    wav_audit = card["wav_audit"]
+    assert wav_audit["total_wav_files"] == 36
+    assert wav_audit["all_decoded_frames_match_header"] is True
+    assert wav_audit["max_nan_inf_count"] == 0
+
     gate = card["feasibility_gate"]
     assert gate["recommended_config"] == "imi_vm20i"
     assert gate["verdict"] == "PASS"
@@ -131,9 +158,15 @@ def test_real_dataset_card_feasibility_if_present() -> None:
     assert gate["contract_caveat"]["imi_vm20i_current_amperes_present"] is False
 
 
-def test_real_splits_and_parquet_if_present() -> None:
-    if not SPLITS_PATH.exists() or not FEATURES_PATH.exists():
-        pytest.skip("Local processed splits/features not generated yet.")
+def test_real_splits_parquet_and_feature_groups_if_present() -> None:
+    if (
+        not SPLITS_PATH.exists()
+        or not FEATURES_PATH.exists()
+        or not FEATURE_GROUPS_PATH.exists()
+    ):
+        pytest.skip("Local processed splits/features/feature_groups not generated yet.")
+
+    from app.preprocessing.feature_groups import validate_feature_groups_doc
 
     splits = json.loads(SPLITS_PATH.read_text(encoding="utf-8"))
     run_sets = {k: {e["run_id"] for e in v} for k, v in splits["splits"].items()}
@@ -159,7 +192,10 @@ def test_real_splits_and_parquet_if_present() -> None:
 
     df = pd.read_parquet(FEATURES_PATH)
     assert len(df) == 968
-    assert {"run_id", "split", "label"}.issubset(set(df.columns))
+    assert {"run_id", "split", "label", "has_power", "power_unit"}.issubset(set(df.columns))
+    assert bool(df["has_power"].all())
+    assert (df["power_unit"] == "WATT").all()
+    assert "has_current" not in df.columns
     assert set(df[df["split"] == "test"]["run_id"].unique()) == test_runs
     assert not (set(df[df["split"] == "test"]["run_id"].unique()) & fold_val_union)
 
@@ -167,5 +203,9 @@ def test_real_splits_and_parquet_if_present() -> None:
     assert int(numeric_df.isna().sum().sum()) == 0
     assert bool(np.all(np.isfinite(numeric_df.to_numpy(dtype=np.float64))))
     assert {"normal", "abnormal", "defective_tool"} == set(df["label"].unique())
-    assert not bool(df["has_current"].any())
-    assert (df["electrical_power_unit"] == "WATT").all()
+
+    fg = json.loads(FEATURE_GROUPS_PATH.read_text(encoding="utf-8"))
+    validate_feature_groups_doc(list(df.columns), fg)
+    assert not (set(fg["model_feature_columns"]) & set(fg["forbidden_columns"]))
+    assert set(fg["mtconnect_leakage_audit"]["excluded_test_runs"]) == test_runs
+    assert len(fg["power_linked_context_columns"]) >= 6

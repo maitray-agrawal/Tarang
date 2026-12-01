@@ -1,4 +1,4 @@
-"""Deterministic multi-modal feature extraction for vibration, acoustic, and MTConnect."""
+"""Deterministic multi-modal feature extraction aligned with contract v1.1 (power in W)."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def _safe_spectral_stats(signal: np.ndarray, sr_hz: float, prefix: str) -> dict[
 
 
 def extract_vibration_features(vib_arr: np.ndarray | None, sr_hz: float) -> dict[str, float]:
-    """Extract features for triaxial/biaxial accelerometer channels acc0, acc1."""
+    """Extract features for accelerometer channels acc0, acc1."""
     if vib_arr is None or vib_arr.size == 0:
         feats: dict[str, float] = {}
         feats.update(_safe_spectral_stats(np.empty(0), sr_hz, "vib_acc0"))
@@ -108,13 +108,79 @@ def extract_acoustic_features(
     return feats
 
 
-def extract_mtconnect_features(
+def extract_power_features(
+    mtc_df: pd.DataFrame,
+    start_s: float,
+    end_s: float,
+    nominal_hz: float = 6.86,
+) -> dict[str, float]:
+    """Extract controller-reported electrical power (WATT) features per ARCHITECTURE.md."""
+    nan_payload = {
+        "pwr_watt_mean": np.nan,
+        "pwr_watt_std": np.nan,
+        "pwr_watt_min": np.nan,
+        "pwr_watt_max": np.nan,
+        "pwr_watt_p95": np.nan,
+        "pwr_watt_slope": np.nan,
+        "pwr_sample_count": 0.0,
+        "pwr_gap_ratio": 1.0,
+    }
+    if "watt" not in mtc_df.columns or mtc_df.empty:
+        return nan_payload
+
+    win_dur = max(1e-6, end_s - start_s)
+    direct = mtc_df[(mtc_df["time"] >= start_s) & (mtc_df["time"] <= end_s)]
+    direct_vals = pd.to_numeric(direct["watt"], errors="coerce").dropna()
+    sample_count = len(direct_vals)
+    expected_samples = max(1.0, nominal_hz * win_dur)
+    gap_ratio = max(0.0, min(1.0, 1.0 - (sample_count / expected_samples)))
+
+    if sample_count > 0:
+        t_vals = direct.loc[direct_vals.index, "time"].to_numpy(dtype=np.float64)
+        w_vals = direct_vals.to_numpy(dtype=np.float64)
+        slope = 0.0
+        if len(w_vals) >= 2:
+            dt = t_vals - float(np.mean(t_vals))
+            denom = float(np.dot(dt, dt))
+            if denom > 1e-12:
+                slope = float(np.dot(dt, w_vals - float(np.mean(w_vals))) / denom)
+        return {
+            "pwr_watt_mean": float(np.mean(w_vals)),
+            "pwr_watt_std": float(np.std(w_vals)),
+            "pwr_watt_min": float(np.min(w_vals)),
+            "pwr_watt_max": float(np.max(w_vals)),
+            "pwr_watt_p95": float(np.percentile(w_vals, 95)),
+            "pwr_watt_slope": slope,
+            "pwr_sample_count": float(sample_count),
+            "pwr_gap_ratio": float(gap_ratio),
+        }
+
+    # Natural polling gap spanning the full window: carry forward last known watt state
+    prior = mtc_df[mtc_df["time"] < start_s]
+    if prior.empty:
+        return nan_payload
+    prior_vals = pd.to_numeric(prior["watt"], errors="coerce").dropna()
+    if prior_vals.empty:
+        return nan_payload
+    hold = float(prior_vals.iloc[-1])
+    return {
+        "pwr_watt_mean": hold,
+        "pwr_watt_std": 0.0,
+        "pwr_watt_min": hold,
+        "pwr_watt_max": hold,
+        "pwr_watt_p95": hold,
+        "pwr_watt_slope": 0.0,
+        "pwr_sample_count": 0.0,
+        "pwr_gap_ratio": 1.0,
+    }
+
+
+def extract_mtconnect_context_features(
     mtc_df: pd.DataFrame, start_s: float, end_s: float
 ) -> dict[str, float]:
-    """Extract CNC telemetry & electrical power (WATT, never AMPERE) over [start_s, end_s]."""
+    """Extract non-forbidden MTConnect CNC & motor context telemetry over [start_s, end_s]."""
     sub = mtc_df[(mtc_df["time"] >= start_s) & (mtc_df["time"] <= end_s)]
     if sub.empty:
-        # Carry forward nearest preceding observation if polling straddles a 1s window
         prior = mtc_df[mtc_df["time"] < start_s]
         if not prior.empty:
             sub = prior.iloc[[-1]]
@@ -132,16 +198,24 @@ def extract_mtconnect_features(
         }
 
     feats: dict[str, float] = {}
-    feats.update(_stats("watt", "mtc_watt_W"))
-    feats.update(_stats("Spindle_Speed", "mtc_spindle_rpm"))
-    feats.update(_stats("Feed_Rate", "mtc_feed_mm_s"))
-    feats.update(_stats("S_Axis_Load", "mtc_s_load_pct"))
-    feats.update(_stats("X_Axis_Load", "mtc_x_load_pct"))
-    feats.update(_stats("Y_Axis_Load", "mtc_y_load_pct"))
-    feats.update(_stats("Z_Axis_Load", "mtc_z_load_pct"))
-    feats.update(_stats("smarms", "mtc_sm_acc_rms"))
-    feats.update(_stats("smvrms", "mtc_sm_vel_rms"))
-    feats["mtc_row_count"] = float(len(sub))
+    feats.update(_stats("Spindle_Speed", "ctx_spindle_rpm"))
+    feats.update(_stats("Feed_Rate", "ctx_feed_mm_s"))
+    feats.update(_stats("S_Axis_Load", "ctx_s_load_pct"))
+    feats.update(_stats("X_Axis_Load", "ctx_x_load_pct"))
+    feats.update(_stats("Y_Axis_Load", "ctx_y_load_pct"))
+    feats.update(_stats("Z_Axis_Load", "ctx_z_load_pct"))
+    feats.update(_stats("smarms", "ctx_sm_acc_rms"))
+    feats.update(_stats("smvrms", "ctx_sm_vel_rms"))
+    feats["ctx_row_count"] = float(len(sub))
+    return feats
+
+
+def extract_mtconnect_features(
+    mtc_df: pd.DataFrame, start_s: float, end_s: float
+) -> dict[str, float]:
+    """Backward-compatible wrapper returning both v1.1 power and MTConnect context features."""
+    feats = extract_power_features(mtc_df, start_s, end_s)
+    feats.update(extract_mtconnect_context_features(mtc_df, start_s, end_s))
     return feats
 
 
@@ -154,8 +228,8 @@ def extract_run_window_features(
 
     vib_stream = manifest.streams.get("vibration")
     aco_stream = manifest.streams.get("acoustic")
+    pwr_stream = manifest.streams.get("power")
     mtc_stream = manifest.streams.get("mtconnect")
-    cur_stream = manifest.streams.get("current")
 
     bounds = [(w.start_s, w.end_s) for w in windows]
     if vib_stream and vib_stream.available and vib_stream.file_paths:
@@ -169,6 +243,11 @@ def extract_run_window_features(
         load_mtc_df(Path(mtc_stream.file_paths[0]))
         if mtc_stream and mtc_stream.available and mtc_stream.file_paths
         else pd.DataFrame(columns=["time"])
+    )
+    nominal_pwr_hz = (
+        pwr_stream.sample_rate_hz
+        if pwr_stream and pwr_stream.available and pwr_stream.sample_rate_hz > 0
+        else 6.86
     )
 
     wav_map: dict[str, Path] = {}
@@ -185,6 +264,7 @@ def extract_run_window_features(
             arr, _ = load_wav_window(wp, win.start_s, win.end_s, expected_sr=aco_sr)
             wav_dict[ch] = arr
 
+        has_power = bool(pwr_stream and pwr_stream.available and "watt" in mtc_df.columns)
         row: dict[str, Any] = {
             "window_id": win.window_id,
             "machine_config": win.machine_config,
@@ -197,13 +277,16 @@ def extract_run_window_features(
             "workpiece": win.workpiece,
             "has_vibration": bool(vib_arr.size > 0),
             "has_acoustic": bool(wav_dict and all(v.size > 0 for v in wav_dict.values())),
+            "has_power": has_power,
             "has_mtconnect": bool(not mtc_df.empty),
-            "has_current": bool(cur_stream and cur_stream.available),
-            "electrical_power_unit": "WATT" if "watt" in mtc_df.columns else "NONE",
+            "power_unit": "WATT" if has_power else "NONE",
         }
         row.update(extract_vibration_features(vib_arr, vib_sr))
         row.update(extract_acoustic_features(wav_dict, aco_sr))
-        row.update(extract_mtconnect_features(mtc_df, win.start_s, win.end_s))
+        row.update(
+            extract_power_features(mtc_df, win.start_s, win.end_s, nominal_hz=nominal_pwr_hz)
+        )
+        row.update(extract_mtconnect_context_features(mtc_df, win.start_s, win.end_s))
         rows.append(row)
 
     return pd.DataFrame(rows)

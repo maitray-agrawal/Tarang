@@ -378,7 +378,7 @@ def load_mtc_df(mtc_path: Path, *, allow_watt_as_current: bool = False) -> pd.Da
     if allow_watt_as_current:
         raise SchemaMismatchError(
             "Forbidden mapping: electrical true_power (WATT) cannot be converted or relabeled "
-            "as Modality.current (AMPERE)."
+            "as electrical current (AMPERE)."
         )
     if not mtc_path.exists():
         raise MissingModalityError(f"Missing MTConnect file: {mtc_path}")
@@ -458,45 +458,32 @@ def validate_and_describe_run(
     labels = load_labels(files["label"])
     wav_desc = inspect_wav_streams(files["wavs"])
     mtc_desc = inspect_mtc_stream(files["mtc"])
+    has_watt = "watt" in mtc_desc.channels
+    power_desc = SensorStreamDescriptor(
+        modality="power",
+        file_paths=[str(files["mtc"])] if has_watt else [],
+        sample_rate_hz=mtc_desc.sample_rate_hz if has_watt else 0.0,
+        duration_s=mtc_desc.duration_s if has_watt else 0.0,
+        t_start_s=mtc_desc.t_start_s if has_watt else 0.0,
+        t_end_s=mtc_desc.t_end_s if has_watt else 0.0,
+        sample_count=mtc_desc.sample_count if has_watt else 0,
+        channels=[c for c in ("watt", "energy") if c in mtc_desc.channels],
+        unit="WATT",
+        available=has_watt,
+        notes=(
+            "Controller-reported electrical power (WATT) via MTConnect; irregular polling "
+            "with natural gaps (never relabeled as Amperes)."
+            if has_watt
+            else "No electrical power (watt) column found in MTConnect CSV."
+        ),
+    )
     streams: dict[str, SensorStreamDescriptor] = {
         "acoustic": wav_desc,
+        "power": power_desc,
         "mtconnect": mtc_desc,
     }
     if files["acc"] is not None:
         streams["vibration"] = inspect_acc_stream(files["acc"])
-
-    if files["ct"] is not None:
-        ct_df = pd.read_csv(files["ct"])
-        t_ct = pd.to_numeric(ct_df.iloc[:, 0], errors="coerce").to_numpy(dtype=np.float64)
-        streams["current"] = SensorStreamDescriptor(
-            modality="current",
-            file_paths=[str(files["ct"])],
-            sample_rate_hz=0.1,
-            duration_s=round(float(t_ct[-1] - t_ct[0]), 6) if len(t_ct) > 1 else 0.0,
-            t_start_s=round(float(t_ct[0]), 6),
-            t_end_s=round(float(t_ct[-1]), 6),
-            sample_count=len(ct_df),
-            channels=list(ct_df.columns[1:]),
-            unit="UNSPECIFIED_CT",
-            available=True,
-        )
-    else:
-        streams["current"] = SensorStreamDescriptor(
-            modality="current",
-            file_paths=[],
-            sample_rate_hz=0.0,
-            duration_s=0.0,
-            t_start_s=0.0,
-            t_end_s=0.0,
-            sample_count=0,
-            channels=[],
-            unit="AMPERE",
-            available=False,
-            notes=(
-                "No ct.csv / Amperes sensor present in this config; mtconnect carries "
-                "watt (WATT) which is NOT mapped to current."
-            ),
-        )
 
     active_spans = [(s.t_start_s, s.t_end_s) for s in streams.values() if s.available]
     common_start = max(a for a, _ in active_spans)
