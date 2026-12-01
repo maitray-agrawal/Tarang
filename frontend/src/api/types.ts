@@ -1,0 +1,142 @@
+export type Modality = 'vibration' | 'acoustic' | 'current' | 'mtconnect'
+export type Availability = 'observed' | 'degraded' | 'missing'
+export type Provenance = 'observed' | 'inferred'
+export type FailureType =
+  | 'none'
+  | 'dropout'
+  | 'intermittent'
+  | 'noise'
+  | 'drift'
+  | 'saturation'
+  | 'flatline'
+  | 'stale'
+  | 'contradiction'
+export type MachineState = 'normal' | 'abnormal' | 'defective_tool'
+export type RecoveryPhase = 'healthy' | 'failed' | 'probation' | 'restoring'
+export type Source = 'replay' | 'live'
+export type EventLevel = 'info' | 'warn' | 'error'
+export type EventKind = 'failure' | 'recovery' | 'abstain' | 'info'
+
+export interface HealthResponse {
+  status: string
+  version: string
+  model_loaded: boolean
+}
+
+export interface MachineInfo {
+  id: string
+  spindle_rpm: number
+  feed_mm_min: number
+  tool: string
+}
+
+export interface ModalityStatus {
+  modality: Modality
+  availability: Availability
+  reliability: number
+  failure_type: FailureType
+  recovery_phase: RecoveryPhase
+  provenance: Provenance
+  weight: number
+}
+
+export interface TrustEnvelope {
+  state: MachineState
+  probs: Record<MachineState, number>
+  confidence: number
+  uncertainty: number
+  abstained: boolean
+  abstain_reason: string | null
+  observed_count: number
+  inferred_count: number
+  model_version: string
+  data_origin: Source
+}
+
+export interface SystemEvent {
+  ts: string
+  level: EventLevel
+  modality: Modality | null
+  message: string
+  kind: EventKind
+}
+
+export interface GhostStatus {
+  modality: Modality
+  inferred: boolean
+  uncertainty: number
+}
+
+export interface StreamFrame {
+  seq: number
+  ts: string
+  run_id: string
+  window_id: string
+  source: Source
+  data_origin: Source
+  machine: MachineInfo
+  modalities: ModalityStatus[]
+  trust: TrustEnvelope
+  signals: Record<string, number[]>
+  ghost: GhostStatus | null
+  events: SystemEvent[]
+}
+
+export interface FaultSpec {
+  modality: Modality
+  type: FailureType
+  severity: number
+  start_s: number
+  duration_s: number | null
+  seed: number
+}
+
+export interface FaultCreatedResponse {
+  fault_id: string
+}
+
+export interface ReconnectRequest {
+  modality: Modality
+}
+
+export interface ReconnectResponse {
+  modality: Modality
+  recovery_phase: RecoveryPhase
+}
+
+export interface RecoveryStatusItem {
+  modality: Modality
+  recovery_phase: RecoveryPhase
+  ghost_error: number | null
+}
+
+export interface MetricSummary {
+  mean: number
+  std: number
+}
+
+export interface ExperimentRow {
+  method: string
+  macro_f1: MetricSummary
+  pr_auc: MetricSummary
+  ece: MetricSummary
+  brier: MetricSummary
+  coverage: MetricSummary
+  selective_risk: MetricSummary
+  retention: MetricSummary
+}
+
+export interface RiskCoverageCurve {
+  method: string
+  points: [number, number][]
+}
+
+export interface ExperimentResult {
+  id: string
+  name: string
+  seeds: number
+  rows: ExperimentRow[]
+  risk_coverage: RiskCoverageCurve[]
+  config_hash: string
+  created_at: string
+}
