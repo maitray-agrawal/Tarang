@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite:///./tarang.db"
     TARANG_ENV: str = "development"
+    REPLAY_SOURCE: str = "dev"
+    DATA_DIR: str = ""
     MODEL_DIR: str = "./artifacts/models"
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
     PORT: int = 8000

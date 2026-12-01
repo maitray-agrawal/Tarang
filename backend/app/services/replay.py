@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 from typing import Any
 
@@ -23,25 +22,12 @@ from app.schemas import (
     SystemEvent,
     TrustEnvelope,
 )
+from app.services.dataset_source import DatasetFrameSource, FrameSource
+from app.services.faults import FaultService
+from app.services.health import AvailabilityOnlyHealthProvider, HealthProvider
 
 DEV_ALLOWED_ENVS = {"dev", "development", "test"}
 PROD_ENVS = {"prod", "production"}
-
-
-class FrameSource(ABC):
-    """Interface for deterministic replay frame producers."""
-
-    @abstractmethod
-    def next_frame(self) -> StreamFrame:
-        """Advance and return the next synchronized StreamFrame."""
-
-    @abstractmethod
-    def seek(self, seq: int) -> StreamFrame:
-        """Seek directly to sequence index and return the StreamFrame."""
-
-    @abstractmethod
-    def reset(self) -> StreamFrame:
-        """Reset playback cursor to seq=0 and return the initial StreamFrame."""
 
 
 class DevFrameSource(FrameSource):
@@ -191,10 +177,14 @@ class ReplayService:
         self,
         source: FrameSource | None,
         repository: TarangRepository | None = None,
+        health_provider: HealthProvider | None = None,
+        fault_service: FaultService | None = None,
         base_interval_s: float = 0.05,
     ) -> None:
         self._source = source
         self._repository = repository
+        self._health_provider = health_provider or AvailabilityOnlyHealthProvider()
+        self._fault_service = fault_service or FaultService(repository=repository)
         self._base_interval_s = max(0.01, base_interval_s)
         self._speed = 1.0
         self._running = True
@@ -208,6 +198,12 @@ class ReplayService:
                     run_id=DevFrameSource.RUN_ID,
                     run_label="VM20i Run r07 — synthetic_dev stub",
                     model_version=DevFrameSource.MODEL_VERSION,
+                )
+            elif self._repository is not None and isinstance(self._source, DatasetFrameSource):
+                self._repository.seed_dataset_runs(
+                    machine=self._source.machine_info,
+                    runs=self._source.list_runs(),
+                    model_version=DatasetFrameSource.MODEL_VERSION,
                 )
             self.step_frame()
 
@@ -246,6 +242,8 @@ class ReplayService:
         source = self._require_source()
         if run_id and isinstance(source, DevFrameSource):
             source.run_id = run_id
+        elif run_id and isinstance(source, DatasetFrameSource):
+            source.select_run(run_id)
         self._speed = max(0.1, speed)
         self._running = True
         return self._record(source.reset())
@@ -283,7 +281,9 @@ class ReplayService:
         return [frame.machine]
 
     def get_runs(self) -> list[dict[str, Any]]:
-        self._require_source()
+        source = self._require_source()
+        if isinstance(source, DatasetFrameSource):
+            return source.list_runs()
         if self._repository is not None:
             rows = self._repository.list_runs()
             if rows:
@@ -302,8 +302,47 @@ class ReplayService:
             }
         ]
 
-    def get_sensors_health(self) -> list[ModalityStatus]:
-        return self.current_frame().modalities
+    def get_sensors_health(
+        self, *, provider: HealthProvider | None = None
+    ) -> list[ModalityStatus]:
+        frame = self.current_frame()
+        if isinstance(self._source, DatasetFrameSource):
+            t_start_s, t_end_s = self._source.current_window_bounds()
+            window_meta = self._source.current_window_meta()
+            features = None
+        else:
+            t_start_s = float(frame.seq) * 0.5
+            t_end_s = t_start_s + 1.0
+            window_meta = {
+                "has_vibration": any(
+                    m.modality == Modality.VIBRATION and m.availability != Availability.MISSING
+                    for m in frame.modalities
+                ),
+                "has_acoustic": any(
+                    m.modality == Modality.ACOUSTIC and m.availability != Availability.MISSING
+                    for m in frame.modalities
+                ),
+                "has_power": any(
+                    m.modality == Modality.POWER and m.availability != Availability.MISSING
+                    for m in frame.modalities
+                ),
+                "has_mtconnect": any(
+                    m.modality == Modality.MTCONNECT and m.availability != Availability.MISSING
+                    for m in frame.modalities
+                ),
+            }
+            features = None
+        active_faults = self._fault_service.active_faults_for_window(
+            run_id=frame.run_id,
+            t_start_s=t_start_s,
+            t_end_s=t_end_s,
+        )
+        hp = provider or self._health_provider
+        return hp.evaluate(
+            window_meta=window_meta,
+            features=features,
+            active_faults=active_faults,
+        )
 
     def get_fusion_weights(self) -> dict[str, Any]:
         frame = self.current_frame()

@@ -222,6 +222,77 @@ class TarangRepository:
                     )
                 )
 
+    def seed_dataset_runs(
+        self,
+        *,
+        machine: MachineInfo,
+        runs: list[dict[str, Any]],
+        model_version: str,
+    ) -> None:
+        """Persist real dataset machine and DEV run catalog entries idempotently."""
+        with session_scope(self._session_factory) as session:
+            if session.get(MachineORM, machine.id) is None:
+                session.add(
+                    MachineORM(
+                        id=machine.id,
+                        spindle_rpm=machine.spindle_rpm,
+                        feed_mm_min=machine.feed_mm_min,
+                        tool=machine.tool,
+                    )
+                )
+            for run in runs:
+                rid = str(run["run_id"])
+                existing = session.get(RunORM, rid)
+                if existing is None:
+                    session.add(
+                        RunORM(
+                            run_id=rid,
+                            machine_id=machine.id,
+                            label=str(run["label"]),
+                            split=str(run.get("split", "val")),
+                            data_origin=Source.REPLAY.value,
+                            synthetic_dev=False,
+                            duration_s=float(run.get("duration_s", 0.0)),
+                            window_count=int(run.get("window_count", 0)),
+                        )
+                    )
+            if session.get(ModelVersionORM, model_version) is None:
+                session.add(
+                    ModelVersionORM(
+                        version=model_version,
+                        description="Dataset replay (availability-only until fusion loaded)",
+                        artifact_path="",
+                        is_active=True,
+                    )
+                )
+
+    def save_failure_scenario(self, *, fault_id: str, run_id: str, spec: Any) -> None:
+        """Persist a registered FaultSpec scenario."""
+        with session_scope(self._session_factory) as session:
+            if session.get(FailureScenarioORM, fault_id) is None:
+                session.add(
+                    FailureScenarioORM(
+                        fault_id=fault_id,
+                        run_id=run_id,
+                        modality=spec.modality.value,
+                        fault_type=spec.type.value,
+                        severity=float(spec.severity),
+                        start_s=float(spec.start_s),
+                        duration_s=float(spec.duration_s) if spec.duration_s is not None else None,
+                        seed=int(spec.seed),
+                        active=True,
+                    )
+                )
+
+    def deactivate_failure_scenario(self, fault_id: str) -> bool:
+        """Mark a FailureScenarioORM inactive and return whether it existed."""
+        with session_scope(self._session_factory) as session:
+            row = session.get(FailureScenarioORM, fault_id)
+            if row is None:
+                return False
+            row.active = False
+            return True
+
     def list_machines(self) -> list[MachineInfo]:
         """Return all registered machines ordered by id."""
         with session_scope(self._session_factory) as session:

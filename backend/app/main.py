@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes import (
     events,
+    failures,
     fusion,
     machines,
     replay,
@@ -25,6 +26,9 @@ from app.core.config import Settings, get_settings
 from app.core.db import build_engine, init_db, make_session_factory
 from app.core.logging import configure_logging
 from app.repositories import TarangRepository
+from app.services.dataset_source import DatasetFrameSource, FrameSource
+from app.services.faults import FaultService
+from app.services.health import AvailabilityOnlyHealthProvider, HealthProvider
 from app.services.replay import DEV_ALLOWED_ENVS, DevFrameSource, ReplayService
 
 APP_VERSION = "0.1.0"
@@ -46,7 +50,41 @@ def _http_code_slug(status_code: int) -> str:
     return mapping.get(status_code, f"http_{status_code}")
 
 
-def create_app(settings_override: Settings | None = None) -> FastAPI:
+def _select_replay_source(
+    settings: Settings,
+    *,
+    health_provider: HealthProvider,
+    fault_service: FaultService,
+) -> FrameSource | None:
+    """Select Replay FrameSource by REPLAY_SOURCE and TARANG_ENV settings."""
+    env_norm = settings.TARANG_ENV.strip().lower()
+    mode = settings.REPLAY_SOURCE.strip().lower()
+    data_dir = settings.DATA_DIR.strip() or None
+
+    if mode == "dataset":
+        return DatasetFrameSource(
+            data_dir=data_dir,
+            health_provider=health_provider,
+            fault_service=fault_service,
+        )
+    if mode == "auto":
+        try:
+            return DatasetFrameSource(
+                data_dir=data_dir,
+                health_provider=health_provider,
+                fault_service=fault_service,
+            )
+        except FileNotFoundError:
+            logger.warning("REPLAY_SOURCE=auto dataset files missing; falling back by TARANG_ENV")
+    return DevFrameSource(settings.TARANG_ENV) if env_norm in DEV_ALLOWED_ENVS else None
+
+
+def create_app(
+    settings_override: Settings | None = None,
+    *,
+    health_provider: HealthProvider | None = None,
+    fault_service: FaultService | None = None,
+) -> FastAPI:
     """Construct and configure the FastAPI application."""
     settings = settings_override or get_settings()
     configure_logging()
@@ -56,14 +94,28 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     session_factory = make_session_factory(engine)
     repository = TarangRepository(session_factory)
 
-    env_norm = settings.TARANG_ENV.strip().lower()
-    source = DevFrameSource(settings.TARANG_ENV) if env_norm in DEV_ALLOWED_ENVS else None
-    replay_service = ReplayService(source=source, repository=repository)
+    active_health_provider = health_provider or AvailabilityOnlyHealthProvider()
+    active_fault_service = fault_service or FaultService(repository=repository)
+    source = _select_replay_source(
+        settings,
+        health_provider=active_health_provider,
+        fault_service=active_fault_service,
+    )
+    replay_service = ReplayService(
+        source=source,
+        repository=repository,
+        health_provider=active_health_provider,
+        fault_service=active_fault_service,
+    )
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         init_db(application.state.engine)
-        logger.info("TARANG API startup complete (TARANG_ENV=%s)", settings.TARANG_ENV)
+        logger.info(
+            "TARANG API startup complete (TARANG_ENV=%s, REPLAY_SOURCE=%s)",
+            settings.TARANG_ENV,
+            settings.REPLAY_SOURCE,
+        )
         yield
         application.state.engine.dispose()
 
@@ -76,6 +128,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.state.settings = settings
     application.state.engine = engine
     application.state.repository = repository
+    application.state.health_provider = active_health_provider
+    application.state.fault_service = active_fault_service
     application.state.replay_service = replay_service
 
     application.add_middleware(
@@ -132,6 +186,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(runs.router)
     application.include_router(replay.router)
     application.include_router(sensors.router)
+    application.include_router(failures.router)
     application.include_router(fusion.router)
     application.include_router(trust.router)
     application.include_router(events.router)

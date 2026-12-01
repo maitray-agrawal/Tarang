@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_replay_service
@@ -26,7 +26,10 @@ class ReplaySeekBody(BaseModel):
 @router.post("/start")
 def start_replay(body: ReplayStartBody, request: Request) -> dict[str, Any]:
     """Start or restart replay for a selected run_id and speed."""
-    frame = get_replay_service(request).start(run_id=body.run_id, speed=body.speed)
+    try:
+        frame = get_replay_service(request).start(run_id=body.run_id, speed=body.speed)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {
         "status": "started",
         "run_id": frame.run_id,
