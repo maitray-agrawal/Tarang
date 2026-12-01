@@ -2,11 +2,14 @@
 # Mirrors CI locally. Run before every commit. Usage: scripts/verify.sh [--fast]
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
+if [ -d backend/.venv/Scripts ]; then PATH="$PWD/backend/.venv/Scripts:$PATH"; fi
+if [ -d backend/.venv/bin ]; then PATH="$PWD/backend/.venv/bin:$PATH"; fi
+export PATH
 FAST=0; [ "${1:-}" = "--fast" ] && FAST=1
 fail=0
 step() { local name="$1"; shift; echo; echo "==> $name"; "$@" || { echo "FAILED: $name"; fail=1; }; }
 
-bad=$(git ls-files | grep -E '^(\.brain/|\.agents/|\.agent/|AGENTS\.md$|GEMINI\.md$|\.env($|\.))' || true)
+bad=$(git ls-files | grep -E '^(\.brain/|PROMPTS/|\.agents/|\.agent/|AGENTS\.md$|GEMINI\.md$|\.env($|\.))' | grep -v -E '(^|/)\.env\.example$' || true)
 if [ -n "$bad" ]; then echo "Forbidden tracked files:"; echo "$bad"; fail=1; fi
 
 if [ -f backend/requirements.txt ]; then
