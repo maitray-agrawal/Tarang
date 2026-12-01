@@ -14,7 +14,7 @@ export function ModalityNegotiationMap({ history }: ModalityNegotiationMapProps)
   const plotW = w - padL - 12
   const plotH = h - padB - 12
 
-  const buildArea = (key: 'vibration' | 'acoustic' | 'current') => {
+  const buildArea = (key: 'vibration' | 'acoustic' | 'power') => {
     if (frames.length === 0) return ''
     const topPts: string[] = []
     const botPts: string[] = []
@@ -24,7 +24,7 @@ export function ModalityNegotiationMap({ history }: ModalityNegotiationMapProps)
       const total = physical.reduce((s, m) => s + Math.max(0, m.weight), 0) || 1
       const vib = (physical.find((m) => m.modality === 'vibration')?.weight ?? 0) / total
       const ae = (physical.find((m) => m.modality === 'acoustic')?.weight ?? 0) / total
-      const cur = (physical.find((m) => m.modality === 'current')?.weight ?? 0) / total
+      const pwr = (physical.find((m) => m.modality === 'power')?.weight ?? 0) / total
 
       let y0: number
       let y1: number
@@ -36,7 +36,7 @@ export function ModalityNegotiationMap({ history }: ModalityNegotiationMapProps)
         y1 = vib + ae
       } else {
         y0 = vib + ae
-        y1 = Math.min(1, vib + ae + cur)
+        y1 = Math.min(1, vib + ae + pwr)
       }
 
       const x =
@@ -65,7 +65,7 @@ export function ModalityNegotiationMap({ history }: ModalityNegotiationMapProps)
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-          {(['vibration', 'acoustic', 'current'] as const).map((mod) => (
+          {(['vibration', 'acoustic', 'power'] as const).map((mod) => (
             <span key={mod} className="inline-flex items-center gap-1.5 text-[#0F1B22]">
               <span
                 className="w-2.5 h-2.5 rounded-sm"
@@ -114,7 +114,7 @@ export function ModalityNegotiationMap({ history }: ModalityNegotiationMapProps)
 
             <path d={buildArea('vibration')} fill="#0E7C7B" fillOpacity="0.82" />
             <path d={buildArea('acoustic')} fill="#F5921E" fillOpacity="0.82" />
-            <path d={buildArea('current')} fill="#1F6FEB" fillOpacity="0.82" />
+            <path d={buildArea('power')} fill="#1F6FEB" fillOpacity="0.82" />
 
             {/* Failure markers */}
             {frames.map((f, idx) => {

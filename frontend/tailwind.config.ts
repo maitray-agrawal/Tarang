@@ -21,7 +21,7 @@ const config: Config = {
         muted: '#5B6B75',
         vibration: '#0E7C7B',
         acoustic: '#F5921E',
-        current: '#1F6FEB',
+        power: '#1F6FEB',
         mtconnect: '#7A8791',
       },
       fontFamily: {

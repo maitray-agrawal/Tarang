@@ -107,7 +107,7 @@ class DevFrameSource(FrameSource):
                 weight=0.34,
             ),
             ModalityStatus(
-                modality=Modality.CURRENT,
+                modality=Modality.POWER,
                 availability=Availability.OBSERVED,
                 reliability=0.95,
                 failure_type=FailureType.NONE,
@@ -163,7 +163,7 @@ class DevFrameSource(FrameSource):
             signals={
                 "vibration": self._wave(seq, 0.85, 2.5),
                 "acoustic": self._wave(seq, 1.4, 1.8, bias=48.0),
-                "current": self._wave(seq, 0.4, 1.2, bias=14.8),
+                "power": self._wave(seq, 220.0, 1.2, bias=2450.0),
                 "mtconnect": [1200.0 for _ in range(32)],
             },
             ghost=GhostStatus(modality=Modality.VIBRATION, inferred=False, uncertainty=0.07),

@@ -129,7 +129,7 @@ describe('SignalsFusion, FailureLab & ResearchBench', () => {
     expect(targetGroup!.className).toContain('flex-wrap')
     expect(within(targetGroup!).getByRole('radio', { name: 'Vibration' })).toBeTruthy()
     expect(within(targetGroup!).getByRole('radio', { name: 'Acoustic' })).toBeTruthy()
-    expect(within(targetGroup!).getByRole('radio', { name: 'Current' })).toBeTruthy()
+    expect(within(targetGroup!).getByRole('radio', { name: 'Power' })).toBeTruthy()
     expect(within(targetGroup!).queryByRole('radio', { name: /MTConnect/i })).toBeNull()
     expect(
       screen.getByText('MTConnect provides contextual machine metadata, not a physical sensor signal.'),

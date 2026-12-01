@@ -8,7 +8,7 @@ class Modality(str, Enum):
 
     VIBRATION = "vibration"
     ACOUSTIC = "acoustic"
-    CURRENT = "current"
+    POWER = "power"
     MTCONNECT = "mtconnect"
 
 

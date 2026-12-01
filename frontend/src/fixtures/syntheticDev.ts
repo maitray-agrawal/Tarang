@@ -94,7 +94,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
           weight: 0.34,
         },
         {
-          modality: 'current',
+          modality: 'power',
           availability: 'observed',
           reliability: 0.95,
           failure_type: 'none',
@@ -127,7 +127,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
       signals: {
         vibration: makeWave(48, 4.5, 0.85),
         acoustic: makeWave(48, 3.2, 1.4, 48),
-        current: makeWave(48, 2.0, 0.4, 14.8),
+        power: makeWave(48, 2.0, 220.0, 2450.0),
         mtconnect: buildStepSeries(48, 1200),
       },
       ghost: { modality: 'vibration', inferred: false, uncertainty: 0.07 },
@@ -151,7 +151,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
       recovery: [
         { modality: 'vibration', recovery_phase: 'healthy', ghost_error: null },
         { modality: 'acoustic', recovery_phase: 'healthy', ghost_error: null },
-        { modality: 'current', recovery_phase: 'healthy', ghost_error: null },
+        { modality: 'power', recovery_phase: 'healthy', ghost_error: null },
         { modality: 'mtconnect', recovery_phase: 'healthy', ghost_error: null },
       ],
     }
@@ -186,7 +186,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
           weight: 0.54,
         },
         {
-          modality: 'current',
+          modality: 'power',
           availability: 'observed',
           reliability: 0.96,
           failure_type: 'none',
@@ -219,7 +219,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
       signals: {
         vibration: makeWave(48, 4.5, 0.8, 0, true),
         acoustic: makeWave(48, 3.6, 1.8, 49.2),
-        current: makeWave(48, 2.0, 0.42, 14.8),
+        power: makeWave(48, 2.0, 225.0, 2460.0),
         mtconnect: buildStepSeries(48, 1200),
       },
       ghost: { modality: 'vibration', inferred: true, uncertainty: 0.21 },
@@ -235,7 +235,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
           ts: '2026-12-01T14:31:55Z',
           level: 'info',
           modality: null,
-          message: '[synthetic_dev] Fusion weights rebalanced (AE 54%, Current 38%, Ghost Vib 8%)',
+          message: '[synthetic_dev] Fusion weights rebalanced (AE 54%, Power 38%, Ghost Vib 8%)',
           kind: 'info',
         },
       ],
@@ -250,7 +250,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
       recovery: [
         { modality: 'vibration', recovery_phase: 'failed', ghost_error: null },
         { modality: 'acoustic', recovery_phase: 'healthy', ghost_error: null },
-        { modality: 'current', recovery_phase: 'healthy', ghost_error: null },
+        { modality: 'power', recovery_phase: 'healthy', ghost_error: null },
         { modality: 'mtconnect', recovery_phase: 'healthy', ghost_error: null },
       ],
     }
@@ -285,7 +285,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
           weight: 0.08,
         },
         {
-          modality: 'current',
+          modality: 'power',
           availability: 'observed',
           reliability: 0.92,
           failure_type: 'none',
@@ -319,7 +319,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
       signals: {
         vibration: makeWave(48, 4.5, 0.8, 0, true),
         acoustic: Array.from({ length: 48 }, () => 85.0),
-        current: makeWave(48, 2.0, 0.45, 14.8),
+        power: makeWave(48, 2.0, 230.0, 2475.0),
         mtconnect: buildStepSeries(48, 1200),
       },
       ghost: { modality: 'vibration', inferred: true, uncertainty: 0.79 },
@@ -350,7 +350,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
       recovery: [
         { modality: 'vibration', recovery_phase: 'failed', ghost_error: null },
         { modality: 'acoustic', recovery_phase: 'failed', ghost_error: null },
-        { modality: 'current', recovery_phase: 'healthy', ghost_error: null },
+        { modality: 'power', recovery_phase: 'healthy', ghost_error: null },
         { modality: 'mtconnect', recovery_phase: 'healthy', ghost_error: null },
       ],
     }
@@ -385,7 +385,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
         weight: 0.44,
       },
       {
-        modality: 'current',
+        modality: 'power',
         availability: 'observed',
         reliability: 0.95,
         failure_type: 'none',
@@ -418,7 +418,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
     signals: {
       vibration: makeWave(48, 4.5, 0.82),
       acoustic: makeWave(48, 3.2, 1.4, 48.2),
-      current: makeWave(48, 2.0, 0.4, 14.8),
+      power: makeWave(48, 2.0, 220.0, 2450.0),
       mtconnect: buildStepSeries(48, 1200),
     },
     ghost: { modality: 'vibration', inferred: false, uncertainty: 0.14 },
@@ -442,7 +442,7 @@ export function buildSyntheticScenario(scenario: CommandScenario): SyntheticFram
     recovery: [
       { modality: 'vibration', recovery_phase: 'restoring', ghost_error: 0.041 },
       { modality: 'acoustic', recovery_phase: 'healthy', ghost_error: null },
-      { modality: 'current', recovery_phase: 'healthy', ghost_error: null },
+      { modality: 'power', recovery_phase: 'healthy', ghost_error: null },
       { modality: 'mtconnect', recovery_phase: 'healthy', ghost_error: null },
     ],
   }

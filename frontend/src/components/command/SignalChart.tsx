@@ -197,7 +197,7 @@ export function SignalChart({
     font: { family: 'Inter, sans-serif', size: 11, color: '#0F1B22' },
     yaxis: { title: { text: 'Vib' }, automargin: true },
     yaxis2: { title: { text: 'AE' }, automargin: true },
-    yaxis3: { title: { text: 'Cur' }, automargin: true },
+    yaxis3: { title: { text: 'Power (W)' }, automargin: true },
     yaxis4: { title: { text: 'Context' }, automargin: true },
   }
 

@@ -23,7 +23,7 @@ const SAMPLE_MODALITIES: ModalityStatus[] = [
     weight: 0.54,
   },
   {
-    modality: 'current',
+    modality: 'power',
     availability: 'observed',
     reliability: 0.96,
     failure_type: 'none',

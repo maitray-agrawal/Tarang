@@ -10,13 +10,13 @@ import type {
 export const PHYSICAL_MODALITIES: readonly Modality[] = [
   'vibration',
   'acoustic',
-  'current',
+  'power',
 ] as const
 
 export const ALL_MODALITIES: readonly Modality[] = [
   'vibration',
   'acoustic',
-  'current',
+  'power',
   'mtconnect',
 ] as const
 
@@ -81,18 +81,18 @@ export const MODALITY_META: Record<Modality, ModalityDisplayMeta> = {
     isPhysical: true,
     description: 'Physical high-frequency acoustic sensor',
   },
-  current: {
-    id: 'current',
-    label: 'Current (Spindle Motor Phase)',
-    shortLabel: 'Current',
-    sensorTag: 'CT-HLL-03 · Spindle Phase A',
-    unit: 'A',
+  power: {
+    id: 'power',
+    label: 'Electrical power (W)',
+    shortLabel: 'Power',
+    sensorTag: 'PWR-MTC-03 · Controller true_power',
+    unit: 'W',
     color: '#1F6FEB',
     badgeBg: 'bg-[#EFF6FF]',
     badgeText: 'text-[#1D4ED8]',
     badgeBorder: 'border-[#1F6FEB]/35',
     isPhysical: true,
-    description: 'Physical spindle current sensor',
+    description: 'Controller-reported electrical power (W) via MTConnect',
   },
   mtconnect: {
     id: 'mtconnect',

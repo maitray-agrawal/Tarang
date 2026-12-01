@@ -1,4 +1,4 @@
-export type Modality = 'vibration' | 'acoustic' | 'current' | 'mtconnect'
+export type Modality = 'vibration' | 'acoustic' | 'power' | 'mtconnect'
 export type Availability = 'observed' | 'degraded' | 'missing'
 export type Provenance = 'observed' | 'inferred'
 export type FailureType =

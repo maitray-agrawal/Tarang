@@ -126,7 +126,7 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
                       : 'bg-[#FEF2F2] text-[#D64545] border-[#D64545]/40'
                 }`}
               >
-                {mod === 'vibration' ? 'VIB' : mod === 'acoustic' ? 'AE' : 'CUR'}
+                {mod === 'vibration' ? 'VIB' : mod === 'acoustic' ? 'AE' : 'PWR'}
               </span>
             )
           })}

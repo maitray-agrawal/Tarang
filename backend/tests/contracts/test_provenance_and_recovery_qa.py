@@ -87,7 +87,7 @@ def test_backend_driven_recovery_states_and_mtconnect_exclusion() -> None:
     meta = _read_frontend("utils/modalityMeta.ts")
     builder = _read_frontend("components/failure/FaultInjectionBuilder.tsx")
     assert "PHYSICAL_MODALITIES" in builder
-    assert "'vibration',\n  'acoustic',\n  'current'," in meta
+    assert "'vibration',\n  'acoustic',\n  'power'," in meta
     expected_caption = (
         "MTConnect provides contextual machine metadata, not a physical sensor signal."
     )

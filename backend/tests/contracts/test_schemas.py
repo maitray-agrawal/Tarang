@@ -29,6 +29,7 @@ from app.schemas import (
 def test_enums_are_lowercase_str_enums() -> None:
     """Verify all contract enums inherit from str and use lowercase values."""
     assert Modality.VIBRATION == "vibration"
+    assert Modality.POWER == "power"
     assert Availability.OBSERVED == "observed"
     assert Provenance.INFERRED == "inferred"
     assert FailureType.DROPOUT == "dropout"
@@ -126,7 +127,7 @@ def test_round_trip_stream_frame_and_events() -> None:
                 "model_version": "tarang-0.1.0",
                 "data_origin": "replay",
             },
-            "signals": {"vibration": [0.1, -0.2], "acoustic": [0.05], "current": [1.2]},
+            "signals": {"vibration": [0.1, -0.2], "acoustic": [0.05], "power": [2150.0]},
             "ghost": {"modality": "vibration", "inferred": True, "uncertainty": 0.21},
             "events": [
                 {
