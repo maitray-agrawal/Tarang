@@ -1,5 +1,6 @@
 # ---- Brain + agent config: NEVER pushed ----
 .brain/
+PROMPTS/
 .agents/
 .agent/
 AGENTS.md

@@ -19,7 +19,7 @@ for _ in $(seq 1 180); do mkdir "$LOCK" 2>/dev/null && break; sleep 1; done
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
 git add -- "$@"
-if git diff --cached --name-only | grep -E '^(\.brain/|PROMPTS/|\.agents/|\.agent/|AGENTS\.md|GEMINI\.md|\.env)' | grep -v -E '(^|/)\.env\.example$'; then
+if git diff --cached --name-only | grep -E '^(\.brain/|PROMPTS/|\.agents/|\.agent/|AGENTS\.md$|GEMINI\.md$|(.*/)?\.env($|\.))' | grep -v -E '(^|/)\.env\.example$'; then
   echo "ERROR: forbidden path staged. Unstaging."; git reset -q; exit 1
 fi
 if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi

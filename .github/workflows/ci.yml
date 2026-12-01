@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0
       - name: Brain/agent/env files must never be tracked
         run: |
-          bad=$(git ls-files | grep -E '^(\.brain/|PROMPTS/|\.agents/|\.agent/|AGENTS\.md$|GEMINI\.md$|\.env($|\.))' | grep -v -E '(^|/)\.env\.example$' || true)
+          bad=$(git ls-files | grep -E '^(\.brain/|PROMPTS/|\.agents/|\.agent/|AGENTS\.md$|GEMINI\.md$|(.*/)?\.env($|\.))' | grep -v -E '(^|/)\.env\.example$' || true)
           if [ -n "$bad" ]; then echo "Forbidden tracked files:"; echo "$bad"; exit 1; fi
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2

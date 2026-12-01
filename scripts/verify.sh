@@ -9,7 +9,7 @@ FAST=0; [ "${1:-}" = "--fast" ] && FAST=1
 fail=0
 step() { local name="$1"; shift; echo; echo "==> $name"; "$@" || { echo "FAILED: $name"; fail=1; }; }
 
-bad=$(git ls-files | grep -E '^(\.brain/|PROMPTS/|\.agents/|\.agent/|AGENTS\.md$|GEMINI\.md$|\.env($|\.))' | grep -v -E '(^|/)\.env\.example$' || true)
+bad=$(git ls-files | grep -E '^(\.brain/|PROMPTS/|\.agents/|\.agent/|AGENTS\.md$|GEMINI\.md$|(.*/)?\.env($|\.))' | grep -v -E '(^|/)\.env\.example$' || true)
 if [ -n "$bad" ]; then echo "Forbidden tracked files:"; echo "$bad"; fail=1; fi
 
 if [ -f backend/requirements.txt ]; then
