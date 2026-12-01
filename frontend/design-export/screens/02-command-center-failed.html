@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Public+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}.font-mono{font-family:'JetBrains Mono',monospace;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"inverse-surface":"#17343d","on-background":"#001f28","on-primary-container":"#c3fffd","surface-tint":"#006a69","surface-container-highest":"#c9e7f3","on-tertiary":"#ffffff","inverse-on-surface":"#dcf5ff","on-primary":"#ffffff","tertiary":"#0051b9","surface-container-low":"#e3f7ff","primary-fixed":"#98f2f0","on-secondary-fixed-variant":"#6b3b00","on-error":"#ffffff","inverse-primary":"#7cd5d3","primary-fixed-dim":"#7cd5d3","tertiary-container":"#1169e5","error-container":"#ffdad6","on-error-container":"#93000a","on-tertiary-fixed":"#001944","surface-container":"#d4f3ff","surface-variant":"#c9e7f3","secondary":"#8d4f00","outline-variant":"#bdc9c8","secondary-container":"#fd9826","on-tertiary-container":"#f1f3ff","on-surface-variant":"#3e4948","surface":"#f2fbff","primary-container":"#0e7c7b","secondary-fixed-dim":"#ffb875","on-secondary-container":"#663800","on-tertiary-fixed-variant":"#004299","background":"#f2fbff","tertiary-fixed":"#d9e2ff","outline":"#6e7979","error":"#ba1a1a","primary":"#006161","surface-bright":"#f2fbff","surface-container-high":"#cfedf9","on-primary-fixed-variant":"#00504f","secondary-fixed":"#ffdcc0","surface-container-lowest":"#ffffff","on-secondary":"#ffffff","on-primary-fixed":"#002020","on-surface":"#001f28","on-secondary-fixed":"#2d1600","surface-dim":"#c1dfeb","tertiary-fixed-dim":"#afc6ff"},borderRadius:{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},spacing:{},fontFamily:{headline:["Inter"],display:["Inter"],body:["Inter"],label:["Public Sans"]},fontSize:{}}}}</script></head><body class="bg-surface font-body text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-[#0B2A33] z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col"><div class="px-6 pt-6 pb-6"><div class="flex items-center gap-2 mb-2"><span class="text-[11px] font-mono tracking-widest uppercase font-bold text-on-primary-container bg-primary-container/40 px-2 py-0.5 rounded">AstraX</span></div><div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-lg bg-primary-container flex items-center justify-center text-on-primary-container"><span class="material-symbols-outlined text-[18px]">waves</span></div><div class="flex flex-col"><div class="text-base font-headline font-bold text-[#ffffff] tracking-tight leading-none">TARANG <span class="text-xs font-normal text-[#98f2f0]">(तरंग)</span></div></div></div><p class="mt-2 text-[10px] text-[#bdc9c8] font-mono leading-tight tracking-tight">When Sensors Fail, Intelligence Continues</p></div><nav class="px-3 flex flex-col gap-1 mt-2" data-active-classes="bg-primary-container text-on-primary font-semibold rounded-lg shadow-sm"><a class="flex items-center gap-3 px-3 py-2.5 text-xs text-[#bdc9c8] hover:bg-primary-container/20 hover:text-on-primary transition-all rounded-lg" data-path="command-center" href="#"><span class="material-symbols-outlined text-[18px]">grid_view</span><span>Command Center</span></a><a class="flex items-center gap-3 px-3 py-2.5 text-xs text-[#bdc9c8] hover:bg-primary-container/20 hover:text-on-primary transition-all rounded-lg" data-path="signals-fusion" href="#"><span class="material-symbols-outlined text-[18px]">insights</span><span>Signals &amp; Fusion</span></a><a class="flex items-center gap-3 px-3 py-2.5 text-xs text-[#bdc9c8] hover:bg-primary-container/20 hover:text-on-primary transition-all rounded-lg" data-path="failure-lab" href="#"><span class="material-symbols-outlined text-[18px]">warning</span><span>Failure Lab</span></a><a class="flex items-center gap-3 px-3 py-2.5 text-xs text-[#bdc9c8] hover:bg-primary-container/20 hover:text-on-primary transition-all rounded-lg" data-path="research-bench" href="#"><span class="material-symbols-outlined text-[18px]">experiment</span><span>Research Bench</span></a></nav></div><div class="px-4 py-4"><div class="bg-[#17343d] rounded-lg p-3"><div class="flex items-center justify-between mb-1.5"><span class="text-[10px] font-mono text-[#98f2f0] uppercase tracking-wider font-semibold">Engine Status</span><span class="w-1.5 h-1.5 rounded-full bg-[#0e7c7b]"></span></div><div class="text-[11px] text-[#ffffff] font-medium">Ghost Channel Engine</div><div class="text-[10px] text-[#bdc9c8] font-mono mt-0.5">v2.4-stable • Nominal</div></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface/90 backdrop-blur-xl z-40 flex items-center justify-between px-8 shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-4"><div class="flex items-center gap-2 bg-surface-container-lowest px-3 py-1.5 rounded-lg shadow-sm"><span class="material-symbols-outlined text-primary text-[18px]">precision_manufacturing</span><div class="flex flex-col"><span class="text-[9px] font-mono text-outline uppercase tracking-wider font-semibold leading-none">Machine Target</span><span class="text-xs font-mono font-bold text-on-surface leading-tight">CNC MILL / VM20i</span></div><span class="material-symbols-outlined text-outline text-[16px] ml-1">expand_more</span></div><div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-fixed/50 text-secondary font-mono text-xs font-semibold tracking-wide"><span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span><span>REPLAY</span></div><div class="text-[11px] font-mono text-on-surface-variant bg-surface-container-high/40 px-2 py-1 rounded">Context: MTConnect Stream Active</div></div><div class="flex items-center gap-3"><div class="flex items-center gap-2 bg-surface-container-lowest px-3 py-1.5 rounded-lg text-xs font-mono text-on-surface shadow-sm"><span class="material-symbols-outlined text-outline text-[16px]">schedule</span><span class="font-medium">Last 15 Minutes</span><span class="material-symbols-outlined text-outline text-[14px]">expand_more</span></div><button class="w-9 h-9 rounded-lg bg-surface-container-lowest flex items-center justify-center text-on-surface-variant hover:text-on-surface shadow-sm transition-colors relative"><span class="material-symbols-outlined text-[19px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 bg-secondary rounded-full"></span></button><div class="flex items-center gap-2 pl-2"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center font-mono text-xs font-bold text-on-primary">U</div></div></div></header><main class="w-full pt-16 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<div class="p-6 md:p-8 space-y-6 max-w-[1600px] mx-auto w-full">
+<!-- SUB-HEADER / CONTEXT STREAM BAR -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container animate-ping"></span>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="text-[10px] font-mono font-bold tracking-widest text-on-surface-variant uppercase">Stream Context</span>
+<span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-surface-container text-on-surface">ASTRAX TARANG STREAM CONTEXT: NODE // VM20i-04</span>
+</div>
+<span class="text-[11px] text-outline font-mono mt-0.5">High-Speed Roughing Profile • Multi-Modal Fusion Core Active</span>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-primary">rotate_right</span>
+<span class="text-outline text-[11px]">Spindle:</span>
+<span class="font-bold">6000 RPM</span>
+</div>
+<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-primary">speed</span>
+<span class="text-outline text-[11px]">Feed:</span>
+<span class="font-bold">1200 mm/min</span>
+</div>
+<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-primary-container">build_circle</span>
+<span class="text-outline text-[11px]">Tool:</span>
+<span class="font-bold text-primary-container">Carbide 12mm</span>
+</div>
+<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary-fixed/40 text-on-secondary-fixed-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">sync</span>
+<span class="text-[11px]">Cycle:</span>
+<span class="font-bold font-mono">Slot Pass 4/8</span>
+</div>
+</div>
+</div>
+<!-- 5 KPI CARDS ROW -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+<!-- Card 1: Machine State -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-center justify-between mb-2">
+<span class="text-[11px] font-mono font-semibold tracking-wider text-outline uppercase">Machine State</span>
+<span class="material-symbols-outlined text-secondary text-[20px]">warning_amber</span>
+</div>
+<div class="space-y-1.5 my-1">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-secondary-fixed/50 text-secondary font-mono text-xs font-bold tracking-tight">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+            Degraded Sensing
+          </div>
+<div class="text-base font-bold text-on-surface leading-snug">Normal Cutting</div>
+</div>
+<p class="text-[11px] text-outline mt-2 leading-tight">Steady tool engagement, physical sensing compromised</p>
+</div>
+<!-- Card 2: Calibrated Confidence -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-center justify-between mb-2">
+<span class="text-[11px] font-mono font-semibold tracking-wider text-outline uppercase">Calibrated Conf.</span>
+<span class="text-[10px] font-mono text-primary font-bold px-1.5 py-0.5 rounded bg-primary-fixed/40">CALIBRATED</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="text-3xl font-bold font-mono text-on-surface">83.6</span>
+<span class="text-sm font-mono text-outline">%</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden mt-3">
+<div class="h-full bg-secondary-container rounded-full" style="width: 83.6%;"></div>
+</div>
+</div>
+<p class="text-[11px] text-outline mt-2 leading-tight">Multi-Modal Fusion (Degraded weight matrix)</p>
+</div>
+<!-- Card 3: Active Modalities -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-center justify-between mb-2">
+<span class="text-[11px] font-mono font-semibold tracking-wider text-outline uppercase">Active Modalities</span>
+<div class="flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="w-2 h-2 rounded-full bg-error-container"></span>
+</div>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="text-3xl font-bold font-mono text-on-surface">2 <span class="text-lg text-outline font-normal">/ 3</span></span>
+<span class="text-[10px] font-mono text-on-surface-variant font-medium">(+ MTConnect)</span>
+</div>
+</div>
+<p class="text-[11px] text-error font-medium mt-2 leading-tight flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">error</span>
+          1 physical stream dropped (Vib-Z)
+        </p>
+</div>
+<!-- Card 4: Evidence Origin -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-center justify-between mb-2">
+<span class="text-[11px] font-mono font-semibold tracking-wider text-outline uppercase">Evidence Origin</span>
+<span class="material-symbols-outlined text-outline text-[18px]">hub</span>
+</div>
+<div class="flex flex-wrap items-center gap-2 my-1">
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container text-primary font-mono text-xs font-bold">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+<span>2 Observed</span>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-secondary-fixed/50 text-secondary font-mono text-xs font-bold">
+<span class="material-symbols-outlined text-[15px]">diamond</span>
+<span>1 Inferred</span>
+</div>
+</div>
+<p class="text-[11px] text-outline mt-2 leading-tight">Ghost channel generator active (Vib-Z)</p>
+</div>
+<!-- Card 5: Last Sync Event -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-center justify-between mb-2">
+<span class="text-[11px] font-mono font-semibold tracking-wider text-outline uppercase">Last Sync Event</span>
+<span class="inline-flex items-center gap-1 text-[10px] font-mono text-primary-container font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span> LOCKED
+          </span>
+</div>
+<div>
+<div class="flex items-baseline gap-1.5">
+<span class="text-3xl font-bold font-mono text-on-surface">00:04</span>
+<span class="text-xs font-mono text-outline">Ago</span>
+</div>
+<div class="text-[10px] font-mono text-primary font-semibold mt-1">100 Hz Sync Buffer</div>
+</div>
+<p class="text-[11px] text-outline mt-2 leading-tight">Replay lock verified • Zero jitter drift</p>
+</div>
+</div>
+<!-- MAIN CONTENT SPLIT GRID -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+<!-- LEFT COLUMN (Approx 68%) -->
+<div class="lg:col-span-8 space-y-6">
+<!-- CARD A: Multi-Modal Signal Stream -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm">
+<!-- Stream Header -->
+<div class="flex flex-wrap items-center justify-between gap-3 pb-4">
+<div>
+<div class="flex items-center gap-2">
+<h2 class="text-base font-bold text-on-surface">Multi-Modal Signal Stream</h2>
+<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-secondary-fixed text-secondary">
+                  Vibration Dropout — Ghost Channel Active
+                </span>
+</div>
+<p class="text-xs text-outline font-mono mt-0.5">100 Hz Synchronized Buffer • Replay Timeframe: T-15m → T-0s</p>
+</div>
+<div class="flex items-center gap-2 font-mono text-xs">
+<span class="px-2.5 py-1 rounded bg-surface-container text-on-surface font-semibold text-[11px]">CALIBRATED WINDOW</span>
+<span class="px-2.5 py-1 rounded bg-surface-container-high text-on-surface-variant font-semibold text-[11px]">STATE: PASS 4</span>
+</div>
+</div>
+<!-- Signal 1: Vibration (Triaxial Accelerometer Z) [DROPPED / GHOST] -->
+<div class="mt-4 p-3 rounded-lg bg-surface-container-low/40 relative">
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-mono text-xs">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-sm bg-primary-container"></span>
+<span class="font-bold text-on-surface">Vibration (Accelerometer Z) [m/s²]</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed/80 text-secondary text-[10px] font-bold">INFERRED (GHOST CHANNEL)</span>
+</div>
+<div class="flex items-center gap-4 text-[11px]">
+<span class="text-outline">RMS: <span class="font-bold text-error">0.12 g (dropped)</span></span>
+<span class="text-outline">Peak: <span class="font-bold text-on-surface">+0.14</span></span>
+</div>
+</div>
+<!-- Waveform SVG with dropout region -->
+<div class="w-full h-24 relative overflow-hidden rounded bg-surface-container-lowest">
+<svg class="w-full h-full" preserveaspectratio="none" viewbox="0 0 800 96">
+<!-- Nominal Grid -->
+<line stroke="#d4f3ff" stroke-width="1" x1="0" x2="800" y1="48" y2="48"></line>
+<line stroke="#e3f7ff" stroke-dasharray="2 2" stroke-width="1" x1="200" x2="200" y1="0" y2="96"></line>
+<line stroke="#e3f7ff" stroke-dasharray="2 2" stroke-width="1" x1="400" x2="400" y1="0" y2="96"></line>
+<line stroke="#fd9826" stroke-dasharray="4 2" stroke-width="1.5" x1="533" x2="533" y1="0" y2="96"></line>
+<!-- Dropout Tint Area -->
+<rect fill="#ffdcc0" fill-opacity="0.3" height="96" width="267" x="533" y="0"></rect>
+<!-- Healthy trace T-15m to T-5m -->
+<path d="M0,48 Q20,20 40,48 T80,48 T120,48 T160,48 T200,48 T240,48 T280,48 T320,48 T360,48 T400,48 T440,48 T480,48 T520,48 L533,48" fill="none" stroke="#0e7c7b" stroke-width="1.75"></path>
+<!-- Inferred Ghost Trace from T-5m to T-0s (Dashed & Lower amplitude) -->
+<path d="M533,48 Q545,36 560,48 T590,48 T620,48 T650,48 T680,48 T710,48 T740,48 T770,48 T800,48" fill="none" stroke="#fd9826" stroke-dasharray="4 3" stroke-width="1.75"></path>
+<!-- Flatline artifact underneath ghost trace -->
+<line stroke="#ba1a1a" stroke-opacity="0.4" stroke-width="1" x1="533" x2="800" y1="48" y2="48"></line>
+</svg>
+<div class="absolute right-3 top-2 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-secondary-fixed text-secondary">
+                DROPOUT @ T-05:12
+              </div>
+</div>
+</div>
+<!-- Signal 2: Acoustic Emission (Healthy) -->
+<div class="mt-4 p-3 rounded-lg bg-surface-container-low/40">
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-mono text-xs">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-sm bg-secondary-container"></span>
+<span class="font-bold text-on-surface">Acoustic Emission (150 kHz Band) [dB AE]</span>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-primary text-[10px] font-bold">PHYSICAL OBSERVED</span>
+</div>
+<div class="flex items-center gap-4 text-[11px]">
+<span class="text-outline">Energy: <span class="font-bold text-on-surface">49.2 dB</span></span>
+<span class="text-outline">Kurtosis: <span class="font-bold text-on-surface">3.18</span></span>
+</div>
+</div>
+<div class="w-full h-20 relative overflow-hidden rounded bg-surface-container-lowest">
+<svg class="w-full h-full" preserveaspectratio="none" viewbox="0 0 800 80">
+<line stroke="#d4f3ff" stroke-width="1" x1="0" x2="800" y1="40" y2="40"></line>
+<path d="M0,40 Q15,10 30,40 T60,40 T90,40 T120,40 T150,40 T180,40 T210,40 T240,40 T270,40 T300,40 T330,40 T360,40 T390,40 T420,40 T450,40 T480,40 T510,40 T540,40 T570,40 T600,40 T630,40 T660,40 T690,40 T720,40 T750,40 T780,40 L800,40" fill="none" stroke="#fd9826" stroke-width="1.5"></path>
+</svg>
+</div>
+</div>
+<!-- Signal 3: Current (Spindle Motor Phase A) -->
+<div class="mt-4 p-3 rounded-lg bg-surface-container-low/40">
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-mono text-xs">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-sm bg-tertiary-container"></span>
+<span class="font-bold text-on-surface">Current (Spindle Motor Phase A) [Amperes]</span>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-primary text-[10px] font-bold">PHYSICAL OBSERVED</span>
+</div>
+<div class="flex items-center gap-4 text-[11px]">
+<span class="text-outline">Load: <span class="font-bold text-on-surface">14.8 A</span></span>
+<span class="text-outline">Φ Cos: <span class="font-bold text-on-surface">0.91</span></span>
+</div>
+</div>
+<div class="w-full h-20 relative overflow-hidden rounded bg-surface-container-lowest">
+<svg class="w-full h-full" preserveaspectratio="none" viewbox="0 0 800 80">
+<line stroke="#d4f3ff" stroke-width="1" x1="0" x2="800" y1="40" y2="40"></line>
+<path d="M0,40 Q25,15 50,40 T100,40 T150,40 T200,40 T250,40 T300,40 T350,40 T400,40 T450,40 T500,40 T550,40 T600,40 T650,40 T700,40 T750,40 L800,40" fill="none" stroke="#1169e5" stroke-width="1.75"></path>
+</svg>
+</div>
+</div>
+<!-- Signal 4: MTConnect Telemetry (Context Stream) -->
+<div class="mt-4 p-3 rounded-lg bg-surface-container-low/40">
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 font-mono text-xs">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-sm bg-outline"></span>
+<span class="font-bold text-on-surface">MTConnect (Context - Telemetry only) [Stepped Profile]</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[10px] font-bold">CONTEXT ONLY</span>
+</div>
+<div class="flex items-center gap-4 text-[11px]">
+<span class="text-outline">Interpolated Rate: <span class="font-bold text-on-surface">10 Hz</span></span>
+</div>
+</div>
+<div class="w-full h-14 relative overflow-hidden rounded bg-surface-container-lowest">
+<svg class="w-full h-full" preserveaspectratio="none" viewbox="0 0 800 56">
+<line stroke="#d4f3ff" stroke-width="1" x1="0" x2="800" y1="28" y2="28"></line>
+<path d="M0,40 L160,40 L160,20 L360,20 L360,32 L600,32 L600,16 L800,16" fill="none" stroke="#6e7979" stroke-dasharray="4 4" stroke-width="1.5"></path>
+</svg>
+</div>
+</div>
+<!-- Time Axis -->
+<div class="flex justify-between items-center text-[10px] font-mono text-outline px-2 pt-4">
+<span>T-15m 00s</span>
+<span>T-12m 00s</span>
+<span>T-09m 00s</span>
+<span class="text-secondary font-bold">T-06m 00s [DROPOUT]</span>
+<span>T-03m 00s</span>
+<span class="font-bold text-on-surface">T-0s (Current Replay Point)</span>
+</div>
+</div>
+<!-- CARD B: Sensor Health & Degradation Status -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm space-y-4">
+<div class="flex flex-wrap items-center justify-between gap-3 pb-2">
+<div>
+<h3 class="text-base font-bold text-on-surface">Sensor Health &amp; Degradation Status</h3>
+<p class="text-xs text-outline font-mono">Live physical telemetry channel validation &amp; drift monitoring</p>
+</div>
+<!-- Legend Pills -->
+<div class="flex items-center gap-1.5 font-mono text-[10px] font-semibold">
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-primary">OK</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-secondary">DEGRADED</span>
+<span class="px-2 py-0.5 rounded bg-error-container text-on-error-container">FAILED</span>
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">RECOVERING</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-outline">UNAVAILABLE</span>
+</div>
+</div>
+<div class="space-y-2.5">
+<!-- Row 1: Vibration (FAILED / HIGHLIGHTED) -->
+<div class="p-3.5 rounded-lg bg-secondary-fixed/20 shadow-sm flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-[220px]">
+<div class="w-9 h-9 rounded-lg bg-error-container text-error flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">sensors_off</span>
+</div>
+<div>
+<div class="text-xs font-bold text-on-surface">Vibration (Triaxial Piezo)</div>
+<div class="text-[10px] font-mono text-outline">Sensor ID: VIB-TRX-01 • 0-10 kHz</div>
+</div>
+</div>
+<div class="flex items-center gap-6 font-mono text-xs">
+<div>
+<div class="text-[10px] text-outline">Reliability</div>
+<div class="text-error font-bold flex items-center gap-1">
+<span>0.0%</span>
+</div>
+</div>
+<div>
+<div class="text-[10px] text-outline">Drift Delta</div>
+<div class="text-error font-bold">N/A (DROPOUT)</div>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-1 rounded bg-error text-on-error font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                  FAILED
+                </span>
+<span class="px-2.5 py-1 rounded bg-secondary text-on-secondary font-mono text-xs font-bold flex items-center gap-1 shadow-sm">
+<span class="material-symbols-outlined text-[14px]">diamond</span>
+                  Ghost Inferred
+                </span>
+</div>
+</div>
+<!-- Row 2: Acoustic Emission -->
+<div class="p-3.5 rounded-lg bg-surface-container-low flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-[220px]">
+<div class="w-9 h-9 rounded-lg bg-primary-fixed text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">graphic_eq</span>
+</div>
+<div>
+<div class="text-xs font-bold text-on-surface">Acoustic Emission (Resonant 150kHz)</div>
+<div class="text-[10px] font-mono text-outline">Sensor ID: AE-RSN-09 • Peak Lock</div>
+</div>
+</div>
+<div class="flex items-center gap-6 font-mono text-xs">
+<div>
+<div class="text-[10px] text-outline">Reliability</div>
+<div class="text-primary font-bold">91.0%</div>
+</div>
+<div>
+<div class="text-[10px] text-outline">Drift Delta</div>
+<div class="text-on-surface font-semibold">+0.045 dB</div>
+</div>
+</div>
+<span class="px-3 py-1 rounded bg-primary-container text-on-primary font-mono text-xs font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">check</span>
+                OK
+              </span>
+</div>
+<!-- Row 3: Motor Current -->
+<div class="p-3.5 rounded-lg bg-surface-container-low flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-[220px]">
+<div class="w-9 h-9 rounded-lg bg-primary-fixed text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">bolt</span>
+</div>
+<div>
+<div class="text-xs font-bold text-on-surface">Motor Current (Hall Effect CT)</div>
+<div class="text-[10px] font-mono text-outline">Sensor ID: CT-HLL-03 • 0-50A</div>
+</div>
+</div>
+<div class="flex items-center gap-6 font-mono text-xs">
+<div>
+<div class="text-[10px] text-outline">Reliability</div>
+<div class="text-primary font-bold">96.4%</div>
+</div>
+<div>
+<div class="text-[10px] text-outline">Drift Delta</div>
+<div class="text-on-surface font-semibold">-0.008 A</div>
+</div>
+</div>
+<span class="px-3 py-1 rounded bg-primary-container text-on-primary font-mono text-xs font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">check</span>
+                OK
+              </span>
+</div>
+<!-- Row 4: MTConnect Controller Telemetry -->
+<div class="p-3.5 rounded-lg bg-surface-container-low/50 flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-[220px]">
+<div class="w-9 h-9 rounded-lg bg-surface-container-high text-outline flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">developer_board</span>
+</div>
+<div>
+<div class="text-xs font-bold text-on-surface">MTConnect Controller Telemetry</div>
+<div class="text-[10px] font-mono text-outline">Context stream, not a physical sensor</div>
+</div>
+</div>
+<div class="flex items-center gap-6 font-mono text-xs">
+<div>
+<div class="text-[10px] text-outline">Reliability</div>
+<div class="text-outline font-medium">N/A</div>
+</div>
+<div>
+<div class="text-[10px] text-outline">Drift Delta</div>
+<div class="text-outline font-medium">N/A</div>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded bg-surface-container-high text-outline font-mono text-[11px] font-bold">
+                UNAVAILABLE
+              </span>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN (Approx 32%) -->
+<div class="lg:col-span-4 space-y-6">
+<!-- CARD A: Fusion Contribution (Bayesian Weighting) -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h3 class="text-sm font-bold text-on-surface">Fusion Contribution</h3>
+<p class="text-[11px] text-outline font-mono">Bayesian Modality Weighting</p>
+</div>
+<span class="material-symbols-outlined text-outline text-[18px]">pie_chart</span>
+</div>
+<!-- Donut SVG + Legend Layout -->
+<div class="flex items-center gap-6 my-2">
+<div class="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
+<svg class="w-full h-full -rotate-90" viewbox="0 0 36 36">
+<!-- Background track -->
+<circle cx="18" cy="18" fill="none" r="14" stroke="#e3f7ff" stroke-width="4.5"></circle>
+<!-- Acoustic: 54% -> stroke-dasharray="47.5 52.5" -->
+<circle cx="18" cy="18" fill="none" r="14" stroke="#fd9826" stroke-dasharray="47.5 100" stroke-dashoffset="0" stroke-width="4.5"></circle>
+<!-- Spindle Current: 38% -> offset 47.5 -->
+<circle cx="18" cy="18" fill="none" r="14" stroke="#1169e5" stroke-dasharray="33.4 100" stroke-dashoffset="-47.5" stroke-width="4.5"></circle>
+<!-- Ghost Vibration: 8% -> dashed or hashed -->
+<circle cx="18" cy="18" fill="none" r="14" stroke="#6e7979" stroke-dasharray="2 1" stroke-dashoffset="-80.9" stroke-width="4.5"></circle>
+</svg>
+<div class="absolute flex flex-col items-center justify-center">
+<span class="text-xs font-mono font-bold text-on-surface">100%</span>
+<span class="text-[8px] font-mono text-outline uppercase">Weight</span>
+</div>
+</div>
+<div class="flex flex-col gap-2.5 flex-1 font-mono text-xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container"></span>
+<span class="text-on-surface">Acoustic</span>
+</div>
+<span class="font-bold text-on-surface">54%</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary-container"></span>
+<span class="text-on-surface">Current</span>
+</div>
+<span class="font-bold text-on-surface">38%</span>
+</div>
+<div class="flex items-center justify-between text-outline">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-outline"></span>
+<span>Ghost Vib.</span>
+</div>
+<span class="font-bold text-secondary">8% (Down)</span>
+</div>
+</div>
+</div>
+<p class="text-[11px] text-outline font-mono mt-4 pt-3 bg-surface-container-low p-2 rounded">
+            Adaptive fusion dampens failed Z-axis trace and shifts epistemic load to Acoustic (54%) and Motor Phase A (38%).
+          </p>
+</div>
+<!-- CARD B: Trust Envelope Card (With distinct amber left border) -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm relative overflow-hidden">
+<!-- Amber Left Accent Pill -->
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-secondary"></div>
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">shield</span>
+<h3 class="text-sm font-bold text-on-surface">Trust Envelope</h3>
+</div>
+<span class="text-[10px] font-mono text-outline uppercase font-semibold">Epistemic Guard</span>
+</div>
+<div class="space-y-3.5">
+<div>
+<div class="text-[10px] font-mono text-outline uppercase">Primary Prediction</div>
+<div class="text-base font-bold text-on-surface flex items-center gap-2">
+<span>Normal Cutting</span>
+<span class="text-[11px] font-mono font-medium text-secondary">(Degraded)</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3 pt-1">
+<div class="p-2.5 rounded-lg bg-surface-container-low">
+<div class="text-[10px] font-mono text-outline">Calibrated Conf.</div>
+<div class="text-xl font-mono font-bold text-on-surface">83.6%</div>
+<div class="text-[9px] font-mono text-outline">Max class prob</div>
+</div>
+<div class="p-2.5 rounded-lg bg-secondary-fixed/30">
+<div class="flex items-center justify-between">
+<span class="text-[10px] font-mono text-secondary font-semibold">Uncertainty</span>
+<span class="material-symbols-outlined text-[13px] text-secondary">info</span>
+</div>
+<div class="text-xl font-mono font-bold text-secondary">0.24</div>
+<div class="text-[9px] font-mono text-secondary/80">Moderate (base 0.07)</div>
+</div>
+</div>
+<div class="flex items-center justify-between text-xs font-mono pt-1">
+<span class="text-outline text-[11px]">Evidence Split:</span>
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container text-primary font-bold text-[10px]">2 Observed</span>
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-secondary font-bold text-[10px]">1 Inferred</span>
+</div>
+</div>
+<div class="p-3 rounded-lg bg-primary-fixed/30 mt-2">
+<div class="flex items-center justify-between text-xs font-mono">
+<span class="font-bold text-primary flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">verified_user</span>
+                  No Abstention
+                </span>
+<span class="text-[10px] text-outline">Limit: 0.65</span>
+</div>
+<p class="text-[10px] text-outline mt-1 leading-snug">
+                Uncertainty (0.24) is safely below the hard abstention safety boundary.
+              </p>
+</div>
+</div>
+</div>
+<!-- CARD C: Recent Replay Events -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm space-y-3">
+<div class="flex items-center justify-between">
+<h3 class="text-sm font-bold text-on-surface">Recent Replay Events</h3>
+<span class="material-symbols-outlined text-outline text-[18px]">history</span>
+</div>
+<div class="space-y-2 font-mono text-[11px]">
+<div class="p-2 rounded bg-secondary-fixed/30 flex items-start gap-2 text-on-surface">
+<span class="text-secondary font-bold">[WARN]</span>
+<div>
+<span class="text-outline text-[10px]">14:14:02</span>
+<p class="font-semibold text-secondary">Vibration dropout detected — Ghost Channel active</p>
+</div>
+</div>
+<div class="p-2 rounded bg-surface-container-low flex items-start gap-2 text-on-surface">
+<span class="text-primary font-bold">[INFO]</span>
+<div>
+<span class="text-outline text-[10px]">14:13:58</span>
+<p>Fusion weights shifted to Acoustic (54%) + Current (38%)</p>
+</div>
+</div>
+<div class="p-2 rounded bg-secondary-fixed/20 flex items-start gap-2 text-on-surface">
+<span class="text-secondary font-bold">[WARN]</span>
+<div>
+<span class="text-outline text-[10px]">14:13:18</span>
+<p>Acoustic noise spike detected (damped in 120ms)</p>
+</div>
+</div>
+<div class="p-2 rounded bg-surface-container-low flex items-start gap-2 text-on-surface">
+<span class="text-primary font-bold">[INFO]</span>
+<div>
+<span class="text-outline text-[10px]">14:05:27</span>
+<p>Stable cutting confirmed across physical channels</p>
+</div>
+</div>
+</div>
+</div>
+<!-- CARD D: Failure Lab • Quick Injection -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm space-y-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">science</span>
+<h3 class="text-sm font-bold text-on-surface">Failure Lab • Quick Injection</h3>
+</div>
+<span class="text-[10px] font-mono text-outline uppercase font-semibold">Sim Engine</span>
+</div>
+<div class="grid grid-cols-2 gap-2 font-mono text-xs">
+<!-- Active / Tripped Button -->
+<button class="p-2.5 rounded-lg bg-secondary text-on-secondary font-bold text-left flex items-center justify-between shadow-sm cursor-pointer hover:opacity-95 transition-all">
+<span>Drop Vib.</span>
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<button class="p-2.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-medium text-left flex items-center justify-between transition-colors">
+<span>Add Noise</span>
+<span class="material-symbols-outlined text-outline text-[16px]">add</span>
+</button>
+<button class="p-2.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-medium text-left flex items-center justify-between transition-colors">
+<span>Drift Signal</span>
+<span class="material-symbols-outlined text-outline text-[16px]">trending_up</span>
+</button>
+<button class="p-2.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-medium text-left flex items-center justify-between transition-colors">
+<span>Multi-Fail</span>
+<span class="material-symbols-outlined text-outline text-[16px]">flash_on</span>
+</button>
+</div>
+<button class="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-mono text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
+<span class="material-symbols-outlined text-[16px]">bolt</span>
+<span>Run Simulation in Failure Lab</span>
+</button>
+</div>
+</div>
+</div>
+<!-- BOTTOM DISCLAIMER -->
+<div class="pt-4 pb-6 flex items-center justify-center text-center">
+<p class="text-xs font-mono text-outline">
+        Placeholder values for layout demonstration — live metrics come from API replay.
+      </p>
+</div>
+</div>
+</div></main></div></body></html>

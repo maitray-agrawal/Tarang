@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Public+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"inverse-primary":"#7cd5d3","on-secondary-container":"#663800","secondary-container":"#fd9826","primary-fixed":"#98f2f0","tertiary":"#0051b9","on-surface-variant":"#3e4948","on-secondary-fixed":"#2d1600","surface":"#f2fbff","tertiary-fixed":"#d9e2ff","on-error-container":"#93000a","on-background":"#001f28","on-tertiary-fixed-variant":"#004299","inverse-on-surface":"#dcf5ff","on-tertiary-fixed":"#001944","primary":"#006161","surface-dim":"#c1dfeb","background":"#f2fbff","outline":"#6e7979","on-primary-fixed-variant":"#00504f","on-tertiary":"#ffffff","error-container":"#ffdad6","primary-container":"#0e7c7b","on-primary":"#ffffff","error":"#ba1a1a","on-secondary-fixed-variant":"#6b3b00","surface-container-high":"#cfedf9","secondary-fixed-dim":"#ffb875","surface-variant":"#c9e7f3","on-primary-container":"#c3fffd","tertiary-fixed-dim":"#afc6ff","surface-container-low":"#e3f7ff","surface-container-highest":"#c9e7f3","tertiary-container":"#1169e5","on-secondary":"#ffffff","on-tertiary-container":"#f1f3ff","surface-container":"#d4f3ff","surface-tint":"#006a69","secondary":"#8d4f00","secondary-fixed":"#ffdcc0","inverse-surface":"#17343d","outline-variant":"#bdc9c8","on-primary-fixed":"#002020","primary-fixed-dim":"#7cd5d3","surface-bright":"#f2fbff","on-error":"#ffffff","surface-container-lowest":"#ffffff","on-surface":"#001f28"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{},fontFamily:{headline:["Inter"],display:["Inter"],body:["Inter"],label:["Public Sans"]},fontSize:{}}}}</script></head><body class="bg-surface font-body text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-[#0B2A33] z-50 flex flex-col justify-between p-4 shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col gap-6"><div class="px-2 pt-2 flex flex-col gap-1"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary font-bold text-base tracking-wider">AX</div><div class="flex flex-col"><span class="text-white font-headline font-bold text-base tracking-tight leading-tight">TARANG (तरंग)</span><span class="text-outline-variant text-[10px] tracking-wider uppercase font-semibold">AstraX Defense &amp; Industrial</span></div></div><p class="text-outline-variant text-[11px] leading-tight mt-1 font-body pl-0.5">When Sensors Fail, Intelligence Continues</p></div><nav class="flex flex-col gap-1" data-active-classes="bg-primary-container text-on-primary font-semibold"><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-outline-variant hover:bg-white/5 hover:text-white transition-colors text-sm" data-path="command-center" href="#"><span class="material-symbols-outlined text-[20px]">grid_view</span><span class="font-medium">Command Center</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-outline-variant hover:bg-white/5 hover:text-white transition-colors text-sm" data-path="signals-and-fusion" href="#"><span class="material-symbols-outlined text-[20px]">graphic_eq</span><span class="font-medium">Signals &amp; Fusion</span></a><a aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors bg-primary-container text-on-primary font-semibold" data-path="failure-lab" href="#"><span class="material-symbols-outlined text-[20px]">science</span><span class="font-medium">Failure Lab</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-outline-variant hover:bg-white/5 hover:text-white transition-colors text-sm" data-path="research-bench" href="#"><span class="material-symbols-outlined text-[20px]">tune</span><span class="font-medium">Research Bench</span></a></nav></div><div class="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex flex-col gap-1.5"><div class="flex items-center justify-between"><span class="text-[10px] font-semibold text-outline-variant tracking-wider uppercase">Ghost Channel Engine</span><span class="w-2 h-2 rounded-full bg-primary-fixed"></span></div><div class="text-[11px] text-white font-mono flex items-center justify-between"><span>v2.4-stable</span><span class="text-primary-fixed">Nominal</span></div><div class="text-[10px] text-outline-variant font-mono">Telemetry: Synced</div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface/90 backdrop-blur-xl border-b border-outline-variant/30 z-40 px-8 flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex items-center gap-4"><div class="flex items-center gap-2 bg-surface-container-lowest px-3 py-1.5 rounded-xl border border-outline-variant/40 shadow-sm"><span class="material-symbols-outlined text-primary text-[18px]">precision_manufacturing</span><span class="text-xs font-semibold text-on-surface font-mono">CNC MILL / VM20i</span><span class="material-symbols-outlined text-on-surface-variant text-[16px]">expand_more</span></div><div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container/20 text-on-secondary-container border border-secondary-container/40 text-xs font-bold tracking-wide font-mono"><span class="w-1.5 h-1.5 rounded-full bg-secondary-container animate-pulse"></span>REPLAY</div><div class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-medium"><span class="material-symbols-outlined text-[14px] text-outline">hub</span><span>Context: MTConnect Stream Active</span></div></div><div class="flex items-center gap-4"><div class="flex items-center gap-1.5 bg-surface-container-lowest px-3 py-1.5 rounded-xl border border-outline-variant/40 text-xs text-on-surface font-mono"><span class="material-symbols-outlined text-outline text-[16px]">schedule</span><span>Last 15 Minutes</span><span class="material-symbols-outlined text-on-surface-variant text-[16px]">expand_more</span></div><div class="relative flex items-center justify-center p-2 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error ring-2 ring-surface"></span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="relative pt-16 w-full min-h-screen bg-surface px-8 py-6"><div class="flex flex-col w-full">
+<!-- STREAM CONTEXT BAR (SUB-HEADER) -->
+<section class="w-full bg-surface-container-lowest rounded-xl shadow-sm p-4 mb-6">
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+<div class="flex flex-wrap items-center gap-y-2 gap-x-5">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">memory</span>
+<span class="text-xs font-semibold tracking-wider text-outline uppercase font-mono">Stream Context:</span>
+<span class="text-xs font-bold text-on-surface font-mono bg-surface-container px-2.5 py-1 rounded">NODE // VM20i-04</span>
+</div>
+<div class="h-4 w-px bg-outline-variant/60 hidden sm:block"></div>
+<div class="flex items-center gap-1.5 text-xs text-on-surface-variant font-mono">
+<span class="text-outline">Spindle:</span>
+<span class="font-semibold text-on-surface">6000 RPM</span>
+</div>
+<div class="flex items-center gap-1.5 text-xs text-on-surface-variant font-mono">
+<span class="text-outline">Feed:</span>
+<span class="font-semibold text-on-surface">1200 mm/min</span>
+</div>
+<div class="flex items-center gap-1.5 text-xs text-on-surface-variant font-mono">
+<span class="text-outline">Tool:</span>
+<span class="font-semibold text-on-surface">Carbide 12mm Endmill</span>
+</div>
+<div class="flex items-center gap-1.5 text-xs text-on-surface-variant font-mono">
+<span class="text-outline">Cycle:</span>
+<span class="font-semibold text-primary">Slot Milling Pass 4/8</span>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary-container/15 text-on-secondary-container text-xs font-mono font-bold tracking-wide">
+<span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
+          SYNTHETIC INJECTION &amp; REPLAY BENCH
+        </div>
+<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant text-xs font-mono font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary">tune</span>
+          Fault Simulation Sandbox Active
+        </div>
+</div>
+</div>
+</section>
+<!-- MAIN 3-COLUMN WORKSPACE (3 cols | 5 cols | 4 cols) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start mb-6">
+<!-- COLUMN 1: FAULT BUILDER (3 COLS) -->
+<div class="lg:col-span-3 flex flex-col bg-surface-container-lowest rounded-xl shadow-sm p-5">
+<div class="flex items-center justify-between pb-3 mb-4">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">science</span>
+</div>
+<div>
+<h2 class="text-sm font-bold text-on-surface tracking-tight">Fault Builder</h2>
+<p class="text-[10px] text-outline uppercase font-mono">Stress-Test Module</p>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-surface-container text-primary">SYNTHETIC ENGINE</span>
+</div>
+<p class="text-xs text-on-surface-variant leading-relaxed mb-5">
+        Configure precision signal degradation &amp; failure parameters to stress-test fusion resilience.
+      </p>
+<!-- Modality Selector -->
+<div class="mb-5"><label class="block text-[11px] font-bold text-outline tracking-wider uppercase font-mono mb-2">Target Modality</label><div class="grid grid-cols-3 gap-1.5" id="targetModalityGroup"><button class="px-2 py-2 text-xs font-medium rounded-lg text-left transition-all bg-primary-container text-on-primary flex items-center justify-between" type="button"><span>Vibration</span><span class="w-1.5 h-1.5 rounded-full bg-primary-fixed"></span></button><button class="px-2 py-2 text-xs font-medium rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex items-center justify-between" type="button"><span>Acoustic</span><span class="w-1.5 h-1.5 rounded-full bg-secondary-container/60"></span></button><button class="px-2 py-2 text-xs font-medium rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex items-center justify-between" type="button"><span>Current</span><span class="w-1.5 h-1.5 rounded-full bg-tertiary-container/60"></span></button></div><p class="text-[10px] text-outline font-mono mt-2 leading-tight">MTConnect provides contextual machine metadata, not a physical sensor signal.</p></div>
+<!-- Fault Archetype Selector (All 6 Visible) -->
+<div class="mb-5">
+<div class="flex items-center justify-between mb-2">
+<label class="text-[11px] font-bold text-outline tracking-wider uppercase font-mono">Fault Archetype</label>
+<span class="text-[10px] text-error font-mono font-medium">1 Active</span>
+</div>
+<div class="grid grid-cols-2 gap-2" id="faultArchetypeGrid">
+<!-- Active Archetype: Dropout -->
+<button class="p-2.5 rounded-lg text-left transition-all bg-error-container/40 text-on-error-container flex flex-col gap-1 shadow-sm" type="button">
+<div class="flex items-center justify-between">
+<span class="text-xs font-bold font-mono">Dropout</span>
+<span class="w-2 h-2 rounded-full bg-error animate-ping"></span>
+</div>
+<span class="text-[10px] text-error font-mono">Active (Null Volts)</span>
+</button>
+<!-- Other 5 Archetypes -->
+<button class="p-2.5 rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex flex-col gap-1" type="button">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium font-mono">Noise Spike</span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+</div>
+<span class="text-[10px] text-outline font-mono">Gaussian transient</span>
+</button>
+<button class="p-2.5 rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex flex-col gap-1" type="button">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium font-mono">Sensor Drift</span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+</div>
+<span class="text-[10px] text-outline font-mono">+k Linear bias</span>
+</button>
+<button class="p-2.5 rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex flex-col gap-1" type="button">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium font-mono">Saturation</span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+</div>
+<span class="text-[10px] text-outline font-mono">Rail clipping</span>
+</button>
+<button class="p-2.5 rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex flex-col gap-1" type="button">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium font-mono">Flatline</span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+</div>
+<span class="text-[10px] text-outline font-mono">Zero variance</span>
+</button>
+<button class="p-2.5 rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex flex-col gap-1" type="button">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium font-mono">Stale Buffer</span>
+<span class="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+</div>
+<span class="text-[10px] text-outline font-mono">Repeated packet</span>
+</button>
+</div>
+</div>
+<!-- Severity Slider -->
+<div class="mb-5 bg-surface-container-low p-3 rounded-lg">
+<div class="flex items-center justify-between mb-1.5">
+<label class="text-[11px] font-bold text-outline tracking-wider uppercase font-mono">Severity Index</label>
+<span class="text-xs font-bold font-mono text-error" id="severityDisplay">0.85</span>
+</div>
+<input class="w-full accent-primary h-1.5 bg-outline-variant rounded-lg cursor-pointer" id="severitySlider" max="100" min="0" type="range" value="85"/>
+<div class="flex justify-between items-center text-[10px] text-outline font-mono mt-1">
+<span>0.00 (Mild)</span>
+<span class="text-error font-medium">Severe / High Epistemic Impact</span>
+<span>1.00</span>
+</div>
+</div>
+<!-- Numeric Input Fields (Grid 3 cols) -->
+<div class="grid grid-cols-3 gap-2 mb-6">
+<div class="flex flex-col bg-surface-container-low p-2 rounded-lg">
+<label class="text-[10px] font-mono text-outline uppercase font-semibold">Start (s)</label>
+<input class="bg-transparent text-sm font-bold font-mono text-on-surface focus:outline-none w-full mt-0.5" type="text" value="120"/>
+</div>
+<div class="flex flex-col bg-surface-container-low p-2 rounded-lg">
+<label class="text-[10px] font-mono text-outline uppercase font-semibold">Duration (s)</label>
+<input class="bg-transparent text-sm font-bold font-mono text-on-surface focus:outline-none w-full mt-0.5" type="text" value="30"/>
+</div>
+<div class="flex flex-col bg-surface-container-low p-2 rounded-lg">
+<label class="text-[10px] font-mono text-outline uppercase font-semibold">Seed</label>
+<input class="bg-transparent text-sm font-bold font-mono text-on-surface focus:outline-none w-full mt-0.5" type="text" value="42"/>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex flex-col gap-2 mt-auto">
+<div class="grid grid-cols-2 gap-2"><button class="py-2.5 px-3 bg-primary-container text-on-primary rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 transition-opacity" type="button"><span class="material-symbols-outlined text-[16px]">play_arrow</span><span>Run</span></button><button class="py-2.5 px-3 bg-surface-container text-on-surface-variant hover:bg-surface-container-high rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 transition-colors" type="button"><span class="material-symbols-outlined text-[16px]">cleaning_services</span><span>Clear</span></button></div>
+<button class="py-2.5 px-3 bg-tertiary text-on-tertiary rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 transition-opacity" type="button">
+<span class="material-symbols-outlined text-[16px]">handshake</span>
+<span>Trigger Reconnect Handshake</span>
+</button>
+</div>
+</div>
+<!-- COLUMN 2: REPLAY TIMELINE (5 COLS) -->
+<div class="lg:col-span-5 flex flex-col bg-surface-container-lowest rounded-xl shadow-sm p-5">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-4 gap-2">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">graphic_eq</span>
+</div>
+<div>
+<h2 class="text-sm font-bold text-on-surface tracking-tight">Multi-Track Replay Timeline</h2>
+<div class="flex items-center gap-2 text-[10px] font-mono text-outline">
+<span>T-15m → T-0s (Buffer Edge)</span>
+<span>•</span>
+<span class="text-primary font-semibold">100 Hz Sync</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 bg-surface-container-low px-2 py-1 rounded text-[11px] font-mono text-outline">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+<span>Replay Mode</span>
+</div>
+</div>
+<!-- Modalities Color Legend -->
+<div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 bg-surface-container-low p-2.5 rounded-lg text-xs font-mono">
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-1 rounded bg-[#0E7C7B]"></span>
+<span class="text-on-surface-variant font-medium">Vibration (g)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-1 rounded bg-[#F5921E]"></span>
+<span class="text-on-surface-variant font-medium">Acoustic (dB)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-1 rounded bg-[#1F6FEB]"></span>
+<span class="text-on-surface-variant font-medium">Current (A)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-3 h-0.5 border-b border-dashed border-[#7A8791]"></span>
+<span class="text-outline font-medium">MTConnect (Context)</span>
+</div>
+</div>
+<!-- Multi-Track Replay Canvas Visualization -->
+<div class="relative w-full bg-surface-container-lowest rounded-lg p-3 overflow-hidden shadow-inner bg-gradient-to-b from-surface-container-low/40 to-transparent">
+<!-- Fault Shaded Overlays -->
+<div class="absolute inset-0 pointer-events-none z-10 flex"><div class="w-[45%] h-full"></div><div class="w-[25%] h-full bg-secondary-container/15 relative flex flex-col justify-start py-1 px-1"><div class="bg-secondary-container/90 text-on-secondary-container text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shadow-sm flex items-center justify-between mb-1"><span>DROPOUT [120s–150s]</span><span class="text-[8px]">SEV 0.85</span></div><div class="inline-block self-start bg-surface-container-highest text-on-surface text-[8px] font-mono px-1.5 py-0.5 rounded shadow-sm">Abstained</div><div class="w-full h-8 bg-[repeating-linear-gradient(45deg,#3e4948_0,#3e4948_2px,transparent_0,transparent_8px)] opacity-30 my-auto rounded"></div></div><div class="w-[30%] h-full bg-primary-fixed/15 relative flex flex-col justify-start p-1"><div class="inline-block self-start bg-primary-container text-on-primary text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shadow-sm">Restoring: 50% Bayesian Weight</div></div></div>
+<!-- TRACK 1: VIBRATION -->
+<div class="relative mb-4">
+<div class="flex justify-between items-center text-[10px] font-mono text-outline mb-1">
+<span class="font-bold text-[#0E7C7B]">Track 1: Accelerometer Z (±10g)</span>
+<span class="text-on-surface-variant font-semibold">T-06m Injected Dropout</span>
+</div>
+<svg class="w-full h-12 overflow-visible" preserveaspectratio="none" viewbox="0 0 500 50">
+<!-- Healthy signal up to 220px -->
+<path d="M 0 25 Q 10 5, 20 25 T 40 25 T 60 25 T 80 25 T 100 25 T 120 25 T 140 25 T 160 25 T 180 25 T 200 25 T 220 25" fill="none" stroke="#0E7C7B" stroke-width="2"></path>
+<!-- Flatline / 0.00V Dropout (220px to 310px) -->
+<path d="M 220 25 L 310 25" fill="none" stroke="#ba1a1a" stroke-width="2"></path>
+<!-- Ghost Channel Reconstructed Dotted Line in parallel -->
+<path d="M 225 25 Q 235 12, 245 25 T 265 25 T 285 25 T 305 25" fill="none" stroke="#0E7C7B" stroke-dasharray="3,3" stroke-width="1.5"></path>
+<!-- Reconnecting ramp up to 50% amplitude (310px to 500px) -->
+<path d="M 310 25 Q 320 18, 330 25 T 350 25 T 370 25 T 390 25 T 410 25 T 430 25 T 450 25 T 470 25 T 500 25" fill="none" stroke="#0E7C7B" stroke-width="2"></path>
+</svg>
+</div>
+<!-- TRACK 2: ACOUSTIC EMISSION -->
+<div class="relative mb-4">
+<div class="flex justify-between items-center text-[10px] font-mono text-outline mb-1">
+<span class="font-bold text-[#F5921E]">Track 2: Acoustic Emission (150 kHz Band)</span>
+<span class="text-secondary font-semibold">T-04m Injected Spike</span>
+</div>
+<svg class="w-full h-12 overflow-visible" preserveaspectratio="none" viewbox="0 0 500 50">
+<!-- Baseline bursts -->
+<path d="M 0 35 L 30 35 L 45 15 L 60 35 L 120 35 L 135 10 L 150 35 L 230 35 L 245 20 L 260 35" fill="none" stroke="#F5921E" stroke-width="1.8"></path>
+<!-- Massive Spike at T-04m (280px) -->
+<path d="M 260 35 L 275 35 L 285 2 L 295 48 L 305 35" fill="none" stroke="#8d4f00" stroke-width="2.2"></path>
+<!-- Subsequent nominal bursts -->
+<path d="M 305 35 L 360 35 L 375 18 L 390 35 L 440 35 L 455 12 L 470 35 L 500 35" fill="none" stroke="#F5921E" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- TRACK 3: CURRENT -->
+<div class="relative mb-4">
+<div class="flex justify-between items-center text-[10px] font-mono text-outline mb-1">
+<span class="font-bold text-[#1F6FEB]">Track 3: Spindle Phase A (Nominal 14.8A)</span>
+<span class="text-primary font-semibold">Nominal Continuous Wave</span>
+</div>
+<svg class="w-full h-10 overflow-visible" preserveaspectratio="none" viewbox="0 0 500 40">
+<path d="M 0 20 Q 8 2, 16 20 T 32 20 T 48 20 T 64 20 T 80 20 T 96 20 T 112 20 T 128 20 T 144 20 T 160 20 T 176 20 T 192 20 T 208 20 T 224 20 T 240 20 T 256 20 T 272 20 T 288 20 T 304 20 T 320 20 T 336 20 T 352 20 T 368 20 T 384 20 T 400 20 T 416 20 T 432 20 T 448 20 T 464 20 T 480 20 T 500 20" fill="none" stroke="#1169e5" stroke-width="1.8"></path>
+</svg>
+</div>
+<!-- TRACK 4: MTCONNECT CONTEXT -->
+<div class="relative">
+<div class="flex justify-between items-center text-[10px] font-mono text-outline mb-1">
+<span class="font-bold text-[#7A8791]">Track 4: MTConnect Feedrate Context [F1200]</span>
+<span class="text-outline font-semibold">G-Code Stepped Execution</span>
+</div>
+<svg class="w-full h-8 overflow-visible" preserveaspectratio="none" viewbox="0 0 500 30">
+<path d="M 0 20 L 120 20 L 120 8 L 240 8 L 240 20 L 360 20 L 360 8 L 500 8" fill="none" stroke="#6e7979" stroke-dasharray="4,4" stroke-width="1.5"></path>
+</svg>
+</div>
+<!-- Time Axis -->
+<div class="flex justify-between text-[10px] font-mono text-outline pt-3 mt-2">
+<span>T-15m</span>
+<span>T-12m</span>
+<span>T-09m</span>
+<span class="text-secondary font-bold">T-06m (Inj.)</span>
+<span class="text-primary font-bold">T-03m (Rec.)</span>
+<span class="text-on-surface font-bold">T-0s [Buffer Edge]</span>
+</div>
+</div>
+<!-- Recovery Milestone Indicator Pill -->
+<div class="mt-4 p-2.5 rounded-lg bg-surface-container flex items-center justify-between text-xs font-mono">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">verified</span>
+<span class="text-on-surface font-semibold">Active Milestone:</span>
+<span class="text-primary font-bold">Reconnect → Probation (4/4) → Restoring (50%)</span>
+</div>
+<span class="text-[10px] text-outline font-mono">Synced @ 14:32:05 UTC</span>
+</div>
+</div>
+<!-- COLUMN 3: RECOVERY HANDSHAKE STEPPER (4 COLS) -->
+<div class="lg:col-span-4 flex flex-col bg-surface-container-lowest rounded-xl shadow-sm p-5">
+<div class="flex items-center justify-between pb-3 mb-4">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+</div>
+<div>
+<h2 class="text-sm font-bold text-on-surface tracking-tight">Recovery Handshake Protocol</h2>
+<p class="text-[10px] text-outline uppercase font-mono">Sanity Envelope Engine</p>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-secondary-container/20 text-on-secondary-container">IN PROGRESS (50%)</span>
+</div>
+<!-- Modality Tabs -->
+<div class="flex items-center gap-1 p-1 bg-surface-container-low rounded-lg mb-4 text-xs font-mono">
+<button class="flex-1 py-1.5 px-2 rounded-md bg-surface-container-lowest text-primary font-bold shadow-sm text-center" type="button">
+          Vibration (Restoring)
+        </button>
+<button class="flex-1 py-1.5 px-2 rounded-md text-outline hover:text-on-surface text-center" type="button">
+          Acoustic (Healthy)
+        </button>
+<button class="flex-1 py-1.5 px-2 rounded-md text-outline hover:text-on-surface text-center" type="button">
+          Current (Healthy)
+        </button>
+</div>
+<!-- 4-Stage Recovery Handshake Stepper -->
+<div class="space-y-3 mb-5">
+<!-- Stage 1: Failed -->
+<div class="flex items-start gap-3 p-2.5 rounded-lg bg-surface-container-low">
+<div class="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-on-primary text-[12px] mt-0.5 shrink-0">
+<span class="material-symbols-outlined text-[14px]">check</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-xs font-bold font-mono text-on-surface">1. FAILED (Isolated)</span>
+<span class="text-[10px] font-mono text-primary font-bold">COMPLETED</span>
+</div>
+<p class="text-[11px] text-outline mt-0.5">Physical channel isolated, Ghost Channel substituted.</p>
+</div>
+</div>
+<!-- Stage 2: Probation -->
+<div class="flex items-start gap-3 p-2.5 rounded-lg bg-surface-container-low">
+<div class="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-on-primary text-[12px] mt-0.5 shrink-0">
+<span class="material-symbols-outlined text-[14px]">check</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-xs font-bold font-mono text-on-surface">2. PROBATION</span>
+<span class="text-[10px] font-mono text-primary font-bold">4 / 4 PASSED</span>
+</div>
+<p class="text-[11px] text-outline mt-0.5">Statistical sanity gates verified against dynamic envelope.</p>
+</div>
+</div>
+<!-- Stage 3: Restoring (ACTIVE) -->
+<div class="flex items-start gap-3 p-2.5 rounded-lg bg-primary-fixed/20">
+<div class="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center text-on-primary text-[12px] mt-0.5 shrink-0 animate-pulse">
+<span class="material-symbols-outlined text-[14px]">sync</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-xs font-bold font-mono text-primary">3. RESTORING</span>
+<span class="text-[10px] font-mono font-bold bg-primary-container text-on-primary px-1.5 py-0.2 rounded">Epoch 2 of 4</span>
+</div>
+<p class="text-[11px] text-on-surface-variant mt-0.5 font-mono">Weight ramp: 25% → 50% → 75% → 100%</p>
+<div class="w-full bg-outline-variant/40 h-1.5 rounded-full mt-2 overflow-hidden">
+<div class="bg-primary h-full rounded-full w-1/2 transition-all duration-500"></div>
+</div>
+</div>
+</div>
+<!-- Stage 4: Healthy -->
+<div class="flex items-start gap-3 p-2.5 rounded-lg bg-surface-container-low opacity-60">
+<div class="w-5 h-5 rounded-full bg-outline-variant flex items-center justify-center text-on-surface text-[12px] mt-0.5 shrink-0">
+<span class="material-symbols-outlined text-[14px]">lock</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-xs font-bold font-mono text-on-surface">4. HEALTHY</span>
+<span class="text-[10px] font-mono text-outline">PENDING</span>
+</div>
+<p class="text-[11px] text-outline mt-0.5">Full 1.00 Bayesian re-allocation to physical sensor.</p>
+</div>
+</div>
+</div>
+<!-- Statistical Sanity Gates Checklist -->
+<div class="mb-4">
+<label class="block text-[11px] font-bold text-outline tracking-wider uppercase font-mono mb-2">Sanity Gates (5/5 Cleared)</label>
+<div class="space-y-1.5 text-xs font-mono">
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low">
+<span class="text-on-surface-variant">Continuity Check</span>
+<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">PASS (0 transients)</span>
+</div>
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low">
+<span class="text-on-surface-variant">Flatline Check</span>
+<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">PASS (σ² = 0.048 &gt; 0.012)</span>
+</div>
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low">
+<span class="text-on-surface-variant">Transducer Clipping</span>
+<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">PASS (&lt; 98% rail)</span>
+</div>
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low">
+<span class="text-on-surface-variant">High-Frequency Noise</span>
+<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">PASS (SNR 31.4 dB &gt; 24)</span>
+</div>
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low">
+<span class="text-on-surface-variant">Drift Delta</span>
+<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">PASS (+0.018g ≤ 0.050g)</span>
+</div>
+</div>
+</div>
+<!-- Ghost Channel Cross-Check Metric Box -->
+<div class="p-3 rounded-lg bg-surface-container text-xs font-mono mt-auto">
+<div class="flex items-center justify-between mb-1">
+<span class="text-outline uppercase text-[10px] font-semibold">Ghost Cross-Check</span>
+<span class="text-primary font-bold">MSE: 0.041 (&lt; 0.050)</span>
+</div>
+<p class="text-[11px] text-on-surface leading-tight">
+          Ghost Cross-Validation Passed — Bayesian fusion dynamic weight ramping authorized.
+        </p>
+</div>
+</div>
+</section>
+<!-- BOTTOM FULL-WIDTH CARD — BENCHMARK EVALUATION -->
+<section class="w-full bg-surface-container-lowest rounded-xl shadow-sm p-6 mb-4">
+<div class="flex flex-col md:flex-row md:items-center justify-between pb-4 mb-4 gap-2">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">analytics</span>
+</div>
+<div>
+<h2 class="text-base font-bold text-on-surface tracking-tight">TARANG vs Baselines Under This Fault</h2>
+<p class="text-xs text-outline font-mono">Empirical benchmarking on active replay buffer (Pass 4/8 with Vibration Dropout + Acoustic Spike)</p>
+</div>
+</div>
+<div class="flex items-center gap-3 text-xs font-mono">
+<div class="flex items-center gap-1.5 text-outline">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span>Macro-F1 (Accuracy ↑)</span>
+</div>
+<div class="flex items-center gap-1.5 text-outline">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span>ECE (Calibration Error ↓)</span>
+</div>
+<div class="flex items-center gap-1.5 text-outline">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+<span>Coverage (Uptime)</span>
+</div>
+</div>
+</div>
+<!-- Responsive Benchmark Table -->
+<div class="w-full overflow-x-auto">
+<table class="w-full text-left text-xs">
+<thead>
+<tr class="text-[11px] font-mono text-outline uppercase font-semibold">
+<th class="py-3 px-4">Method / Architecture</th>
+<th class="py-3 px-4">Description</th>
+<th class="py-3 px-4 text-center">Macro-F1 (↑)</th>
+<th class="py-3 px-4 text-center">ECE (↓)</th>
+<th class="py-3 px-4 text-center">Coverage</th>
+<th class="py-3 px-4">Epistemic Guard Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container font-mono text-on-surface-variant">
+<!-- Row 1: B1 Single-Modality -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-4 font-bold text-on-surface">B1 Single-Modality</td>
+<td class="py-3.5 px-4 font-body text-xs">Triaxial Piezo vibration only</td>
+<td class="py-3.5 px-4 text-center font-bold text-error">0.58</td>
+<td class="py-3.5 px-4 text-center text-error">0.19</td>
+<td class="py-3.5 px-4 text-center">1.00</td>
+<td class="py-3.5 px-4 font-body text-xs text-error">Blind failure / Missed tool wear</td>
+</tr>
+<!-- Row 2: B2 Early Fusion -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-4 font-bold text-on-surface">B2 Early Fusion</td>
+<td class="py-3.5 px-4 font-body text-xs">Concatenated raw feature vector</td>
+<td class="py-3.5 px-4 text-center font-bold text-error">0.61</td>
+<td class="py-3.5 px-4 text-center text-error">0.21</td>
+<td class="py-3.5 px-4 text-center">1.00</td>
+<td class="py-3.5 px-4 font-body text-xs text-error">Corrupted by dropout zero-values</td>
+</tr>
+<!-- Row 3: B3 Late Fusion -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-4 font-bold text-on-surface">B3 Late Fusion</td>
+<td class="py-3.5 px-4 font-body text-xs">Static weighted ensemble averaging</td>
+<td class="py-3.5 px-4 text-center font-bold text-secondary">0.72</td>
+<td class="py-3.5 px-4 text-center text-secondary">0.14</td>
+<td class="py-3.5 px-4 text-center">1.00</td>
+<td class="py-3.5 px-4 font-body text-xs text-outline">Degraded confidence, no abstention</td>
+</tr>
+<!-- Row 4: B4 Mask-Aware Fusion -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3.5 px-4 font-bold text-on-surface">B4 Mask-Aware Fusion</td>
+<td class="py-3.5 px-4 font-body text-xs">Zero-imputation with modality masking</td>
+<td class="py-3.5 px-4 text-center font-bold text-on-surface">0.81</td>
+<td class="py-3.5 px-4 text-center text-on-surface">0.09</td>
+<td class="py-3.5 px-4 text-center">1.00</td>
+<td class="py-3.5 px-4 font-body text-xs text-outline">Partial recovery, static weights</td>
+</tr>
+<!-- Row 5: TARANG PROPOSED (HIGHLIGHTED) -->
+<tr class="bg-primary/10 transition-colors font-semibold">
+<td class="py-4 px-4">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-6 rounded-full bg-primary"></span>
+<span class="font-bold text-primary text-sm">TARANG (Proposed)</span>
+<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary text-on-primary">Active Engine</span>
+</div>
+</td>
+<td class="py-4 px-4 font-body text-xs text-on-surface">
+              Dynamic Bayesian Fusion + Ghost Channel + Recovery Handshake
+            </td>
+<td class="py-4 px-4 text-center font-bold text-primary text-sm">0.91</td>
+<td class="py-4 px-4 text-center font-bold text-primary text-sm">0.03</td>
+<td class="py-4 px-4 text-center font-bold text-on-surface">0.88</td>
+<td class="py-4 px-4 font-body text-xs text-primary font-bold">
+              Calibrated Abstention + Ghost Bridge + Handshake
+            </td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Explanatory note -->
+<div class="mt-4 flex items-center justify-between text-[11px] text-outline font-mono">
+<span>* Coverage 0.88 reflects 12% safety abstention window during multi-failure ambiguous state (T-05m) to prevent catastrophic false positive.</span>
+<span class="text-primary font-semibold">ECE reduction: 66.7% vs B4 Mask-Aware</span>
+</div>
+</section>
+<!-- FOOTER CAPTION & SYSTEM IDENTIFIER -->
+<footer class="flex flex-col sm:flex-row items-center justify-between py-2 px-1 text-[11px] font-mono text-outline">
+<div>
+      Placeholder values for layout demonstration — metrics generated via API replay buffer.
+    </div>
+<div class="flex items-center gap-2 mt-1 sm:mt-0 font-semibold text-on-surface-variant">
+<span>TARANG ENGINE v2.4</span>
+<span>•</span>
+<span>ASTRAX INDUSTRIAL RESILIENCE</span>
+</div>
+</footer>
+<script>
+    // Slider interactivity readout update
+    const slider = document.getElementById('severitySlider');
+    const display = document.getElementById('severityDisplay');
+    if (slider && display) {
+      slider.addEventListener('input', (e) => {
+        const val = (e.target.value / 100).toFixed(2);
+        display.textContent = val;
+      });
+    }
+
+    // Target modality selector interactivity
+    const modalityButtons = document.querySelectorAll('#targetModalityGroup button');
+    modalityButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modalityButtons.forEach(b => {
+          b.className = 'px-2.5 py-2 text-xs font-medium rounded-lg text-left transition-all bg-surface-container-low text-on-surface-variant hover:bg-surface-container flex items-center justify-between';
+        });
+        btn.className = 'px-2.5 py-2 text-xs font-medium rounded-lg text-left transition-all bg-primary-container text-on-primary flex items-center justify-between shadow-sm';
+      });
+    });
+  </script>
+</div></main></div></body></html>

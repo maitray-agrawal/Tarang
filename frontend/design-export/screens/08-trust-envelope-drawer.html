@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Command Center — Trust Envelope Drawer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            midnight: '#0B2A33',
+            teal: {
+              DEFAULT: '#0E7C7B',
+              dark: '#0A5C5B',
+              light: '#149796',
+            },
+            mint: '#D7F2EA',
+            warning: '#F5921E',
+            danger: '#D64545',
+            surface: '#F6F7F8',
+            card: '#FFFFFF',
+            border: '#E6E9EC',
+            subtle: '#64748B',
+            darktext: '#0F172A',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F6F7F8;
+      color: #0F172A;
+      overflow: hidden;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom scrollbar for sleek industrial feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="w-[1440px] h-[900px] flex relative antialiased select-none text-[13px]">
+
+  <!-- ======================================================== -->
+  <!-- BACKDROP / BASE SCREEN: TARANG COMMAND CENTER (SUBTLY DIMMED) -->
+  <!-- ======================================================== -->
+  <div class="flex-1 flex overflow-hidden filter brightness-[0.78] contrast-[0.98] pointer-events-none">
+    
+    <!-- PERSISTENT LEFT SIDEBAR (#0B2A33 MIDNIGHT) -->
+    <aside class="w-[240px] bg-[#0B2A33] text-white flex flex-col justify-between shrink-0 border-r border-[#081F26]">
+      <div class="p-5">
+        <!-- Brand Header -->
+        <div class="flex items-center gap-2 mb-1">
+          <div class="w-6 h-6 rounded bg-[#0E7C7B] flex items-center justify-center text-white text-xs font-bold tracking-wider">
+            AX
+          </div>
+          <span class="text-xs uppercase tracking-widest text-[#85A6AF] font-semibold">ASTRAX</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-lg font-bold tracking-tight text-white">TARANG</span>
+          <span class="text-xs font-normal text-[#85A6AF] font-sans">(तरंग)</span>
+        </div>
+        <p class="text-[11px] leading-tight text-[#85A6AF] mt-1 font-mono">
+          When Sensors Fail, Intelligence Continues
+        </p>
+
+        <!-- Navigation Links -->
+        <nav class="mt-8 space-y-1">
+          <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-[#0E7C7B] text-white font-medium shadow-sm" href="#">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+            </svg>
+            Command Center
+          </a>
+          <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#94B3BC] hover:text-white hover:bg-[#123945] transition-colors" href="#">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+            </svg>
+            Signals & Fusion
+          </a>
+          <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#94B3BC] hover:text-white hover:bg-[#123945] transition-colors" href="#">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+            </svg>
+            Failure Lab
+          </a>
+          <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#94B3BC] hover:text-white hover:bg-[#123945] transition-colors" href="#">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            Research Bench
+          </a>
+        </nav>
+      </div>
+
+      <!-- Engine Status pill in sidebar -->
+      <div class="p-4 mx-3 mb-4 rounded-lg bg-[#072027] border border-[#133A45]">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] uppercase font-mono tracking-wider text-[#799DA6]">Ghost Channel Engine</span>
+          <span class="w-2 h-2 rounded-full bg-[#0E7C7B] shadow-[0_0_8px_#0E7C7B]"></span>
+        </div>
+        <div class="flex items-center justify-between text-[11px] font-mono text-[#D7F2EA]">
+          <span>v2.4-stable</span>
+          <span class="text-emerald-400">Nominal</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN BODY BACKDROP -->
+    <main class="flex-1 flex flex-col bg-[#F6F7F8] overflow-y-auto">
+      
+      <!-- TOP NAVIGATION BAR -->
+      <header class="h-14 bg-white border-b border-[#E6E9EC] px-6 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded bg-[#F1F5F9] border border-[#E2E8F0] font-mono text-xs text-slate-700">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+            </svg>
+            <span class="font-semibold text-slate-800">CNC MILL / VM20i</span>
+            <span class="text-slate-400">▾</span>
+          </div>
+
+          <!-- REPLAY BADGE (NEVER LIVE) -->
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-mono font-semibold">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#F5921E]"></span>
+            REPLAY
+          </div>
+
+          <div class="text-xs text-slate-500 font-mono flex items-center gap-1">
+            <span class="text-slate-400">Context:</span> MTConnect Stream Active
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1.5 px-3 py-1 rounded-md bg-white border border-[#E6E9EC] text-xs font-mono text-slate-600">
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>Last 15 Minutes</span>
+            <span class="text-slate-400">▾</span>
+          </div>
+          <div class="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 text-xs font-semibold">
+            AX
+          </div>
+        </div>
+      </header>
+
+      <!-- STREAM CONTEXT STRIP -->
+      <div class="mx-6 mt-4 p-2.5 bg-white border border-[#E6E9EC] rounded-lg flex items-center justify-between text-xs font-mono text-slate-600">
+        <div class="flex items-center gap-4">
+          <span class="flex items-center gap-1.5 font-semibold text-slate-800">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            NODE // VM20i-04
+          </span>
+          <span class="text-slate-300">|</span>
+          <span>Spindle: <strong class="text-slate-800">6000 RPM</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>Feed: <strong class="text-slate-800">1200 mm/min</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>Tool: <strong class="text-slate-800">Carbide 12mm Endmill</strong></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px]">
+            Slot Milling Pass 4/8
+          </span>
+        </div>
+      </div>
+
+      <!-- METRIC CARDS ROW (5-KPIs) -->
+      <div class="grid grid-cols-5 gap-3 mx-6 mt-4">
+        <!-- 1: Machine State -->
+        <div class="bg-white border border-[#E6E9EC] rounded-xl p-3.5">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
+            <span>MACHINE STATE</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          </div>
+          <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#D7F2EA] text-[#0E7C7B] font-semibold text-xs mt-1">
+            Normal Cutting
+          </div>
+          <p class="text-[10px] text-slate-400 mt-2 font-mono">Tool engage nominal</p>
+        </div>
+
+        <!-- 2: Calibrated Confidence -->
+        <div class="bg-white border border-[#E6E9EC] rounded-xl p-3.5">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
+            <span>CALIBRATED CONF.</span>
+            <span class="text-[10px] text-[#0E7C7B] font-mono font-medium">τ = 1.38</span>
+          </div>
+          <div class="text-xl font-bold font-mono text-slate-800">
+            83.6<span class="text-sm text-slate-400 font-normal">%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+            <div class="h-full bg-[#0E7C7B] w-[83.6%]"></div>
+          </div>
+        </div>
+
+        <!-- 3: Active Modalities -->
+        <div class="bg-white border border-[#E6E9EC] rounded-xl p-3.5">
+          <div class="text-[11px] font-mono text-slate-400 mb-1">ACTIVE MODALITIES</div>
+          <div class="text-xl font-bold font-mono text-slate-800 flex items-baseline gap-1">
+            2 <span class="text-xs text-slate-400 font-normal">/ 3 Physical</span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400" title="Vibration Inferred"></span>
+            <span class="w-2 h-2 rounded-full bg-teal" title="Acoustic Healthy"></span>
+            <span class="w-2 h-2 rounded-full bg-blue-500" title="Current Healthy"></span>
+            <span class="text-[10px] text-slate-400 font-mono ml-1">+ MTConnect</span>
+          </div>
+        </div>
+
+        <!-- 4: Evidence Origin -->
+        <div class="bg-white border border-[#E6E9EC] rounded-xl p-3.5">
+          <div class="text-[11px] font-mono text-slate-400 mb-1">EVIDENCE ORIGIN</div>
+          <div class="flex items-center gap-2 mt-1">
+            <span class="px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-[#0E7C7B] text-[11px] font-mono font-medium">2 Obs</span>
+            <span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-mono font-medium">1 Inf</span>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-2 font-mono">Ghost Channel active</p>
+        </div>
+
+        <!-- 5: Last Replay Event -->
+        <div class="bg-white border border-[#E6E9EC] rounded-xl p-3.5">
+          <div class="text-[11px] font-mono text-slate-400 mb-1">LAST REPLAY EVENT</div>
+          <div class="text-lg font-bold font-mono text-slate-800">
+            00:04 <span class="text-xs text-slate-400 font-normal">Ago</span>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-2 font-mono">Replay lock verified</p>
+        </div>
+      </div>
+
+      <!-- MAIN CONTENT 2-COL (SIGNALS + TRUST SIDE) -->
+      <div class="grid grid-cols-12 gap-4 mx-6 mt-4 pb-6">
+        <!-- LEFT 8 COLS: MULTI-MODAL SIGNAL STREAM -->
+        <div class="col-span-8 space-y-4">
+          <div class="bg-white border border-[#E6E9EC] rounded-xl p-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 class="font-semibold text-slate-800 text-sm">Multi-Modal Signal Stream</h3>
+                <p class="text-[11px] text-slate-400 font-mono">100 Hz Synchronized Buffer • Replay Timeframe: T-15m → T-0s</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[11px]">CALIBRATED WINDOW</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[11px]">STATE: PASS 4</span>
+              </div>
+            </div>
+
+            <!-- Waveform SVGs (Mocked layout) -->
+            <div class="mt-3 space-y-3">
+              <!-- Vibration Track -->
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                  <span class="font-medium text-slate-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    Vibration (Accelerometer Z) [m/s²]
+                  </span>
+                  <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">INFERRED (GHOST CHANNEL)</span>
+                </div>
+                <div class="h-10 w-full flex items-center">
+                  <svg class="w-full h-8" viewBox="0 0 600 32" preserveAspectRatio="none">
+                    <path d="M0,16 Q20,2 40,16 T80,16 T120,16 T160,16 T200,16 T240,16 T280,16 T320,16" fill="none" stroke="#0E7C7B" stroke-width="1.5"/>
+                    <path d="M320,16 Q340,8 360,16 T400,16 T440,16 T480,16 T520,16 T560,16 T600,16" fill="none" stroke="#F5921E" stroke-width="1.5" stroke-dasharray="3,3"/>
+                    <line x1="320" y1="0" x2="320" y2="32" stroke="#D64545" stroke-width="1" stroke-dasharray="2,2"/>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Acoustic Emission Track -->
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                  <span class="font-medium text-slate-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-teal"></span>
+                    Acoustic Emission (150 kHz Band) [dB AE]
+                  </span>
+                  <span class="text-slate-400 text-[10px]">RMS: 48.7 dB</span>
+                </div>
+                <div class="h-8 w-full flex items-center">
+                  <svg class="w-full h-6" viewBox="0 0 600 24" preserveAspectRatio="none">
+                    <path d="M0,12 Q10,4 20,12 T40,12 T60,12 T80,12 T100,12 T120,12 T140,12 T160,12 T180,12 T200,12 T220,12 T240,12 T260,12 T280,12 T300,12 T320,12 T340,12 T360,12 T380,12 T400,12 T420,12 T440,12 T460,12 T480,12 T500,12 T520,12 T540,12 T560,12 T580,12 T600,12" fill="none" stroke="#0E7C7B" stroke-width="1.2"/>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Motor Current Track -->
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                  <span class="font-medium text-slate-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                    Current (Spindle Motor Phase A) [A]
+                  </span>
+                  <span class="text-slate-400 text-[10px]">Load: 14.8 A</span>
+                </div>
+                <div class="h-8 w-full flex items-center">
+                  <svg class="w-full h-6" viewBox="0 0 600 24" preserveAspectRatio="none">
+                    <path d="M0,12 Q25,2 50,12 T100,12 T150,12 T200,12 T250,12 T300,12 T350,12 T400,12 T450,12 T500,12 T550,12 T600,12" fill="none" stroke="#3B82F6" stroke-width="1.2"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SENSOR HEALTH SUMMARY -->
+          <div class="bg-white border border-[#E6E9EC] rounded-xl p-4">
+            <h4 class="font-semibold text-slate-800 text-xs font-mono uppercase tracking-wider mb-2">Sensor Health Status</h4>
+            <div class="grid grid-cols-3 gap-2 text-xs font-mono">
+              <div class="p-2 rounded bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <span>Vib (Piezo)</span>
+                <span class="text-amber-600 font-semibold">DROPOUT</span>
+              </div>
+              <div class="p-2 rounded bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <span>Acoustic (AE)</span>
+                <span class="text-teal font-semibold">91% REL</span>
+              </div>
+              <div class="p-2 rounded bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <span>Current (CT)</span>
+                <span class="text-blue-600 font-semibold">96% REL</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT 4 COLS: TRUST ENVELOPE SUMMARY CARD (TRIGGER FOR DRAWER) -->
+        <div class="col-span-4 space-y-4">
+          <div class="bg-white border-2 border-[#0E7C7B] rounded-xl p-4 shadow-sm relative">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono uppercase font-bold text-[#0E7C7B] flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-[#0E7C7B]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+                Trust Envelope
+              </span>
+              <span class="px-2 py-0.5 rounded bg-teal-50 text-[#0E7C7B] text-[10px] font-mono font-medium">OPEN</span>
+            </div>
+            <p class="text-xs text-slate-500">Inspection drawer active on right edge.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- OVERLAY SCRIM (DIMMING BACKDROP) -->
+  <!-- ======================================================== -->
+  <div class="absolute inset-0 bg-[#0B2A33]/30 backdrop-blur-[1px] transition-opacity z-40"></div>
+
+  <!-- ======================================================== -->
+  <!-- FOREGROUND RIGHT-HAND SLIDE-OVER DRAWER (~480px WIDE) -->
+  <!-- ======================================================== -->
+  <aside class="absolute top-0 right-0 w-[480px] h-full bg-[#FFFFFF] border-l border-[#E6E9EC] shadow-2xl flex flex-col z-50 overflow-hidden">
+    
+    <!-- 1. DRAWER HEADER -->
+    <div class="p-5 border-b border-[#E6E9EC] bg-white shrink-0">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-[#D7F2EA] flex items-center justify-center text-[#0E7C7B]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900 tracking-tight">Trust Envelope</h2>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                Replay Audit
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400">Epistemic uncertainty & Bayesian decision boundary</p>
+          </div>
+        </div>
+
+        <!-- Close (X) Button -->
+        <button class="w-8 h-8 rounded-lg border border-[#E6E9EC] hover:bg-slate-50 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors" title="Close Drawer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Provenance Metadata Strip (JetBrains Mono) -->
+      <div class="mt-3.5 px-3 py-1.5 rounded-md bg-[#F6F7F8] border border-[#E6E9EC] flex items-center justify-between text-[11px] font-mono text-slate-600">
+        <span class="flex items-center gap-1">
+          <span class="text-slate-400">Window ID:</span>
+          <span class="font-semibold text-slate-800">r07-000120</span>
+        </span>
+        <span class="text-slate-300">•</span>
+        <span class="flex items-center gap-1">
+          <span class="text-slate-400">Model:</span>
+          <span class="font-semibold text-slate-800">tarang-0.1.0</span>
+        </span>
+        <span class="text-slate-300">•</span>
+        <span class="flex items-center gap-1">
+          <span class="text-slate-400">Origin:</span>
+          <span class="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-medium">Replay</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- DRAWER SCROLLABLE BODY -->
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      
+      <!-- 2. PREDICTED MACHINE STATE -->
+      <section class="bg-[#F8FAFC] border border-[#E6E9EC] rounded-xl p-3.5">
+        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1.5 font-medium">
+          Predicted Machine State
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#D7F2EA] border border-[#0E7C7B]/30 text-[#0E7C7B] font-semibold text-sm">
+            <span class="w-2 h-2 rounded-full bg-[#0E7C7B] animate-pulse"></span>
+            Normal Cutting
+          </div>
+          <span class="text-[11px] text-slate-500 font-mono text-right">
+            3-class CNC tool-wear & operating state
+          </span>
+        </div>
+      </section>
+
+      <!-- 3. CLASS PROBABILITIES SECTION -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-slate-900 tracking-tight uppercase font-mono">
+            Class Probabilities
+          </h3>
+          <span class="text-[10px] font-mono text-slate-400">Softmax posterior distribution</span>
+        </div>
+
+        <div class="bg-white border border-[#E6E9EC] rounded-xl p-3.5 space-y-3 font-mono text-xs">
+          <!-- Normal -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-medium text-slate-800 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#0E7C7B]"></span>
+                normal
+              </span>
+              <span class="font-semibold text-slate-900">83.6% <span class="text-slate-400 font-normal">(0.836)</span></span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-[#0E7C7B] rounded-full" style="width: 83.6%"></div>
+            </div>
+          </div>
+
+          <!-- Abnormal -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-medium text-slate-800 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#F5921E]"></span>
+                abnormal
+              </span>
+              <span class="font-semibold text-slate-900">11.8% <span class="text-slate-400 font-normal">(0.118)</span></span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-[#F5921E] rounded-full" style="width: 11.8%"></div>
+            </div>
+          </div>
+
+          <!-- Defective Tool -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-medium text-slate-800 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                defective_tool
+              </span>
+              <span class="font-semibold text-slate-900">4.6% <span class="text-slate-400 font-normal">(0.046)</span></span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-slate-400 rounded-full" style="width: 4.6%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. CALIBRATED CONFIDENCE & ENSEMBLE UNCERTAINTY (SIDE-BY-SIDE CARDS) -->
+      <section class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-slate-900 tracking-tight uppercase font-mono">
+            Reliability & Epistemic Diagnostics
+          </h3>
+          <span class="text-[10px] font-mono text-slate-400">Independent metrics</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Card A: Calibrated Confidence -->
+          <div class="bg-white border border-[#E6E9EC] rounded-xl p-3 flex flex-col justify-between">
+            <div>
+              <div class="text-[11px] font-mono text-slate-500 font-medium mb-1">
+                Calibrated Confidence
+              </div>
+              <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">
+                83.6%
+                <span class="text-xs font-normal text-slate-400 block font-mono mt-0.5">(0.836)</span>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100">
+              <p class="text-[10px] leading-tight text-slate-500">
+                Calibrated max class probability after temperature scaling.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card B: Ensemble Uncertainty (0-1) -->
+          <div class="bg-white border border-[#E6E9EC] rounded-xl p-3 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-500 font-medium mb-1">
+                <span>Ensemble Uncertainty</span>
+                <span class="cursor-pointer text-slate-400 hover:text-slate-600" title="Normalized epistemic entropy">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 16v-4M12 8h.01"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">
+                0.24
+                <span class="text-xs font-normal text-emerald-600 block font-mono mt-0.5 font-medium">Low (Safe ≤ 0.50)</span>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100">
+              <p class="text-[10px] leading-tight text-slate-500">
+                Normalized predictive entropy across 5-seed ensemble (independent metric).
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ABSTAIN DECISION & REASON BANNER -->
+      <section class="bg-[#D7F2EA]/40 border border-[#0E7C7B]/30 rounded-xl p-3.5 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-5 h-5 rounded-full bg-[#0E7C7B] flex items-center justify-center text-white">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+              </svg>
+            </div>
+            <span class="text-xs font-bold text-[#0B2A33] font-mono">
+              Abstain Decision: Not Abstained (false)
+            </span>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-white text-[#0E7C7B] text-[10px] font-mono font-semibold border border-[#0E7C7B]/20">
+            AUTONOMY ACTIVE
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-700 font-mono leading-relaxed pl-7">
+          Confidence <strong class="text-slate-900 font-semibold">0.836</strong> ≥ 0.650 threshold and uncertainty <strong class="text-slate-900 font-semibold">0.240</strong> ≤ 0.500 limit.
+        </p>
+      </section>
+
+      <!-- 6. MODALITY EVIDENCE & FUSION WEIGHTS LIST -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-slate-900 tracking-tight uppercase font-mono">
+            Modality Evidence & Fusion Weights
+          </h3>
+          <span class="text-[10px] font-mono text-slate-400">Summing to 100%</span>
+        </div>
+
+        <!-- Stacked Fusion Weight Bar (100% sum) -->
+        <div class="w-full h-3 bg-slate-100 rounded-md overflow-hidden flex">
+          <div class="bg-[#0E7C7B] h-full" style="width: 54%" title="Acoustic 54%"></div>
+          <div class="bg-blue-500 h-full" style="width: 38%" title="Current 38%"></div>
+          <div class="bg-[#F5921E] h-full" style="width: 8%" title="Vibration Ghost 8%"></div>
+        </div>
+
+        <!-- Modality Rows -->
+        <div class="space-y-2 font-mono text-xs">
+          <!-- Acoustic -->
+          <div class="p-2.5 bg-white border border-[#E6E9EC] rounded-xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-5 h-5 rounded-full bg-teal-50 text-[#0E7C7B] flex items-center justify-center">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-900">Acoustic</span>
+                  <span class="px-1.5 py-0.5 rounded bg-teal-50 text-[#0E7C7B] text-[10px] font-medium border border-teal-200">Observed</span>
+                </div>
+                <div class="text-[11px] text-slate-400">AE-RSN-09 • 150 kHz Band</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-slate-900">54% <span class="text-[11px] font-normal text-slate-400">Weight</span></div>
+              <div class="text-[11px] text-teal-700">Rel 0.91</div>
+            </div>
+          </div>
+
+          <!-- Current -->
+          <div class="p-2.5 bg-white border border-[#E6E9EC] rounded-xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-900">Current</span>
+                  <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-medium border border-blue-200">Observed</span>
+                </div>
+                <div class="text-[11px] text-slate-400">CT-HLL-03 • Spindle Phase A</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-slate-900">38% <span class="text-[11px] font-normal text-slate-400">Weight</span></div>
+              <div class="text-[11px] text-blue-700">Rel 0.96</div>
+            </div>
+          </div>
+
+          <!-- Vibration -->
+          <div class="p-2.5 bg-amber-50/40 border border-amber-200/80 rounded-xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs">
+                ◇
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-slate-900">Vibration</span>
+                  <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-medium border border-amber-300">Inferred (Ghost Channel)</span>
+                </div>
+                <div class="text-[11px] text-amber-700">Rel 0.00 (Dropout)</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-amber-800">8% <span class="text-[11px] font-normal text-amber-600">Weight</span></div>
+              <div class="text-[10px] text-amber-600 font-medium">(Down-weighted)</div>
+            </div>
+          </div>
+
+          <!-- MTConnect Context -->
+          <div class="p-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px]">
+                ⚙
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-slate-700">MTConnect</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-medium border border-dashed border-slate-400">
+                    Context (Not a physical sensor)
+                  </span>
+                </div>
+                <div class="text-[11px] text-slate-400">Feedrate, spindle speed, tool ID</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-slate-500">0% <span class="text-[11px] font-normal text-slate-400">Weight</span></div>
+              <div class="text-[10px] text-slate-400">(Context only)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 7. DRAWER FOOTER -->
+    <div class="p-4 border-t border-[#E6E9EC] bg-[#F8FAFC] shrink-0 space-y-2">
+      <!-- Metadata Chips -->
+      <div class="flex items-center justify-between text-[11px] font-mono text-slate-600">
+        <span class="px-2 py-0.5 rounded bg-white border border-[#E6E9EC]">
+          Window: <strong>r07-000120</strong>
+        </span>
+        <span class="px-2 py-0.5 rounded bg-white border border-[#E6E9EC]">
+          Model Version: <strong>tarang-0.1.0</strong>
+        </span>
+        <button class="px-2.5 py-1 rounded bg-[#0E7C7B] text-white text-[10px] font-semibold hover:bg-[#0A5C5B] transition-colors flex items-center gap-1">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Export Envelope
+        </button>
+      </div>
+
+      <!-- Mandatory Caption -->
+      <p class="text-[10px] text-slate-400 font-mono text-center leading-normal">
+        Placeholder values for layout demonstration — live metrics come from API replay.
+      </p>
+    </div>
+
+  </aside>
+
+</body>
+</html>
