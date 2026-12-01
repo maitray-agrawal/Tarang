@@ -19,7 +19,8 @@ services:
     build:
       context: ./backend
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://tarang:tarang@db:5432/tarang}
       TARANG_ENV: ${TARANG_ENV:-development}
@@ -27,7 +28,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
       PORT: ${PORT:-8000}
     ports:
-      - "8000:8000"
+      - "${PORT:-8000}:${PORT:-8000}"
     depends_on:
       db:
         condition: service_healthy
