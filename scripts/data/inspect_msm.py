@@ -186,6 +186,12 @@ def inspect_wav_files(wav_paths: list[Path]) -> dict[str, Any]:
                     rms = float(np.sqrt(np.mean(np.square(sample_arr))))
         except (OSError, RuntimeError, ValueError, sf.SoundFileError):
             read_ok = False
+        expected_frames = round(float(info.duration) * float(info.samplerate))
+        completeness = (
+            min(100.0, (int(info.frames) / expected_frames) * 100.0)
+            if expected_frames > 0
+            else 0.0
+        )
         channels_info.append(
             {
                 "file_name": wp.name,
@@ -193,6 +199,8 @@ def inspect_wav_files(wav_paths: list[Path]) -> dict[str, Any]:
                 "sample_rate_hz": int(info.samplerate),
                 "channels": int(info.channels),
                 "frames": int(info.frames),
+                "expected_frames": expected_frames,
+                "pcm_frame_completeness_pct": round(completeness, 4),
                 "duration_s": round(float(info.duration), 6),
                 "subtype": str(info.subtype),
                 "read_ok": read_ok,
@@ -202,10 +210,12 @@ def inspect_wav_files(wav_paths: list[Path]) -> dict[str, Any]:
         )
     durations = [c["duration_s"] for c in channels_info]
     rates = sorted({c["sample_rate_hz"] for c in channels_info})
+    min_comp = min((c["pcm_frame_completeness_pct"] for c in channels_info), default=0.0)
     return {
         "file_count": len(channels_info),
         "all_read_ok": all(c["read_ok"] for c in channels_info) if channels_info else False,
         "sample_rates_hz": rates,
+        "min_pcm_frame_completeness_pct": min_comp,
         "min_duration_s": min(durations) if durations else None,
         "max_duration_s": max(durations) if durations else None,
         "duration_spread_s": round(max(durations) - min(durations), 6) if durations else None,
@@ -214,12 +224,15 @@ def inspect_wav_files(wav_paths: list[Path]) -> dict[str, Any]:
 
 
 def inspect_acc_csv(acc_path: Path, chunksize: int = 250_000) -> dict[str, Any]:
-    """Stream acc.csv in chunks to measure row count, sample rate, gaps, and NaNs."""
+    """Stream acc.csv in chunks to measure row count, sample rate, gaps, completeness, and NaNs."""
     row_count = 0
     nan_count = 0
     non_monotonic = 0
     max_gap_s = 0.0
     dt_samples: list[float] = []
+    ref_dt_s: float | None = None
+    gap_events_gt_1_5x_dt = 0
+    gap_events_gt_10ms = 0
     t_min: float | None = None
     t_max: float | None = None
     prev_last_t: float | None = None
@@ -246,17 +259,31 @@ def inspect_acc_csv(acc_path: Path, chunksize: int = 250_000) -> dict[str, Any]:
             if t_min is None:
                 t_min = float(t_arr[0])
             t_max = float(t_arr[-1])
+            if len(t_arr) > 1 and ref_dt_s is None:
+                init_diffs = np.diff(t_arr[: min(2000, len(t_arr))])
+                pos_init = init_diffs[init_diffs > 0]
+                if len(pos_init) > 0:
+                    ref_dt_s = float(np.median(pos_init))
+
             if prev_last_t is not None:
                 gap = float(t_arr[0] - prev_last_t)
                 if gap <= 0:
                     non_monotonic += 1
                 max_gap_s = max(max_gap_s, gap)
                 dt_samples.append(gap)
+                if ref_dt_s is not None and gap > 1.5 * ref_dt_s:
+                    gap_events_gt_1_5x_dt += 1
+                if gap > 0.010:
+                    gap_events_gt_10ms += 1
+
             prev_last_t = float(t_arr[-1])
             if len(t_arr) > 1:
                 diffs = np.diff(t_arr)
                 non_monotonic += int(np.sum(diffs <= 0))
                 max_gap_s = max(max_gap_s, float(np.max(diffs)))
+                if ref_dt_s is not None:
+                    gap_events_gt_1_5x_dt += int(np.sum(diffs > 1.5 * ref_dt_s))
+                gap_events_gt_10ms += int(np.sum(diffs > 0.010))
                 if len(dt_samples) < 5000:
                     dt_samples.extend(diffs[:1000].tolist())
 
@@ -273,6 +300,12 @@ def inspect_acc_csv(acc_path: Path, chunksize: int = 250_000) -> dict[str, Any]:
 
     med_dt = float(np.median(dt_samples)) if dt_samples else 0.0
     est_hz = (1.0 / med_dt) if med_dt > 0 else 0.0
+    dur_s = (t_max - t_min) if (t_min is not None and t_max is not None) else 0.0
+    expected_samples = round(dur_s * est_hz) + 1 if (dur_s > 0 and est_hz > 0) else row_count
+    completeness_pct = (
+        min(100.0, (row_count / expected_samples) * 100.0) if expected_samples > 0 else 0.0
+    )
+
     summarized_ch: dict[str, dict[str, float]] = {}
     for c, st in ch_stats.items():
         n = max(1, int(st["count"]))
@@ -290,50 +323,78 @@ def inspect_acc_csv(acc_path: Path, chunksize: int = 250_000) -> dict[str, Any]:
         "size_bytes": acc_path.stat().st_size,
         "columns": columns,
         "row_count": row_count,
+        "expected_samples": expected_samples,
+        "sample_completeness_pct": round(completeness_pct, 4),
         "nan_count": nan_count,
         "non_monotonic_steps": non_monotonic,
         "t_start_s": round(t_min, 6) if t_min is not None else None,
         "t_end_s": round(t_max, 6) if t_max is not None else None,
-        "duration_s": round((t_max - t_min), 6) if (t_min is not None and t_max is not None) else None,
+        "duration_s": round(dur_s, 6) if (t_min is not None and t_max is not None) else None,
         "median_dt_s": med_dt,
         "estimated_sample_rate_hz": round(est_hz, 2),
         "max_dt_gap_s": round(max_gap_s, 6),
+        "gap_events_gt_1_5x_dt": gap_events_gt_1_5x_dt,
+        "gap_events_gt_10ms": gap_events_gt_10ms,
         "channels": summarized_ch,
     }
 
 
-def inspect_mtc_csv(mtc_path: Path) -> dict[str, Any]:
-    """Inspect MTConnect CSV columns, units semantics (WATT vs AMPERE), rates, and NaNs."""
+def inspect_mtc_csv(mtc_path: Path, xml_info: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Inspect MTConnect CSV columns, units semantics (WATT vs AMPERE), polling gaps, and NaNs."""
     df = pd.read_csv(mtc_path)
     df.columns = [str(c).lstrip("\ufeff") for c in df.columns]
     t_col = df.columns[0]
     t_arr = pd.to_numeric(df[t_col], errors="coerce").to_numpy(dtype=np.float64)
-    diffs = np.diff(t_arr[np.isfinite(t_arr)])
+    finite_t = t_arr[np.isfinite(t_arr)]
+    diffs = np.diff(finite_t)
+    non_monotonic = int(np.sum(diffs < 0)) if len(diffs) > 0 else 0
     pos_diffs = diffs[diffs > 0]
     med_dt = float(np.median(pos_diffs)) if len(pos_diffs) > 0 else 0.0
+    p95_dt = float(np.percentile(pos_diffs, 95)) if len(pos_diffs) > 0 else 0.0
+    max_dt = float(np.max(pos_diffs)) if len(pos_diffs) > 0 else 0.0
+    gaps_gt_0_5s = int(np.sum(pos_diffs > 0.5)) if len(pos_diffs) > 0 else 0
+    gaps_gt_1_0s = int(np.sum(pos_diffs > 1.0)) if len(pos_diffs) > 0 else 0
     est_hz = (1.0 / med_dt) if med_dt > 0 else 0.0
+
+    # Measure direct 1-second bucket sample occupancy vs sparse polling hold
+    bucket_direct_pct = 0.0
+    if len(finite_t) > 1 and finite_t[-1] > finite_t[0]:
+        n_bins = max(1, math.floor(finite_t[-1] - finite_t[0]) + 1)
+        bins = set(np.floor(finite_t - finite_t[0]).astype(int).tolist())
+        bucket_direct_pct = round(min(100.0, len(bins) / n_bins * 100.0), 3)
+
+    xml_elec = {
+        item.get("id", ""): item for item in (xml_info or {}).get("electrical_items", [])
+    }
+    watt_xml_unit = xml_elec.get("watt", {}).get("units", "UNKNOWN")
+    energy_xml_unit = xml_elec.get("energy", {}).get("units", "UNKNOWN")
+    has_amperage_xml = any(
+        item.get("type") == "AMPERAGE" or item.get("units") == "AMPERE"
+        for item in (xml_info or {}).get("electrical_items", [])
+    )
 
     electrical: dict[str, Any] = {
         "has_watt": "watt" in df.columns,
         "has_energy": "energy" in df.columns,
-        "has_current_amperes": False,
+        "has_current_amperes": has_amperage_xml,
     }
     if "watt" in df.columns:
         w = pd.to_numeric(df["watt"], errors="coerce")
-        electrical["watt_unit"] = "WATT"
+        w_nonfinite = int(len(w) - np.isfinite(w.to_numpy(dtype=np.float64)).sum())
+        electrical["watt_unit"] = watt_xml_unit
+        electrical["watt_nonfinite_count"] = w_nonfinite
+        electrical["watt_valid"] = w_nonfinite == 0 and len(w) > 0
         electrical["watt_min"] = round(float(w.min()), 3)
         electrical["watt_max"] = round(float(w.max()), 3)
         electrical["watt_mean"] = round(float(w.mean()), 3)
     if "energy" in df.columns:
         en = pd.to_numeric(df["energy"], errors="coerce")
-        electrical["energy_unit"] = "KILOWATT_HOUR"
+        electrical["energy_unit"] = energy_xml_unit
         electrical["energy_min"] = round(float(en.min()), 3)
         electrical["energy_max"] = round(float(en.max()), 3)
 
     motor_vib_cols = [
-        c
-        for c in df.columns
-        if any(c.startswith(p) for p in ("sm", "xm", "ym", "zm"))
+        c for c in df.columns if any(c.startswith(p) for p in ("sm", "xm", "ym", "zm"))
     ]
     return {
         "file_name": mtc_path.name,
@@ -341,12 +402,17 @@ def inspect_mtc_csv(mtc_path: Path) -> dict[str, Any]:
         "columns": list(df.columns),
         "row_count": len(df),
         "nan_count": int(df.isna().sum().sum()),
-        "t_start_s": round(float(t_arr[0]), 6) if len(t_arr) > 0 else None,
-        "t_end_s": round(float(t_arr[-1]), 6) if len(t_arr) > 0 else None,
-        "duration_s": round(float(t_arr[-1] - t_arr[0]), 6) if len(t_arr) > 1 else None,
+        "non_monotonic_steps": non_monotonic,
+        "t_start_s": round(float(finite_t[0]), 6) if len(finite_t) > 0 else None,
+        "t_end_s": round(float(finite_t[-1]), 6) if len(finite_t) > 0 else None,
+        "duration_s": round(float(finite_t[-1] - finite_t[0]), 6) if len(finite_t) > 1 else None,
         "median_dt_s": round(med_dt, 6),
+        "p95_dt_s": round(p95_dt, 6),
         "estimated_sample_rate_hz": round(est_hz, 3),
-        "max_dt_gap_s": round(float(np.max(pos_diffs)), 6) if len(pos_diffs) > 0 else None,
+        "max_dt_gap_s": round(max_dt, 6),
+        "polling_gaps_gt_0_5s": gaps_gt_0_5s,
+        "polling_gaps_gt_1_0s": gaps_gt_1_0s,
+        "one_second_bucket_direct_pct": bucket_direct_pct,
         "electrical": electrical,
         "motor_vibration_columns": motor_vib_cols,
     }
@@ -375,13 +441,127 @@ def inspect_ct_csv(ct_path: Path) -> dict[str, Any]:
     }
 
 
+def derive_run_physical_modalities(
+    acc: dict[str, Any] | None,
+    wav: dict[str, Any] | None,
+    mtc: dict[str, Any] | None,
+    ct: dict[str, Any] | None,
+    xml_info: dict[str, Any],
+) -> dict[str, Any]:
+    """Derive independent physical sensor categories from actual file, schema, and XML evidence.
+
+    Categories evaluated:
+    1. vibration: external accelerometer (`*_acc.csv` with finite timestamps & acc0/acc1)
+    2. acoustic: acoustic WAV recordings (`*_s*.wav` readable with valid sample rate/frames)
+    3. electrical_power: measured watt values (`watt` in `*_mtc.csv` with XML units=WATT)
+    4. direct_electrical_current: CT measurements (`*_ct.csv`) with explicit AMPERE units
+
+    MTConnect CNC transport/axis telemetry and motor vibration (`sm*/xm*/ym*/zm*`) are tracked as
+    transport/context and excluded from counting as separate independent physical modalities.
+    """
+    vib_present = bool(
+        acc is not None
+        and acc["row_count"] > 0
+        and acc["nan_count"] == 0
+        and acc["non_monotonic_steps"] == 0
+        and {"acc0", "acc1"}.issubset(set(acc["columns"]))
+        and acc["estimated_sample_rate_hz"] > 0
+    )
+    aco_present = bool(
+        wav is not None
+        and wav["file_count"] > 0
+        and wav["all_read_ok"]
+        and all(
+            f["edge_nonfinite_count"] == 0 and f["sample_rate_hz"] > 0 and f["frames"] > 0
+            for f in wav["files"]
+        )
+    )
+    elec_meta = mtc["electrical"] if mtc else {}
+    pwr_present = bool(
+        mtc is not None
+        and mtc["row_count"] > 0
+        and mtc["non_monotonic_steps"] == 0
+        and elec_meta.get("has_watt") is True
+        and elec_meta.get("watt_valid") is True
+        and elec_meta.get("watt_unit") == "WATT"
+    )
+    has_xml_ampere = any(
+        item.get("type") == "AMPERAGE" or item.get("units") == "AMPERE"
+        for item in xml_info.get("electrical_items", [])
+    )
+    cur_present = bool(
+        ct is not None
+        and ct["row_count"] > 0
+        and ct["nan_count"] == 0
+        and has_xml_ampere
+    )
+
+    categories: dict[str, dict[str, Any]] = {
+        "vibration": {
+            "present": vib_present,
+            "files": [acc["file_name"]] if vib_present and acc else [],
+            "columns": [c for c in (acc["columns"] if acc else []) if c != "time"],
+            "unit": "MILLIMETER/SECOND^2" if vib_present else None,
+            "sample_rate_hz": acc["estimated_sample_rate_hz"] if vib_present and acc else 0.0,
+            "sample_count": acc["row_count"] if vib_present and acc else 0,
+        },
+        "acoustic": {
+            "present": aco_present,
+            "files": [f["file_name"] for f in wav["files"]] if aco_present and wav else [],
+            "columns": [f["file_name"].split("_")[-1] for f in wav["files"]]
+            if aco_present and wav
+            else [],
+            "unit": "PCM_16" if aco_present else None,
+            "sample_rate_hz": wav["sample_rates_hz"][0] if aco_present and wav else 0.0,
+            "sample_count": min((f["frames"] for f in wav["files"]), default=0)
+            if aco_present and wav
+            else 0,
+        },
+        "electrical_power": {
+            "present": pwr_present,
+            "files": [mtc["file_name"]] if pwr_present and mtc else [],
+            "columns": [c for c in ("watt", "energy") if mtc and c in mtc["columns"]],
+            "unit": elec_meta.get("watt_unit") if pwr_present else None,
+            "sample_rate_hz": mtc["estimated_sample_rate_hz"] if pwr_present and mtc else 0.0,
+            "sample_count": mtc["row_count"] if pwr_present and mtc else 0,
+        },
+        "direct_electrical_current": {
+            "present": cur_present,
+            "files": [ct["file_name"]] if ct is not None else [],
+            "columns": ct["columns"][1:] if ct is not None else [],
+            "unit": "AMPERE" if cur_present else ("UNSPECIFIED_CT" if ct is not None else None),
+            "sample_rate_hz": ct["estimated_sample_rate_hz"] if ct is not None else 0.0,
+            "sample_count": ct["row_count"] if ct is not None else 0,
+            "reason_if_absent": (
+                None
+                if cur_present
+                else "No *_ct.csv with AMPERE units declared in machine XML"
+            ),
+        },
+    }
+    present_names = sorted(name for name, info in categories.items() if info["present"])
+    return {
+        "present_categories": present_names,
+        "present_category_count": len(present_names),
+        "categories": categories,
+        "excluded_transport_and_redundant_fields": {
+            "mtconnect_transport_file": mtc["file_name"] if mtc else None,
+            "motor_vibration_columns_excluded": mtc["motor_vibration_columns"] if mtc else [],
+            "note": (
+                "MTConnect CNC axis/state context is transport/context; motor vibration "
+                "telemetry (sm*/xm*/ym*/zm*) is not double-counted alongside external acc.csv."
+            ),
+        },
+    }
+
+
 def compute_run_alignment(
     acc: dict[str, Any] | None,
     wav: dict[str, Any] | None,
     mtc: dict[str, Any] | None,
     lbl: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Compute cross-modality time overlap, start offsets, and label interval coverage."""
+    """Compute recording-span overlap, per-modality sample coverage, and label coverage."""
     spans: dict[str, tuple[float, float]] = {}
     if acc and acc["t_start_s"] is not None and acc["t_end_s"] is not None:
         spans["vibration"] = (acc["t_start_s"], acc["t_end_s"])
@@ -392,7 +572,13 @@ def compute_run_alignment(
         spans["mtconnect"] = (mtc["t_start_s"], mtc["t_end_s"])
 
     if not spans:
-        return {"common_span_s": None, "coverage_pct": 0.0, "label_coverage_pct": 0.0}
+        return {
+            "common_window_s": None,
+            "recording_span_overlap_pct": 0.0,
+            "time_coverage_pct": 0.0,
+            "label_interval_coverage_pct": 0.0,
+            "actual_sample_coverage": {},
+        }
 
     max_end = max(b for _, b in spans.values())
     common_start = max(a for a, _ in spans.values())
@@ -410,6 +596,35 @@ def compute_run_alignment(
             covered_lbl += ov
     lbl_cov = (covered_lbl / total_lbl * 100.0) if total_lbl > 0 else 0.0
 
+    sample_cov: dict[str, Any] = {}
+    if acc:
+        sample_cov["vibration"] = {
+            "sample_completeness_pct": acc["sample_completeness_pct"],
+            "row_count": acc["row_count"],
+            "expected_samples": acc["expected_samples"],
+            "max_dt_gap_s": acc["max_dt_gap_s"],
+            "gap_events_gt_1_5x_dt": acc["gap_events_gt_1_5x_dt"],
+            "gap_events_gt_10ms": acc["gap_events_gt_10ms"],
+            "non_monotonic_steps": acc["non_monotonic_steps"],
+        }
+    if wav:
+        sample_cov["acoustic"] = {
+            "min_pcm_frame_completeness_pct": wav["min_pcm_frame_completeness_pct"],
+            "duration_spread_s": wav["duration_spread_s"],
+            "all_read_ok": wav["all_read_ok"],
+        }
+    if mtc:
+        sample_cov["mtconnect"] = {
+            "row_count": mtc["row_count"],
+            "polling_median_dt_s": mtc["median_dt_s"],
+            "polling_p95_dt_s": mtc["p95_dt_s"],
+            "polling_max_gap_s": mtc["max_dt_gap_s"],
+            "polling_gaps_gt_0_5s": mtc["polling_gaps_gt_0_5s"],
+            "polling_gaps_gt_1_0s": mtc["polling_gaps_gt_1_0s"],
+            "one_second_bucket_direct_pct": mtc["one_second_bucket_direct_pct"],
+            "note": "MTConnect uses irregular event/change polling (~6.8-7.0 Hz nominal).",
+        }
+
     start_offsets = {k: round(v[0], 6) for k, v in spans.items()}
     durations = {k: round(v[1] - v[0], 6) for k, v in spans.items()}
     return {
@@ -419,8 +634,12 @@ def compute_run_alignment(
         "common_window_s": [round(common_start, 6), round(common_end, 6)],
         "common_duration_s": round(common_dur, 6),
         "run_duration_max_s": round(max_end, 6),
+        "recording_span_overlap_pct": round(overall_cov, 3),
         "time_coverage_pct": round(overall_cov, 3),
+        "actual_sample_coverage": sample_cov,
         "label_interval_coverage_pct": round(lbl_cov, 3),
+        "total_labeled_duration_s": round(total_lbl, 4),
+        "covered_labeled_duration_s": round(covered_lbl, 4),
     }
 
 
@@ -453,14 +672,23 @@ def inspect_machine(
         mtc_files = sorted(rdir.glob("*_mtc.csv")) if rdir.exists() else []
         ct_files = sorted(rdir.glob("*_ct.csv")) if rdir.exists() else []
 
-        has_full_waveforms = bool(wav_files) and (bool(acc_files) or machine != "imi_vm20i") and bool(mtc_files)
+        has_full_waveforms = (
+            bool(wav_files) and (bool(acc_files) or machine != "imi_vm20i") and bool(mtc_files)
+        )
         lbl_report = inspect_label_csv(lbl_path) if lbl_path.exists() else {"exists": False}
 
         acc_report = inspect_acc_csv(acc_files[0]) if acc_files else None
         wav_report = inspect_wav_files(wav_files) if wav_files else None
-        mtc_report = inspect_mtc_csv(mtc_files[0]) if mtc_files else None
+        mtc_report = inspect_mtc_csv(mtc_files[0], xml_info=xml_info) if mtc_files else None
         ct_report = inspect_ct_csv(ct_files[0]) if ct_files else None
 
+        phys_mods = (
+            derive_run_physical_modalities(
+                acc_report, wav_report, mtc_report, ct_report, xml_info
+            )
+            if has_full_waveforms
+            else None
+        )
         alignment = (
             compute_run_alignment(acc_report, wav_report, mtc_report, lbl_report)
             if has_full_waveforms
@@ -480,6 +708,7 @@ def inspect_machine(
                 "inventory_modalities": inv_mods,
                 "inventory_sensor_bytes": inv_sensor_bytes,
                 "summary_metadata": xlsx_info,
+                "physical_modalities": phys_mods,
                 "label": lbl_report,
                 "vibration_acc": acc_report,
                 "acoustic_wav": wav_report,
@@ -503,14 +732,26 @@ def inspect_machine(
                 all_class_counts[k] += v
             for k, v in lbl["class_durations_s"].items():
                 all_class_dur_s[k] += v
-        if rr["downloaded_full_waveforms"] and rr["alignment"]:
-            cov = rr["alignment"]["time_coverage_pct"]
+        if rr["downloaded_full_waveforms"] and rr["alignment"] and rr["physical_modalities"]:
+            cov = rr["alignment"]["recording_span_overlap_pct"]
             lbl_cov = rr["alignment"]["label_interval_coverage_pct"]
             has_lbl = lbl.get("exists") and lbl.get("segment_count", 0) > 0
-            acc_ok = rr["vibration_acc"] is None or rr["vibration_acc"]["nan_count"] == 0
+            acc_ok = rr["vibration_acc"] is None or (
+                rr["vibration_acc"]["nan_count"] == 0
+                and rr["vibration_acc"]["sample_completeness_pct"] >= 99.0
+            )
             wav_ok = rr["acoustic_wav"] is not None and rr["acoustic_wav"]["all_read_ok"]
             mtc_ok = rr["mtconnect_mtc"] is not None
-            if has_lbl and acc_ok and wav_ok and mtc_ok and cov >= 90.0 and lbl_cov >= 99.0:
+            mods_ok = rr["physical_modalities"]["present_category_count"] >= 3
+            if (
+                has_lbl
+                and acc_ok
+                and wav_ok
+                and mtc_ok
+                and mods_ok
+                and cov >= 90.0
+                and lbl_cov >= 99.0
+            ):
                 usable_runs.append(rr["run_id"])
                 for k, v in lbl["class_counts"].items():
                     dl_class_counts[k] += v
@@ -532,7 +773,7 @@ def inspect_machine(
 
 
 def evaluate_feasibility_gate(machines: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate TARANG D1-DATA feasibility acceptance gate across machine configs."""
+    """Evaluate TARANG D1-DATA feasibility gate from actual run-level measurements."""
     vm20i = machines.get("imi_vm20i", {})
     vmx30ui = machines.get("imi_vmx30ui", {})
     vf10 = machines.get("tmf_vf10", {})
@@ -543,20 +784,91 @@ def evaluate_feasibility_gate(machines: dict[str, Any]) -> dict[str, Any]:
 
     vm20i_runs = [r for r in vm20i.get("runs", []) if r["run_id"] in set(usable)]
     min_cov = min(
-        (r["alignment"]["time_coverage_pct"] for r in vm20i_runs if r.get("alignment")),
+        (r["alignment"]["recording_span_overlap_pct"] for r in vm20i_runs if r.get("alignment")),
         default=0.0,
     )
     min_lbl_cov = min(
         (r["alignment"]["label_interval_coverage_pct"] for r in vm20i_runs if r.get("alignment")),
         default=0.0,
     )
+    min_acc_comp = min(
+        (
+            r["alignment"]["actual_sample_coverage"]["vibration"]["sample_completeness_pct"]
+            for r in vm20i_runs
+            if r.get("alignment") and "vibration" in r["alignment"].get("actual_sample_coverage", {})
+        ),
+        default=0.0,
+    )
+    max_acc_gap = max(
+        (
+            r["alignment"]["actual_sample_coverage"]["vibration"]["max_dt_gap_s"]
+            for r in vm20i_runs
+            if r.get("alignment") and "vibration" in r["alignment"].get("actual_sample_coverage", {})
+        ),
+        default=0.0,
+    )
+    max_mtc_gap = max(
+        (
+            r["alignment"]["actual_sample_coverage"]["mtconnect"]["polling_max_gap_s"]
+            for r in vm20i_runs
+            if r.get("alignment") and "mtconnect" in r["alignment"].get("actual_sample_coverage", {})
+        ),
+        default=0.0,
+    )
 
-    physical_measurements = [
-        "vibration_acc_csv_51200hz",
-        "acoustic_s0_s1_s2_wav_48000hz",
-        "electrical_true_power_watt_and_energy_kwh_in_mtc_csv",
-        "motor_vibration_and_cnc_axes_in_mtc_csv",
-    ]
+    # Derive physical modality categories from run-level intersection across all usable runs
+    per_run_evidence: dict[str, Any] = {}
+    common_categories: set[str] | None = None
+    for r in vm20i_runs:
+        pm = r.get("physical_modalities") or {}
+        cats = set(pm.get("present_categories", []))
+        common_categories = cats if common_categories is None else (common_categories & cats)
+        per_run_evidence[r["run_id"]] = {
+            "present_categories": pm.get("present_categories", []),
+            "present_category_count": pm.get("present_category_count", 0),
+            "categories": pm.get("categories", {}),
+        }
+
+    verified_categories = sorted(common_categories) if common_categories is not None else []
+    current_present_any = any(
+        (r.get("physical_modalities") or {})
+        .get("categories", {})
+        .get("direct_electrical_current", {})
+        .get("present", False)
+        for r in vm20i_runs
+    )
+
+    # Aggregate verified supporting files/columns/units from the actual usable runs
+    category_evidence_summary: dict[str, Any] = {}
+    for cat in verified_categories:
+        cols = sorted(
+            {
+                col
+                for r in vm20i_runs
+                for col in (r["physical_modalities"]["categories"][cat].get("columns") or [])
+            }
+        )
+        units = sorted(
+            {
+                str(r["physical_modalities"]["categories"][cat].get("unit"))
+                for r in vm20i_runs
+                if r["physical_modalities"]["categories"][cat].get("unit")
+            }
+        )
+        srs = sorted(
+            {
+                r["physical_modalities"]["categories"][cat].get("sample_rate_hz")
+                for r in vm20i_runs
+            }
+        )
+        category_evidence_summary[cat] = {
+            "verified_in_all_usable_runs": True,
+            "run_count": len(vm20i_runs),
+            "columns": cols,
+            "units": units,
+            "sample_rates_hz": srs,
+        }
+
     checks = {
         "usable_runs_ge_8": {
             "passed": len(usable) >= 8,
@@ -568,16 +880,30 @@ def evaluate_feasibility_gate(machines: dict[str, Any]) -> dict[str, Any]:
             "observed": sorted(dl_classes),
             "required": sorted(required_classes),
         },
-        "physical_measurements_ge_3": {
-            "passed": len(physical_measurements) >= 3,
-            "observed_count": len(physical_measurements),
-            "measurements": physical_measurements,
+        "physical_modalities_ge_3_derived": {
+            "passed": len(verified_categories) >= 3,
+            "observed_count": len(verified_categories),
+            "verified_common_categories": verified_categories,
+            "direct_electrical_current_present": current_present_any,
+            "category_evidence_summary": category_evidence_summary,
+            "exclusion_rules": (
+                "MTConnect is counted as transport/context only; motor vibration (sm*/xm*/ym*/zm*) "
+                "and CNC axes are excluded from increasing independent physical modality count."
+            ),
+            "per_run_evidence": per_run_evidence,
         },
         "time_coverage_ge_90pct": {
-            "passed": min_cov >= 90.0 and min_lbl_cov >= 99.0,
-            "min_run_overlap_coverage_pct": min_cov,
+            "passed": min_cov >= 90.0 and min_lbl_cov >= 99.0 and min_acc_comp >= 99.0,
+            "min_recording_span_overlap_pct": min_cov,
             "min_label_interval_coverage_pct": min_lbl_cov,
+            "min_acc_sample_completeness_pct": min_acc_comp,
+            "max_acc_dt_gap_s": max_acc_gap,
+            "max_mtc_polling_gap_s": max_mtc_gap,
             "threshold_pct": 90.0,
+            "coverage_definition": (
+                "recording_span_overlap_pct measures common start/end intersection over union span; "
+                "sample completeness and max gap verify actual continuity inside the overlap."
+            ),
         },
     }
     all_core_passed = all(c["passed"] for c in checks.values())
@@ -589,19 +915,31 @@ def evaluate_feasibility_gate(machines: dict[str, Any]) -> dict[str, Any]:
         "contract_caveat": {
             "severity": "IMPORTANT_SCHEMA_FINDING",
             "frozen_v1_modalities": ["vibration", "acoustic", "current", "mtconnect"],
-            "imi_vm20i_present_modalities": ["vibration", "acoustic", "mtconnect"],
-            "imi_vm20i_current_amperes_present": False,
-            "imi_vm20i_electrical_measurement": "watt (WATTAGE / true_power, unit WATT) and energy (KILOWATT_HOUR) in mtc.csv",
-            "rule_enforced": "Electrical power (W) is strictly preserved as power_watts/watt_W and is NEVER mapped or relabeled to Modality.current (A).",
+            "imi_vm20i_physical_modalities_derived": verified_categories,
+            "imi_vm20i_current_amperes_present": current_present_any,
+            "imi_vm20i_electrical_measurement": (
+                "watt (WATTAGE / true_power, unit WATT) and energy (KILOWATT_HOUR) in mtc.csv"
+            ),
+            "rule_enforced": (
+                "Electrical power (W) is strictly preserved as watt / WATT and is NEVER "
+                "mapped or relabeled to Modality.current (A)."
+            ),
             "alternatives_evaluated": {
                 "imi_vmx30ui": {
                     "verdict": "FAIL_OR_INFERIOR",
-                    "reason": "Missing external accelerometer (acc.csv) and missing ct.csv; only wav + mtc.csv (watt + motor vib/temp).",
+                    "reason": (
+                        "Missing external accelerometer (acc.csv) and missing ct.csv; only wav + "
+                        "mtc.csv (watt + motor vib/temp)."
+                    ),
                     "classes_present": sorted(vmx30ui.get("all_runs_label_counts", {}).keys()),
                 },
                 "tmf_vf10": {
                     "verdict": "FAIL",
-                    "reason": "Zero defective_tool (class 2) labels across all 13 runs (counts={'normal': 56, 'abnormal': 7}); missing acc.csv; ct.csv sampled at ~0.1 Hz.",
+                    "reason": (
+                        "Zero defective_tool (class 2) labels across all 13 runs "
+                        "(counts={'normal': 56, 'abnormal': 7}); missing acc.csv; "
+                        "ct.csv sampled at ~0.1 Hz without AMPERE XML unit."
+                    ),
                     "classes_present": sorted(vf10.get("all_runs_label_counts", {}).keys()),
                 },
             },

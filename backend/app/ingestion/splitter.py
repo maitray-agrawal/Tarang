@@ -201,33 +201,37 @@ def build_run_splits(
         require_all_classes_per_split=require_all_classes_per_split,
     )
 
-    # Validate strict run-level disjointness
-    seen_runs: dict[str, str] = {}
-    for split_name, run_list in assignments.items():
-        for m in run_list:
-            if m.run_id in seen_runs:
-                raise AssertionError(f"Leakage detected: {m.run_id} duplicated in splits")
-            seen_runs[m.run_id] = split_name
+    # Validate strict pairwise disjointness of outer splits
+    split_id_sets = {
+        name: {m.run_id for m in run_list} for name, run_list in assignments.items()
+    }
+    assert not (split_id_sets["train"] & split_id_sets["val"])
+    assert not (split_id_sets["train"] & split_id_sets["test"])
+    assert not (split_id_sets["val"] & split_id_sets["test"])
 
-    # Build k-fold run-level cross-validation groups
-    ordered_priority = sorted(
-        manifests,
+    # Build k-fold run-level cross-validation groups EXCLUSIVELY from outer train + val
+    dev_manifests = sorted(
+        [*assignments["train"], *assignments["val"]],
         key=lambda m: (-len(m.class_counts), -sum(m.class_durations_s.values()), m.run_id),
     )
-    effective_folds = min(n_folds, len(manifests))
+    dev_run_ids = split_id_sets["train"] | split_id_sets["val"]
+    test_run_ids = split_id_sets["test"]
+    assert not (dev_run_ids & test_run_ids)
+
+    effective_folds = min(n_folds, len(dev_manifests))
     fold_bins: list[list[RunManifest]] = [[] for _ in range(effective_folds)]
     fold_cls_dur: list[Counter[str]] = [Counter() for _ in range(effective_folds)]
-    for idx, m in enumerate(ordered_priority):
+    for idx, m in enumerate(dev_manifests):
         best_f = min(
             range(effective_folds),
             key=lambda fi: (
+                len(fold_bins[fi]),
                 -sum(
                     1
                     for c in REQUIRED_CLASSES
                     if c in m.class_counts and fold_cls_dur[fi][c] == 0
                 ),
                 sum(fold_cls_dur[fi].values()),
-                len(fold_bins[fi]),
                 (fi + idx) % effective_folds,
             ),
         )
@@ -236,11 +240,20 @@ def build_run_splits(
             fold_cls_dur[best_f][c] += dur
 
     folds_payload: list[dict[str, Any]] = []
+    covered_val_union: set[str] = set()
     for fi in range(effective_folds):
         val_runs = sorted(m.run_id for m in fold_bins[fi])
         val_set = set(val_runs)
-        train_runs = sorted(m.run_id for m in manifests if m.run_id not in val_set)
-        assert not (set(train_runs) & val_set)
+        train_runs = sorted(m.run_id for m in dev_manifests if m.run_id not in val_set)
+        train_set = set(train_runs)
+        assert not (train_set & val_set), f"Fold {fi} train/val overlap detected"
+        assert (train_set | val_set) == dev_run_ids, (
+            f"Fold {fi} does not equal exact outer train+val complement"
+        )
+        assert not ((train_set | val_set) & test_run_ids), (
+            f"Test run leakage detected in fold {fi}"
+        )
+        covered_val_union |= val_set
         folds_payload.append(
             {
                 "fold": fi,
@@ -251,6 +264,7 @@ def build_run_splits(
                 },
             }
         )
+    assert covered_val_union == dev_run_ids, "Folds do not cover full train+val run population"
 
     split_summary = {}
     splits_out: dict[str, list[dict[str, Any]]] = {}
@@ -276,7 +290,15 @@ def build_run_splits(
         "machine_config": manifests[0].machine_config,
         "split_strategy": "run_id_disjoint_stratified",
         "seed": seed,
+        "seed_documentation": (
+            "Outer train/val/test partitions are deterministically seeded by `seed`; "
+            "group_k_folds deterministically partition only outer train+val run IDs "
+            "(test runs are strictly excluded from all folds)."
+        ),
         "n_folds": effective_folds,
+        "fold_pool": "outer_train_plus_val",
+        "fold_population_run_ids": sorted(dev_run_ids),
+        "excluded_test_runs": sorted(test_run_ids),
         "splits": splits_out,
         "summary": split_summary,
         "group_k_folds": folds_payload,

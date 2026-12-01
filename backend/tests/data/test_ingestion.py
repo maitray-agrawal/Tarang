@@ -253,6 +253,12 @@ def test_disjoint_run_level_splits_and_cli(tmp_path: Path) -> None:
         manifests.append(validate_and_describe_run(rdir, machine_config="imi_vm20i"))
 
     splits = build_run_splits(manifests, seed=42, n_folds=5)
+    splits_repeat = build_run_splits(manifests, seed=42, n_folds=5)
+    assert splits["splits"] == splits_repeat["splits"]
+    assert splits["group_k_folds"] == splits_repeat["group_k_folds"]
+    assert splits["fold_pool"] == "outer_train_plus_val"
+    assert "seed_documentation" in splits
+
     split_sets = {
         s: {e["run_id"] for e in entries} for s, entries in splits["splits"].items()
     }
@@ -260,8 +266,22 @@ def test_disjoint_run_level_splits_and_cli(tmp_path: Path) -> None:
     assert not (split_sets["train"] & split_sets["test"])
     assert not (split_sets["val"] & split_sets["test"])
     assert sum(len(v) for v in split_sets.values()) == 9
+
+    dev_runs = split_sets["train"] | split_sets["val"]
+    test_runs = split_sets["test"]
+    assert set(splits["fold_population_run_ids"]) == dev_runs
+    assert set(splits["excluded_test_runs"]) == test_runs
+
+    fold_val_union: set[str] = set()
     for fold in splits["group_k_folds"]:
-        assert not (set(fold["train_runs"]) & set(fold["val_runs"]))
+        f_train = set(fold["train_runs"])
+        f_val = set(fold["val_runs"])
+        assert not (f_train & f_val)
+        assert f_val.issubset(dev_runs)
+        assert f_train == (dev_runs - f_val)
+        assert not ((f_train | f_val) & test_runs)
+        fold_val_union |= f_val
+    assert fold_val_union == dev_runs
 
     rc = cli_main(
         [
