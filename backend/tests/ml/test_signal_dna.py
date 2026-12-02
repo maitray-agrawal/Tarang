@@ -82,10 +82,22 @@ def test_signal_dna_train_eval_curve_and_natural_gap_protection(tmp_path: Path) 
     assert model_path.exists()
     assert rep["natural_mtc_gap_check"]["natural_gap_windows_evaluated"] >= 2
     assert rep["natural_mtc_gap_check"]["confirmed_not_flagged"] is True
+    assert "clopper_pearson_ci95" in rep["natural_mtc_gap_check"]
+    assert rep["natural_mtc_gap_check"]["one_sided_95_upper_bound"] > 0.0
+    assert rep["natural_mtc_gap_check"]["sample_size_warning"] is not None
+    assert "false_alarm_rate" in rep["clean_window_false_alarm"]
+    assert set(rep["clean_window_false_alarm"]["per_modality"]) == {
+        "vibration",
+        "acoustic",
+        "power",
+    }
+    assert rep["reliability_calibration_summary"]["spearman_r_neg_severity"] > 0.3
     assert rep["macro_f1"] > 0.6
 
     curve = rep["reliability_vs_severity"]
     assert curve[0]["mean_reliability"] > curve[-1]["mean_reliability"]
+    assert curve[0]["ci95_low"] <= curve[0]["mean_reliability"] <= curve[0]["ci95_high"]
+    assert "iqr_p25" in curve[0] and "iqr_p75" in curve[0]
 
     loaded = SignalDNAModel.load(model_path)
     gap_pred = loaded.predict_one(

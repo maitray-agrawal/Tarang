@@ -12,6 +12,8 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.stats import beta as beta_dist
+from scipy.stats import spearmanr
 from sklearn.metrics import precision_recall_fscore_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +57,30 @@ def _downsample_stride(arr: np.ndarray, target_len: int = 1024) -> np.ndarray:
         return np.asarray(arr, dtype=np.float64)
     step = max(1, arr.size // target_len)
     return np.asarray(arr[::step][:target_len], dtype=np.float64)
+
+
+def _wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> list[float]:
+    """Compute two-sided Wilson score 95% confidence interval for binomial proportion k/n."""
+    if n <= 0:
+        return [0.0, 1.0]
+    p = float(k) / float(n)
+    denom = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denom
+    half = (z * float(np.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n))) / denom
+    return [round(max(0.0, center - half), 6), round(min(1.0, center + half), 6)]
+
+
+def _clopper_pearson_bounds(k: int, n: int, alpha: float = 0.05) -> dict[str, Any]:
+    """Compute exact two-sided Clopper-Pearson 95% CI and one-sided 95% upper bound."""
+    if n <= 0:
+        return {"two_sided_ci95": [0.0, 1.0], "one_sided_95_upper_bound": 1.0}
+    lo = 0.0 if k == 0 else float(beta_dist.ppf(alpha / 2.0, k, n - k + 1))
+    hi = 1.0 if k == n else float(beta_dist.ppf(1.0 - alpha / 2.0, k + 1, n - k))
+    upper_one = 1.0 if k == n else float(beta_dist.ppf(1.0 - alpha, k + 1, n - k))
+    return {
+        "two_sided_ci95": [round(lo, 6), round(hi, 6)],
+        "one_sided_95_upper_bound": round(upper_one, 6),
+    }
 
 
 def load_dev_raw_windows(
@@ -320,8 +346,8 @@ def train_and_evaluate_signal_dna(
             seed=seed,
         )
         probs = fold_model.clf.predict_proba(X_va)
-        preds = [str(x) for x in fold_model.clf.predict(X_va)]
         cls_list = [str(c) for c in fold_model.clf.classes_]
+        preds = [cls_list[int(i)] for i in np.argmax(probs, axis=1)]
         p_none_idx = cls_list.index(FailureType.NONE.value)
         p_none = probs[:, p_none_idx]
         reg_rel = np.clip(fold_model.reg.predict(X_va), 0.0, 1.0)
@@ -356,24 +382,119 @@ def train_and_evaluate_signal_dna(
             "support": int(sup[idx]),
         }
 
-    # Reliability vs severity curve
-    rel_curve: list[dict[str, Any]] = []
-    for sev in CURVE_SEVERITIES:
-        vals = [
-            oof_rel[i]
-            for i, m in enumerate(oof_meta)
-            if abs(float(m["severity"]) - sev) < 1e-6
-        ]
-        rel_curve.append(
-            {
-                "severity": float(sev),
-                "mean_reliability": round(float(np.mean(vals)), 4) if vals else 0.0,
-                "std_reliability": round(float(np.std(vals)), 4) if vals else 0.0,
-                "count": len(vals),
-            }
-        )
+    # Quantify clean-window false-alarm rate overall & per modality with Wilson 95% CIs
+    clean_indices = [i for i, m in enumerate(oof_meta) if not m["is_injected_fault"]]
+    clean_flagged = [
+        i for i in clean_indices if oof_pred[i] != FailureType.NONE.value
+    ]
+    n_clean = len(clean_indices)
+    k_clean_fa = len(clean_flagged)
+    per_mod_clean_fpr: dict[str, dict[str, Any]] = {}
+    for mod_name in ("vibration", "acoustic", "power"):
+        m_idx = [i for i in clean_indices if oof_meta[i]["modality"] == mod_name]
+        m_fa = [i for i in m_idx if oof_pred[i] != FailureType.NONE.value]
+        n_m = len(m_idx)
+        k_m = len(m_fa)
+        fpr_m = k_m / max(1, n_m)
+        per_mod_clean_fpr[mod_name] = {
+            "clean_count": n_m,
+            "flagged_as_fault": k_m,
+            "clean_recall": round(1.0 - fpr_m, 4) if n_m else 0.0,
+            "false_alarm_rate": round(fpr_m, 4) if n_m else 0.0,
+            "wilson_ci95": _wilson_ci(k_m, n_m),
+        }
 
-    # Confirm natural MTConnect gaps (clean power windows with natural_mtc_gap=True) are NOT faults
+    clean_fpr = k_clean_fa / max(1, n_clean)
+    clean_cp = _clopper_pearson_bounds(k_clean_fa, n_clean)
+    clean_window_false_alarm = {
+        "clean_count": n_clean,
+        "flagged_as_fault": k_clean_fa,
+        "clean_recall": round(1.0 - clean_fpr, 4) if n_clean else 0.0,
+        "false_alarm_rate": round(clean_fpr, 4) if n_clean else 0.0,
+        "wilson_ci95": _wilson_ci(k_clean_fa, n_clean),
+        "clopper_pearson_ci95": clean_cp["two_sided_ci95"],
+        "per_modality": per_mod_clean_fpr,
+    }
+
+    # Reliability calibration vs severity with CIs, quantiles, nominal targets, bias & Spearman r
+    rel_curve: list[dict[str, Any]] = []
+    all_targets: list[float] = []
+    all_preds: list[float] = []
+    all_sevs: list[float] = []
+    for i, m in enumerate(oof_meta):
+        sev = float(m["severity"])
+        target_rel = (
+            (0.92 if (m["modality"] == "power" and m["natural_mtc_gap"]) else 0.95)
+            if not m["is_injected_fault"]
+            else max(0.02, 1.0 - 0.92 * sev)
+        )
+        all_targets.append(target_rel)
+        all_preds.append(float(oof_rel[i]))
+        all_sevs.append(sev)
+
+    for sev in CURVE_SEVERITIES:
+        idx_s = [i for i, m in enumerate(oof_meta) if abs(float(m["severity"]) - sev) < 1e-6]
+        vals = np.asarray([oof_rel[i] for i in idx_s], dtype=np.float64)
+        targs = np.asarray([all_targets[i] for i in idx_s], dtype=np.float64)
+        if vals.size:
+            mean_v = float(np.mean(vals))
+            std_v = float(np.std(vals, ddof=1)) if vals.size > 1 else 0.0
+            se_v = std_v / float(np.sqrt(vals.size))
+            t_mean = float(np.mean(targs))
+            rel_curve.append(
+                {
+                    "severity": float(sev),
+                    "count": int(vals.size),
+                    "mean_reliability": round(mean_v, 4),
+                    "std_reliability": round(std_v, 4),
+                    "ci95_low": round(max(0.0, mean_v - 1.959964 * se_v), 4),
+                    "ci95_high": round(min(1.0, mean_v + 1.959964 * se_v), 4),
+                    "median": round(float(np.median(vals)), 4),
+                    "iqr_p25": round(float(np.percentile(vals, 25)), 4),
+                    "iqr_p75": round(float(np.percentile(vals, 75)), 4),
+                    "p05": round(float(np.percentile(vals, 5)), 4),
+                    "p95": round(float(np.percentile(vals, 95)), 4),
+                    "nominal_target_reliability": round(t_mean, 4),
+                    "calibration_bias": round(mean_v - t_mean, 4),
+                    "mae_vs_target": round(float(np.mean(np.abs(vals - targs))), 4),
+                }
+            )
+        else:
+            rel_curve.append(
+                {
+                    "severity": float(sev),
+                    "count": 0,
+                    "mean_reliability": 0.0,
+                    "std_reliability": 0.0,
+                    "ci95_low": 0.0,
+                    "ci95_high": 0.0,
+                    "median": 0.0,
+                    "iqr_p25": 0.0,
+                    "iqr_p75": 0.0,
+                    "p05": 0.0,
+                    "p95": 0.0,
+                    "nominal_target_reliability": 0.0,
+                    "calibration_bias": 0.0,
+                    "mae_vs_target": 0.0,
+                }
+            )
+
+    sp_r, sp_p = (
+        spearmanr(-np.asarray(all_sevs), np.asarray(all_preds)) if all_preds else (0.0, 1.0)
+    )
+    calibration_summary = {
+        "spearman_r_neg_severity": round(float(0.0 if np.isnan(sp_r) else sp_r), 4),
+        "spearman_p_value": round(float(1.0 if np.isnan(sp_p) else sp_p), 6),
+        "overall_mae_vs_target": round(
+            float(np.mean(np.abs(np.asarray(all_preds) - np.asarray(all_targets)))), 4
+        )
+        if all_preds
+        else 0.0,
+        "clean_mean_reliability": rel_curve[0]["mean_reliability"],
+        "clean_ci95": [rel_curve[0]["ci95_low"], rel_curve[0]["ci95_high"]],
+    }
+
+    # Natural MTConnect gaps: compute exact Clopper-Pearson confidence bounds (never claim 0% FPR)
     nat_gap_indices = [
         i
         for i, m in enumerate(oof_meta)
@@ -382,6 +503,17 @@ def train_and_evaluate_signal_dna(
     nat_gap_flagged = [
         oof_pred[i] for i in nat_gap_indices if oof_pred[i] != FailureType.NONE.value
     ]
+    n_gap = len(nat_gap_indices)
+    k_gap = len(nat_gap_flagged)
+    gap_cp = _clopper_pearson_bounds(k_gap, n_gap)
+    gap_wilson = _wilson_ci(k_gap, n_gap)
+    gap_warning = (
+        f"Sample size n={n_gap} is too small to claim 0% true false-positive rate "
+        f"(one-sided 95% upper bound={gap_cp['one_sided_95_upper_bound']:.4f}, "
+        f"Clopper-Pearson 95% CI={gap_cp['two_sided_ci95']})."
+        if n_gap < 59
+        else None
+    )
 
     # Fit final deployable SignalDNAModel strictly on outer TRAIN runs only (never val/test!)
     outer_train_runs = {e["run_id"] for e in splits["splits"]["train"]} & set(run_windows.keys())
@@ -411,14 +543,18 @@ def train_and_evaluate_signal_dna(
         "model_path": rel_model_path,
         "macro_f1": round(float(np.mean(f1)), 4),
         "per_fault_metrics": per_fault,
+        "clean_window_false_alarm": clean_window_false_alarm,
         "reliability_vs_severity": rel_curve,
+        "reliability_calibration_summary": calibration_summary,
         "natural_mtc_gap_check": {
-            "natural_gap_windows_evaluated": len(nat_gap_indices),
-            "flagged_as_fault_count": len(nat_gap_flagged),
-            "false_positive_rate": round(
-                len(nat_gap_flagged) / max(1, len(nat_gap_indices)), 6
-            ),
-            "confirmed_not_flagged": len(nat_gap_flagged) == 0,
+            "natural_gap_windows_evaluated": n_gap,
+            "flagged_as_fault_count": k_gap,
+            "false_positive_rate": round(k_gap / max(1, n_gap), 6),
+            "wilson_ci95": gap_wilson,
+            "clopper_pearson_ci95": gap_cp["two_sided_ci95"],
+            "one_sided_95_upper_bound": gap_cp["one_sided_95_upper_bound"],
+            "sample_size_warning": gap_warning,
+            "confirmed_not_flagged": k_gap == 0,
         },
     }
     report_path.parent.mkdir(parents=True, exist_ok=True)

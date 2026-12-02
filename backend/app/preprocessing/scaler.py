@@ -14,7 +14,13 @@ import pandas as pd
 
 @dataclass
 class TrainOnlyFeatureScaler:
-    """Standardizes numeric model features using parameters fit strictly on `split == 'train'`."""
+    """Standardizes numeric model features using parameters fit strictly on `split == 'train'`.
+
+    WARNING: An artifact fit on ALL non-empty outer `train` runs (such as `scaler_imi_vm20i.json`)
+    is valid ONLY for final outer `train -> val / test` evaluation or deployment. Inside
+    DEV group K-fold CV (where outer `train` runs serve as fold validation sets), pipelines
+    MUST fit a fresh scaler strictly on each fold's `train_runs` (`ml/baselines.py` does this).
+    """
 
     feature_columns: list[str]
     means: dict[str, float]

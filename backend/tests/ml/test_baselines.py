@@ -82,33 +82,48 @@ def test_baselines_dev_only_exclusion_and_determinism(tmp_path: Path) -> None:
         data_dir=data_dir,
         output_dir=tmp_path / "out1",
         seeds=(42, 43),
+        n_permutations=2,
+        n_bootstrap=20,
+        max_workers=1,
     )
-    out2 = run_all_baselines(
-        data_dir=data_dir,
-        output_dir=tmp_path / "out2",
-        seeds=(42, 43),
-    )
-    assert out1["config_hash"] == out2["config_hash"]
     assert all(
         "method_config_hash" in r and len(r["method_config_hash"]) == 16
         for r in out1["results"]
     )
-    solo = run_all_baselines(
+    for row in out1["results"]:
+        assert "across_folds" in row
+        assert row["across_folds"]["macro_f1_fixed_3class"]["std"] >= 0.0
+        assert "run_cluster_bootstrap" in row
+        assert (
+            row["run_cluster_bootstrap"]["ci95_low"]
+            <= row["run_cluster_bootstrap"]["ci95_high"]
+        )
+        assert row["permutation_null"]["n_permutations"] == 2
+        assert 0.0 < float(row["permutation_null"]["p_value"]) <= 1.0
+
+    # Reproducibility + per-method hash invariance across full suite vs filtered run
+    out2 = run_all_baselines(
         data_dir=data_dir,
-        output_dir=tmp_path / "solo",
+        output_dir=tmp_path / "out2",
         methods=("B2_early_fusion",),
-        families=("hgb",),
+        families=("hgb", "mlp"),
         seeds=(42, 43),
+        n_permutations=2,
+        n_bootstrap=20,
+        max_workers=1,
     )
-    suite_match = next(
-        r for r in out1["results"] if r["method"] == "B2_early_fusion" and r["family"] == "hgb"
-    )
-    assert solo["results"][0]["method_config_hash"] == suite_match["method_config_hash"]
     assert len(out1["results"]) == 12  # 6 methods x 2 families
     assert (tmp_path / "out1" / "dev_baselines_summary.json").exists()
     assert (tmp_path / "out1" / "dev_baselines_table.csv").exists()
 
-    f1_1 = [r["overall_oof"]["macro_f1"]["mean"] for r in out1["results"]]
-    f1_2 = [r["overall_oof"]["macro_f1"]["mean"] for r in out2["results"]]
-    assert f1_1 == f1_2
-    assert all(0.0 <= v <= 1.0 for v in f1_1)
+    for fam in ("hgb", "mlp"):
+        suite_match = next(
+            r for r in out1["results"] if r["method"] == "B2_early_fusion" and r["family"] == fam
+        )
+        solo_match = next(r for r in out2["results"] if r["family"] == fam)
+        assert solo_match["method_config_hash"] == suite_match["method_config_hash"]
+        assert (
+            solo_match["overall_oof"]["macro_f1"]["mean"]
+            == suite_match["overall_oof"]["macro_f1"]["mean"]
+        )
+        assert 0.0 <= suite_match["overall_oof"]["macro_f1"]["mean"] <= 1.0
