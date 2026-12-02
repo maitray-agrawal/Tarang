@@ -37,3 +37,62 @@ def test_qa_scaler_train_only_invariance_under_extreme_val_test() -> None:
         assert_disjoint_run_splits(
             {"splits": {"train": ["r1"], "val": ["r2"], "test": ["r1"]}}
         )
+
+
+def test_qa_fold_residualized_preprocessor_isolation() -> None:
+    """QA B2: FoldResidualizedPreprocessor fits Ridge & scalers on train rows only."""
+    from app.models.preprocessing import PHYSICAL_MODALITIES, FoldResidualizedPreprocessor
+
+    rng = np.random.default_rng(19)
+    groups = {
+        "vibration": ["v0", "v1"],
+        "acoustic": ["a0"],
+        "power": ["p0"],
+        "context": ["ctx_spindle_rpm_mean", "ctx_feed_mm_s_mean"],
+    }
+    tr_rows = []
+    for rid, rpm in [("tr_a", 3000.0), ("tr_b", 9000.0)]:
+        for _ in range(10):
+            r = rpm + float(rng.normal(0.0, 25.0))
+            tr_rows.append(
+                {
+                    "run_id": rid,
+                    "label": "normal",
+                    "v0": 0.002 * r + float(rng.normal(0, 0.05)),
+                    "v1": -0.001 * r + float(rng.normal(0, 0.05)),
+                    "a0": 0.003 * r,
+                    "p0": 0.25 * r,
+                    "ctx_spindle_rpm_mean": r,
+                    "ctx_feed_mm_s_mean": 25.0,
+                }
+            )
+    df_tr = pd.DataFrame(tr_rows)
+    df_va_probe = df_tr.iloc[[0]].copy()
+    df_va_probe["run_id"] = "va_probe"
+    df_va_poison = pd.concat(
+        [
+            df_va_probe,
+            pd.DataFrame(
+                [
+                    {
+                        "run_id": "va_poison",
+                        "label": "abnormal",
+                        "v0": 1e7,
+                        "v1": -1e7,
+                        "a0": 1e7,
+                        "p0": 1e7,
+                        "ctx_spindle_rpm_mean": 1e7,
+                        "ctx_feed_mm_s_mean": 1e7,
+                    }
+                    for _ in range(5)
+                ]
+            ),
+        ],
+        ignore_index=True,
+    )
+
+    prep = FoldResidualizedPreprocessor.fit(df_tr, groups, [])
+    out_probe = prep.transform(df_va_probe)
+    out_poison = prep.transform(df_va_poison)
+    for mod in PHYSICAL_MODALITIES:
+        assert np.allclose(out_probe[mod][0], out_poison[mod][0], atol=1e-7)
