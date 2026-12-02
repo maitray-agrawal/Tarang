@@ -1,0 +1,751 @@
+{
+  "raw": {
+    "generated_at_utc": "2026-12-02T19:33:43.683108+00:00",
+    "seed": 42,
+    "evaluation_pool": "DEV_5_group_folds_only",
+    "calibration_protocol": "leave_one_val_fold_out_for_eval__full_dev_oof_for_promoted_model",
+    "power_feature_schema": [
+      "missing_ratio",
+      "pwr_sample_count",
+      "pwr_gap_ratio",
+      "time_since_last_sample_s",
+      "sample_jitter_s",
+      "clip_ratio",
+      "noise_floor_shift",
+      "drift_mean_z",
+      "drift_slope_z",
+      "ks_stat",
+      "natural_gap_flag"
+    ],
+    "power_injected_fault_types": [
+      "dropout",
+      "intermittent",
+      "stale",
+      "drift",
+      "saturation",
+      "noise"
+    ],
+    "final_model_fit_runs": [
+      "dataset1",
+      "dataset17",
+      "dataset18",
+      "dataset19",
+      "dataset2",
+      "dataset26",
+      "dataset27"
+    ],
+    "model_path": "artifacts/models/signal_dna.joblib",
+    "macro_f1": 0.9034,
+    "per_fault_metrics": {
+      "none": {
+        "precision": 0.5353,
+        "recall": 0.9685,
+        "f1": 0.6895,
+        "support": 603
+      },
+      "dropout": {
+        "precision": 0.831,
+        "recall": 1.0,
+        "f1": 0.9077,
+        "support": 3015
+      },
+      "intermittent": {
+        "precision": 0.9051,
+        "recall": 0.997,
+        "f1": 0.9489,
+        "support": 3015
+      },
+      "noise": {
+        "precision": 0.9686,
+        "recall": 0.9715,
+        "f1": 0.97,
+        "support": 3015
+      },
+      "drift": {
+        "precision": 0.9905,
+        "recall": 0.93,
+        "f1": 0.9593,
+        "support": 3015
+      },
+      "saturation": {
+        "precision": 0.9968,
+        "recall": 0.9214,
+        "f1": 0.9576,
+        "support": 3015
+      },
+      "flatline": {
+        "precision": 0.9941,
+        "recall": 0.9995,
+        "f1": 0.9968,
+        "support": 2010
+      },
+      "stale": {
+        "precision": 0.9995,
+        "recall": 0.663,
+        "f1": 0.7972,
+        "support": 3015
+      }
+    },
+    "clean_window_false_alarm": {
+      "clean_count": 603,
+      "flagged_as_fault": 19,
+      "clean_recall": 0.9685,
+      "false_alarm_rate": 0.0315,
+      "wilson_ci95": [
+        0.020263,
+        0.048686
+      ],
+      "clopper_pearson_ci95": [
+        0.019075,
+        0.048769
+      ],
+      "overall_fault_recall_at_threshold": 0.9748,
+      "overall_fault_recall_wilson_ci95": [
+        0.972516,
+        0.976855
+      ],
+      "per_modality": {
+        "vibration": {
+          "clean_count": 201,
+          "flagged_as_fault": 7,
+          "clean_recall": 0.9652,
+          "false_alarm_rate": 0.0348,
+          "wilson_ci95": [
+            0.01697,
+            0.070129
+          ],
+          "operating_threshold": 0.99,
+          "fault_recall_at_threshold": 0.9993,
+          "fault_recall_wilson_ci95": [
+            0.998337,
+            0.999696
+          ]
+        },
+        "acoustic": {
+          "clean_count": 201,
+          "flagged_as_fault": 5,
+          "clean_recall": 0.9751,
+          "false_alarm_rate": 0.0249,
+          "wilson_ci95": [
+            0.010671,
+            0.0569
+          ],
+          "operating_threshold": 0.937172,
+          "fault_recall_at_threshold": 0.9974,
+          "fault_recall_wilson_ci95": [
+            0.995959,
+            0.998381
+          ]
+        },
+        "power": {
+          "clean_count": 201,
+          "flagged_as_fault": 7,
+          "clean_recall": 0.9652,
+          "false_alarm_rate": 0.0348,
+          "wilson_ci95": [
+            0.01697,
+            0.070129
+          ],
+          "operating_threshold": 0.009523,
+          "fault_recall_at_threshold": 0.9197,
+          "fault_recall_wilson_ci95": [
+            0.912607,
+            0.926328
+          ]
+        }
+      }
+    },
+    "reliability_vs_severity": [
+      {
+        "severity": 0.0,
+        "count": 603,
+        "mean_reliability": 0.8641,
+        "std_reliability": 0.2646,
+        "ci95_low": 0.8422,
+        "ci95_high": 0.8846,
+        "median": 0.9737,
+        "iqr_p25": 0.9172,
+        "iqr_p75": 1.0,
+        "observed_healthy_rate": 1.0,
+        "observed_healthy_wilson_ci95": [
+          0.99367,
+          1.0
+        ]
+      },
+      {
+        "severity": 0.2,
+        "count": 4020,
+        "mean_reliability": 0.0151,
+        "std_reliability": 0.0875,
+        "ci95_low": 0.0127,
+        "ci95_high": 0.018,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.000955
+        ]
+      },
+      {
+        "severity": 0.4,
+        "count": 4020,
+        "mean_reliability": 0.005,
+        "std_reliability": 0.0423,
+        "ci95_low": 0.0039,
+        "ci95_high": 0.0062,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.000955
+        ]
+      },
+      {
+        "severity": 0.6,
+        "count": 4020,
+        "mean_reliability": 0.0026,
+        "std_reliability": 0.0335,
+        "ci95_low": 0.0017,
+        "ci95_high": 0.0037,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.000955
+        ]
+      },
+      {
+        "severity": 0.8,
+        "count": 4020,
+        "mean_reliability": 0.0008,
+        "std_reliability": 0.0112,
+        "ci95_low": 0.0005,
+        "ci95_high": 0.0012,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.000955
+        ]
+      },
+      {
+        "severity": 1.0,
+        "count": 4020,
+        "mean_reliability": 0.0006,
+        "std_reliability": 0.0145,
+        "ci95_low": 0.0003,
+        "ci95_high": 0.0011,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.000955
+        ]
+      }
+    ],
+    "reliability_calibration_summary": {
+      "reliability_definition": "Calibrated P(healthy | x, modality) fitted on validation folds",
+      "overall_raw_ece": 0.004057,
+      "overall_calibrated_ece": 0.002498,
+      "per_modality": {
+        "vibration": {
+          "calibrator_method": "isotonic",
+          "fold_calibrator_methods": [
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic"
+          ],
+          "operating_threshold_p_healthy": 0.99,
+          "fold_thresholds_mean": 0.825333,
+          "fold_thresholds_std": 0.368206,
+          "oof_raw_ece": 0.001466,
+          "oof_calibrated_ece": 0.001443,
+          "in_sample_val_ece_diag": {
+            "raw_ece": 0.001417,
+            "isotonic_ece": 0.0,
+            "platt_ece": 0.00094,
+            "calibrated_ece": 0.0
+          },
+          "fault_count": 7035,
+          "faults_detected_at_threshold": 7030,
+          "fault_recall_at_threshold": 0.9993,
+          "fault_recall_wilson_ci95": [
+            0.998337,
+            0.999696
+          ]
+        },
+        "acoustic": {
+          "calibrator_method": "isotonic",
+          "fold_calibrator_methods": [
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic"
+          ],
+          "operating_threshold_p_healthy": 0.937172,
+          "fold_thresholds_mean": 0.776039,
+          "fold_thresholds_std": 0.209365,
+          "oof_raw_ece": 0.003425,
+          "oof_calibrated_ece": 0.003855,
+          "in_sample_val_ece_diag": {
+            "raw_ece": 0.003476,
+            "isotonic_ece": 0.0,
+            "platt_ece": 0.00269,
+            "calibrated_ece": 0.0
+          },
+          "fault_count": 7035,
+          "faults_detected_at_threshold": 7017,
+          "fault_recall_at_threshold": 0.9974,
+          "fault_recall_wilson_ci95": [
+            0.995959,
+            0.998381
+          ]
+        },
+        "power": {
+          "calibrator_method": "isotonic",
+          "fold_calibrator_methods": [
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic"
+          ],
+          "operating_threshold_p_healthy": 0.009523,
+          "fold_thresholds_mean": 0.033988,
+          "fold_thresholds_std": 0.051869,
+          "oof_raw_ece": 0.009393,
+          "oof_calibrated_ece": 0.003935,
+          "in_sample_val_ece_diag": {
+            "raw_ece": 0.009385,
+            "isotonic_ece": 0.0,
+            "platt_ece": 0.002806,
+            "calibrated_ece": 0.0
+          },
+          "fault_count": 6030,
+          "faults_detected_at_threshold": 5546,
+          "fault_recall_at_threshold": 0.9197,
+          "fault_recall_wilson_ci95": [
+            0.912607,
+            0.926328
+          ]
+        }
+      },
+      "spearman_r_neg_severity": 0.2505,
+      "spearman_p_value": 0.0,
+      "clean_mean_reliability": 0.8641,
+      "clean_ci95": [
+        0.8422,
+        0.8846
+      ]
+    },
+    "natural_mtc_gap_check": {
+      "natural_gap_windows_evaluated": 5,
+      "flagged_as_fault_count": 0,
+      "false_positive_rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.434482
+      ],
+      "clopper_pearson_ci95": [
+        0.0,
+        0.521824
+      ],
+      "one_sided_95_upper_bound": 0.45072,
+      "sample_size_warning": "Sample size n=5 is too small to claim 0% true false-positive rate (one-sided 95% upper bound=0.4507, Clopper-Pearson 95% CI=[0.0, 0.521824]).",
+      "confirmed_not_flagged": true
+    },
+    "signal_domain": "raw",
+    "model_size_bytes": 1855934
+  },
+  "replay_32pt": {
+    "generated_at_utc": "2026-12-02T19:35:21.578531+00:00",
+    "seed": 42,
+    "evaluation_pool": "DEV_5_group_folds_only",
+    "calibration_protocol": "leave_one_val_fold_out_for_eval__full_dev_oof_for_promoted_model",
+    "power_feature_schema": [
+      "missing_ratio",
+      "pwr_sample_count",
+      "pwr_gap_ratio",
+      "time_since_last_sample_s",
+      "sample_jitter_s",
+      "clip_ratio",
+      "noise_floor_shift",
+      "drift_mean_z",
+      "drift_slope_z",
+      "ks_stat",
+      "natural_gap_flag"
+    ],
+    "power_injected_fault_types": [
+      "dropout",
+      "intermittent",
+      "stale",
+      "drift",
+      "saturation",
+      "noise"
+    ],
+    "final_model_fit_runs": [
+      "dataset1",
+      "dataset17",
+      "dataset18",
+      "dataset19",
+      "dataset2",
+      "dataset26",
+      "dataset27"
+    ],
+    "model_path": "backend/model_store/signal_dna.joblib",
+    "macro_f1": 0.8635,
+    "per_fault_metrics": {
+      "none": {
+        "precision": 0.2306,
+        "recall": 0.9746,
+        "f1": 0.373,
+        "support": 2397
+      },
+      "dropout": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 11985
+      },
+      "intermittent": {
+        "precision": 0.9996,
+        "recall": 0.9997,
+        "f1": 0.9997,
+        "support": 11985
+      },
+      "noise": {
+        "precision": 0.9798,
+        "recall": 0.7343,
+        "f1": 0.8395,
+        "support": 11985
+      },
+      "drift": {
+        "precision": 0.996,
+        "recall": 0.7325,
+        "f1": 0.8442,
+        "support": 11985
+      },
+      "saturation": {
+        "precision": 0.9753,
+        "recall": 0.884,
+        "f1": 0.9274,
+        "support": 11985
+      },
+      "flatline": {
+        "precision": 0.9411,
+        "recall": 0.9801,
+        "f1": 0.9602,
+        "support": 7990
+      },
+      "stale": {
+        "precision": 0.9973,
+        "recall": 0.9332,
+        "f1": 0.9642,
+        "support": 11985
+      }
+    },
+    "clean_window_false_alarm": {
+      "clean_count": 2397,
+      "flagged_as_fault": 61,
+      "clean_recall": 0.9746,
+      "false_alarm_rate": 0.0254,
+      "wilson_ci95": [
+        0.019863,
+        0.032553
+      ],
+      "clopper_pearson_ci95": [
+        0.019521,
+        0.032571
+      ],
+      "overall_fault_recall_at_threshold": 0.9025,
+      "overall_fault_recall_wilson_ci95": [
+        0.900376,
+        0.904491
+      ],
+      "per_modality": {
+        "vibration": {
+          "clean_count": 799,
+          "flagged_as_fault": 29,
+          "clean_recall": 0.9637,
+          "false_alarm_rate": 0.0363,
+          "wilson_ci95": [
+            0.025388,
+            0.05164
+          ],
+          "operating_threshold": 0.006675,
+          "fault_recall_at_threshold": 0.7543,
+          "fault_recall_wilson_ci95": [
+            0.749256,
+            0.759346
+          ]
+        },
+        "acoustic": {
+          "clean_count": 799,
+          "flagged_as_fault": 11,
+          "clean_recall": 0.9862,
+          "false_alarm_rate": 0.0138,
+          "wilson_ci95": [
+            0.007704,
+            0.024483
+          ],
+          "operating_threshold": 0.99,
+          "fault_recall_at_threshold": 1.0,
+          "fault_recall_wilson_ci95": [
+            0.999797,
+            0.999994
+          ]
+        },
+        "power": {
+          "clean_count": 799,
+          "flagged_as_fault": 21,
+          "clean_recall": 0.9737,
+          "false_alarm_rate": 0.0263,
+          "wilson_ci95": [
+            0.017254,
+            0.039845
+          ],
+          "operating_threshold": 0.039538,
+          "fault_recall_at_threshold": 0.9615,
+          "fault_recall_wilson_ci95": [
+            0.958983,
+            0.963856
+          ]
+        }
+      }
+    },
+    "reliability_vs_severity": [
+      {
+        "severity": 0.0,
+        "count": 2397,
+        "mean_reliability": 0.8554,
+        "std_reliability": 0.3008,
+        "ci95_low": 0.8445,
+        "ci95_high": 0.8677,
+        "median": 1.0,
+        "iqr_p25": 0.95,
+        "iqr_p75": 1.0,
+        "observed_healthy_rate": 1.0,
+        "observed_healthy_wilson_ci95": [
+          0.9984,
+          1.0
+        ]
+      },
+      {
+        "severity": 0.2,
+        "count": 15980,
+        "mean_reliability": 0.0115,
+        "std_reliability": 0.0632,
+        "ci95_low": 0.0105,
+        "ci95_high": 0.0125,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0005,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.00024
+        ]
+      },
+      {
+        "severity": 0.4,
+        "count": 15980,
+        "mean_reliability": 0.0055,
+        "std_reliability": 0.0361,
+        "ci95_low": 0.0049,
+        "ci95_high": 0.006,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.00024
+        ]
+      },
+      {
+        "severity": 0.6,
+        "count": 15980,
+        "mean_reliability": 0.0034,
+        "std_reliability": 0.0238,
+        "ci95_low": 0.0031,
+        "ci95_high": 0.0037,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.00024
+        ]
+      },
+      {
+        "severity": 0.8,
+        "count": 15980,
+        "mean_reliability": 0.002,
+        "std_reliability": 0.0134,
+        "ci95_low": 0.0018,
+        "ci95_high": 0.0023,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.00024
+        ]
+      },
+      {
+        "severity": 1.0,
+        "count": 15980,
+        "mean_reliability": 0.0014,
+        "std_reliability": 0.0108,
+        "ci95_low": 0.0012,
+        "ci95_high": 0.0016,
+        "median": 0.0,
+        "iqr_p25": 0.0,
+        "iqr_p75": 0.0,
+        "observed_healthy_rate": 0.0,
+        "observed_healthy_wilson_ci95": [
+          0.0,
+          0.00024
+        ]
+      }
+    ],
+    "reliability_calibration_summary": {
+      "reliability_definition": "Calibrated P(healthy | x, modality) fitted on validation folds",
+      "overall_raw_ece": 0.007603,
+      "overall_calibrated_ece": 0.001117,
+      "per_modality": {
+        "vibration": {
+          "calibrator_method": "isotonic",
+          "fold_calibrator_methods": [
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic"
+          ],
+          "operating_threshold_p_healthy": 0.006675,
+          "fold_thresholds_mean": 0.00923,
+          "fold_thresholds_std": 0.005778,
+          "oof_raw_ece": 0.013678,
+          "oof_calibrated_ece": 0.001786,
+          "in_sample_val_ece_diag": {
+            "raw_ece": 0.01371,
+            "isotonic_ece": 0.0,
+            "platt_ece": 0.001466,
+            "calibrated_ece": 0.0
+          },
+          "fault_count": 27965,
+          "faults_detected_at_threshold": 21095,
+          "fault_recall_at_threshold": 0.7543,
+          "fault_recall_wilson_ci95": [
+            0.749256,
+            0.759346
+          ]
+        },
+        "acoustic": {
+          "calibrator_method": "isotonic",
+          "fold_calibrator_methods": [
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic"
+          ],
+          "operating_threshold_p_healthy": 0.99,
+          "fold_thresholds_mean": 0.99,
+          "fold_thresholds_std": 0.0,
+          "oof_raw_ece": 0.000689,
+          "oof_calibrated_ece": 0.000433,
+          "in_sample_val_ece_diag": {
+            "raw_ece": 0.000657,
+            "isotonic_ece": 0.0,
+            "platt_ece": 0.000611,
+            "calibrated_ece": 0.0
+          },
+          "fault_count": 27965,
+          "faults_detected_at_threshold": 27964,
+          "fault_recall_at_threshold": 1.0,
+          "fault_recall_wilson_ci95": [
+            0.999797,
+            0.999994
+          ]
+        },
+        "power": {
+          "calibrator_method": "isotonic",
+          "fold_calibrator_methods": [
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic",
+            "isotonic"
+          ],
+          "operating_threshold_p_healthy": 0.039538,
+          "fold_thresholds_mean": 0.054606,
+          "fold_thresholds_std": 0.024824,
+          "oof_raw_ece": 0.008766,
+          "oof_calibrated_ece": 0.002,
+          "in_sample_val_ece_diag": {
+            "raw_ece": 0.008744,
+            "isotonic_ece": 0.0,
+            "platt_ece": 0.002025,
+            "calibrated_ece": 0.0
+          },
+          "fault_count": 23970,
+          "faults_detected_at_threshold": 23047,
+          "fault_recall_at_threshold": 0.9615,
+          "fault_recall_wilson_ci95": [
+            0.958983,
+            0.963856
+          ]
+        }
+      },
+      "spearman_r_neg_severity": 0.1917,
+      "spearman_p_value": 0.0,
+      "clean_mean_reliability": 0.8554,
+      "clean_ci95": [
+        0.8445,
+        0.8677
+      ]
+    },
+    "natural_mtc_gap_check": {
+      "natural_gap_windows_evaluated": 5,
+      "flagged_as_fault_count": 0,
+      "false_positive_rate": 0.0,
+      "wilson_ci95": [
+        0.0,
+        0.434482
+      ],
+      "clopper_pearson_ci95": [
+        0.0,
+        0.521824
+      ],
+      "one_sided_95_upper_bound": 0.45072,
+      "sample_size_warning": "Sample size n=5 is too small to claim 0% true false-positive rate (one-sided 95% upper bound=0.4507, Clopper-Pearson 95% CI=[0.0, 0.521824]).",
+      "confirmed_not_flagged": true
+    },
+    "signal_domain": "replay_32pt",
+    "model_size_bytes": 2048126,
+    "inference_latency_ms": {
+      "n_windows": 181,
+      "mean_ms": 34.9837,
+      "p50_ms": 33.5627,
+      "p95_ms": 46.7198,
+      "max_ms": 74.6966
+    }
+  }
+}

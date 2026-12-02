@@ -29,6 +29,15 @@ from app.schemas import FailureType, FaultSpec, Modality  # noqa: E402
 DEFAULT_CACHE_DIR = REPO_ROOT / "artifacts" / "cache" / "fault_injector"
 FEATURE_GROUPS_PATH = REPO_ROOT / "data" / "processed" / "feature_groups.json"
 
+POWER_FAULT_TYPES: tuple[FailureType, ...] = (
+    FailureType.DROPOUT,
+    FailureType.INTERMITTENT,
+    FailureType.STALE,
+    FailureType.DRIFT,
+    FailureType.SATURATION,
+    FailureType.NOISE,
+)
+
 
 def _load_power_linked_cols(columns: Sequence[str] | None = None) -> list[str]:
     if FEATURE_GROUPS_PATH.exists():
@@ -232,6 +241,24 @@ def corrupt_power_mtc_window(
             "power_dropped": True,
         }
 
+    if fault_type == FailureType.STALE:
+        # Power STALE = controller stops emitting new watt polls inside [start_s, end_s].
+        valid_pos = np.where(win_mask & out_df["watt"].notna())[0]
+        if valid_pos.size > 0 and severity < 0.45:
+            keep_n = max(1, round((1.0 - min(0.85, severity + 0.35)) * valid_pos.size))
+            drop_pos = valid_pos[keep_n:]
+            out_df.loc[drop_pos, "watt"] = np.nan
+        else:
+            out_df.loc[win_mask, "watt"] = np.nan
+        return out_df, {
+            "natural_mtc_gap": bool(natural_mtc_gap),
+            "is_injected_fault": True,
+            "injected_fault_type": FailureType.STALE.value,
+            "injected_missing_ratio": float(min(1.0, 0.35 + 0.65 * severity)),
+            "power_dropped": bool(severity >= 0.8),
+            "power_stale_no_new_samples": True,
+        }
+
     clean_vals = np.nan_to_num(w_series, nan=fallback_val)
     corrupted, miss_r = corrupt_1d_array(
         clean_vals, fault_type=fault_type, severity=severity, rng=rng
@@ -245,7 +272,7 @@ def corrupt_power_mtc_window(
         pwr_dropped = bool(np.all(np.isnan(w_out)) or severity >= 0.85)
     else:
         out_df.loc[win_mask, "watt"] = corrupted
-        pwr_dropped = fault_type in (FailureType.FLATLINE, FailureType.STALE) and severity >= 0.8
+        pwr_dropped = fault_type == FailureType.FLATLINE and severity >= 0.8
 
     return out_df, {
         "natural_mtc_gap": bool(natural_mtc_gap),
@@ -488,6 +515,29 @@ def inject_fault_into_window(
         meta["injected_modality"] = mod_key if spec.type != FailureType.NONE else "none"
         meta["injected_fault_type"] = spec.type.value
         meta["injected_missing_ratio"] = float(miss_r)
+
+    if spec.modality == Modality.POWER and spec.type != FailureType.NONE:
+        base_cnt = float(features.get("pwr_sample_count", 7.0))
+        sev = float(np.clip(spec.severity, 0.0, 1.0))
+        if spec.type == FailureType.DROPOUT:
+            features["pwr_sample_count"] = 0.0
+            features["pwr_gap_ratio"] = 1.0
+            meta["pwr_time_since_last_sample_s"] = 5.0
+            meta["pwr_sample_jitter_s"] = 0.0
+        elif spec.type == FailureType.STALE:
+            new_cnt = 0.0 if sev >= 0.45 else max(1.0, round(base_cnt * (1.0 - 0.7 * sev)))
+            features["pwr_sample_count"] = new_cnt
+            features["pwr_gap_ratio"] = float(np.clip(1.0 - new_cnt / 6.86, 0.0, 1.0))
+            meta["pwr_time_since_last_sample_s"] = round(0.55 + 2.0 * sev, 4)
+            meta["pwr_sample_jitter_s"] = 0.0
+        elif spec.type == FailureType.INTERMITTENT:
+            new_cnt = max(0.0, round(base_cnt * max(0.05, 1.0 - 0.85 * sev)))
+            features["pwr_sample_count"] = new_cnt
+            features["pwr_gap_ratio"] = float(np.clip(1.0 - new_cnt / 6.86, 0.0, 1.0))
+            meta["pwr_time_since_last_sample_s"] = round(0.15 + 0.65 * sev, 4)
+            meta["pwr_sample_jitter_s"] = round(0.08 + 0.25 * sev, 4)
+        meta["pwr_sample_count"] = float(features.get("pwr_sample_count", base_cnt))
+        meta["pwr_gap_ratio"] = float(features.get("pwr_gap_ratio", 0.0))
 
     if spec.modality == Modality.POWER and spec.type in (
         FailureType.DROPOUT,

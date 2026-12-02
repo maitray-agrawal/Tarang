@@ -31,12 +31,19 @@ from app.ingestion.loaders import (  # noqa: E402
 from app.schemas import FailureType  # noqa: E402
 from app.sensor_intelligence.signal_dna import (  # noqa: E402
     SIGNAL_DNA_CLASSES,
-    SIGNAL_DNA_FEATURE_NAMES,
     ModalityReferenceStats,
     SignalDNAModel,
+    apply_calibrator,
+    binary_ece,
     extract_signal_dna_features,
+    feature_names_for_modality,
+    fit_reliability_calibrator,
 )
-from ml.fault_injector import corrupt_1d_array, corrupt_power_mtc_window  # noqa: E402
+from ml.fault_injector import (  # noqa: E402
+    POWER_FAULT_TYPES,
+    corrupt_1d_array,
+    corrupt_power_mtc_window,
+)
 
 FAULT_TYPES: tuple[FailureType, ...] = (
     FailureType.DROPOUT,
@@ -47,6 +54,11 @@ FAULT_TYPES: tuple[FailureType, ...] = (
     FailureType.FLATLINE,
     FailureType.STALE,
 )
+FAULTS_BY_MODALITY: dict[str, tuple[FailureType, ...]] = {
+    "vibration": FAULT_TYPES,
+    "acoustic": FAULT_TYPES,
+    "power": POWER_FAULT_TYPES,
+}
 TRAIN_SEVERITIES: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
 CURVE_SEVERITIES: tuple[float, ...] = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
 
@@ -123,7 +135,12 @@ def load_dev_raw_windows(
             aco_1d = _downsample_stride(aco_arr, target_len=1024)
 
             mtc_sub = mtc_df[(mtc_df["time"] >= t0) & (mtc_df["time"] <= t1)]
-            direct_w = pd.to_numeric(mtc_sub["watt"], errors="coerce").dropna()
+            valid_mask = pd.to_numeric(mtc_sub["watt"], errors="coerce").notna()
+            direct_w = pd.to_numeric(mtc_sub.loc[valid_mask, "watt"], errors="coerce")
+            direct_t = mtc_sub.loc[valid_mask, "time"].to_numpy(dtype=np.float64)
+            prior_mask = (mtc_df["time"] < t0) & pd.to_numeric(mtc_df["watt"], errors="coerce").notna()
+            prior_t = mtc_df.loc[prior_mask, "time"].to_numpy(dtype=np.float64)
+            last_prior_s = float(prior_t[-1]) if prior_t.size else None
             nat_gap = len(direct_w) == 0
             if not direct_w.empty:
                 pwr_arr = direct_w.to_numpy(dtype=np.float64)
@@ -142,6 +159,10 @@ def load_dev_raw_windows(
                     "t_start_s": t0,
                     "t_end_s": t1,
                     "mtc_df": mtc_df,
+                    "power_sample_times": direct_t,
+                    "power_last_prior_s": last_prior_s,
+                    "pwr_sample_count": float(row.pwr_sample_count),
+                    "pwr_gap_ratio": float(row.pwr_gap_ratio),
                     "signals": {
                         "vibration": vib_1d,
                         "acoustic": aco_1d,
@@ -158,10 +179,15 @@ def load_dev_32pt_signal_store_windows(
     data_dir: Path = REPO_ROOT / "data" / "processed",
     config: str = "imi_vm20i",
 ) -> dict[str, list[dict[str, Any]]]:
-    """Load DEV-only 32-pt UI signal_store windows for replay-domain Signal DNA training."""
+    """Load DEV-only 32-pt UI signal_store + power timing features for replay Signal DNA."""
     splits = json.loads((data_dir / "splits.json").read_text(encoding="utf-8"))
     dev_pool = set(splits["fold_population_run_ids"])
     sig_df = pd.read_parquet(data_dir / f"signal_store_{config}.parquet")
+    feat_df = pd.read_parquet(
+        data_dir / f"features_{config}.parquet",
+        columns=["window_id", "pwr_sample_count", "pwr_gap_ratio"],
+    )
+    feat_lookup = feat_df.set_index("window_id").to_dict(orient="index")
     dev_df = sig_df[sig_df["split"].isin(["train", "val"])].copy()
 
     by_run: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -170,6 +196,7 @@ def load_dev_32pt_signal_store_windows(
         if run_id not in dev_pool:
             raise ValueError(f"Non-DEV run encountered: {run_id!r}")
         for row in grp.sort_values(["seq", "t_start_s"]).itertuples():
+            f_info = feat_lookup.get(str(row.window_id), {})
             by_run[run_id].append(
                 {
                     "run_id": run_id,
@@ -178,6 +205,8 @@ def load_dev_32pt_signal_store_windows(
                     "t_start_s": float(row.t_start_s),
                     "t_end_s": float(row.t_end_s),
                     "mtc_df": None,
+                    "pwr_sample_count": float(f_info.get("pwr_sample_count", 7.0)),
+                    "pwr_gap_ratio": float(f_info.get("pwr_gap_ratio", 0.0)),
                     "signals": {
                         "vibration": np.asarray(json.loads(row.vibration_json), dtype=np.float64),
                         "acoustic": np.asarray(json.loads(row.acoustic_json), dtype=np.float64),
@@ -189,8 +218,9 @@ def load_dev_32pt_signal_store_windows(
     return dict(by_run)
 
 
-def _vectorize(feats: dict[str, float]) -> np.ndarray:
-    return np.array([float(feats[k]) for k in SIGNAL_DNA_FEATURE_NAMES], dtype=np.float64)
+def _vectorize(feats: dict[str, float], modality: str) -> np.ndarray:
+    cols = feature_names_for_modality(modality)
+    return np.array([float(feats[k]) for k in cols], dtype=np.float64)
 
 
 def _build_reference_stats(
@@ -205,6 +235,58 @@ def _build_reference_stats(
     return {mod: ModalityReferenceStats.fit_from_arrays(arrs) for mod, arrs in buckets.items()}
 
 
+def _power_meta_from_replay(
+    *,
+    base_cnt: float,
+    base_gap: float,
+    fault_type: FailureType | None,
+    severity: float,
+    nat_gap: bool,
+    miss_r: float,
+    t0: float,
+    t1: float,
+) -> dict[str, Any]:
+    """Compute power timing metadata cleanly in 32-pt replay domain matching runtime."""
+    if fault_type is None or fault_type == FailureType.NONE:
+        return {
+            "natural_mtc_gap": nat_gap,
+            "is_injected_fault": False,
+            "injected_missing_ratio": 0.0,
+            "t_start_s": t0,
+            "t_end_s": t1,
+            "pwr_sample_count": base_cnt,
+            "pwr_gap_ratio": base_gap,
+        }
+    cnt = base_cnt
+    gap = base_gap
+    extra: dict[str, Any] = {}
+    if fault_type == FailureType.DROPOUT:
+        cnt = 0.0
+        gap = 1.0
+        extra["pwr_time_since_last_sample_s"] = 5.0
+        extra["pwr_sample_jitter_s"] = 0.0
+    elif fault_type == FailureType.STALE:
+        cnt = 0.0 if severity >= 0.45 else max(1.0, round(base_cnt * (1.0 - 0.7 * severity)))
+        gap = float(np.clip(1.0 - cnt / 6.86, 0.0, 1.0))
+        extra["pwr_time_since_last_sample_s"] = round(0.55 + 2.0 * severity, 4)
+        extra["pwr_sample_jitter_s"] = 0.0
+    elif fault_type == FailureType.INTERMITTENT:
+        cnt = max(0.0, round(base_cnt * max(0.05, 1.0 - 0.85 * severity)))
+        gap = float(np.clip(1.0 - cnt / 6.86, 0.0, 1.0))
+        extra["pwr_time_since_last_sample_s"] = round(0.15 + 0.65 * severity, 4)
+        extra["pwr_sample_jitter_s"] = round(0.08 + 0.25 * severity, 4)
+    return {
+        "natural_mtc_gap": nat_gap,
+        "is_injected_fault": True,
+        "injected_missing_ratio": miss_r,
+        "t_start_s": t0,
+        "t_end_s": t1,
+        "pwr_sample_count": cnt,
+        "pwr_gap_ratio": gap,
+        **extra,
+    }
+
+
 def _build_examples(
     run_windows: dict[str, list[dict[str, Any]]],
     target_runs: set[str],
@@ -212,34 +294,58 @@ def _build_examples(
     *,
     severities: tuple[float, ...],
     seed: int,
-) -> tuple[np.ndarray, list[str], np.ndarray, list[dict[str, Any]]]:
-    """Build clean + raw-injected Signal DNA feature matrix for `target_runs`."""
+) -> tuple[dict[str, np.ndarray], dict[str, list[str]], dict[str, list[dict[str, Any]]]]:
+    """Build per-modality clean + raw-injected Signal DNA matrices for `target_runs`."""
     rng = np.random.default_rng(seed)
-    Xs: list[np.ndarray] = []
-    ys: list[str] = []
-    rels: list[float] = []
-    metas: list[dict[str, Any]] = []
+    X_buckets: dict[str, list[np.ndarray]] = {"vibration": [], "acoustic": [], "power": []}
+    y_buckets: dict[str, list[str]] = {"vibration": [], "acoustic": [], "power": []}
+    m_buckets: dict[str, list[dict[str, Any]]] = {"vibration": [], "acoustic": [], "power": []}
 
     for rid in sorted(target_runs):
         for w in run_windows.get(rid, []):
             nat_gap = bool(w["natural_mtc_gap"])
             t0, t1 = float(w["t_start_s"]), float(w["t_end_s"])
             mtc_df = w.get("mtc_df")
+            base_cnt = float(w.get("pwr_sample_count", 0.0 if nat_gap else 7.0))
+            base_gap = float(w.get("pwr_gap_ratio", 1.0 if nat_gap else 0.0))
+
             for mod in ("vibration", "acoustic", "power"):
                 clean_sig = w["signals"][mod]
                 is_gap_pwr = bool(mod == "power" and nat_gap)
-                clean_meta = {
-                    "natural_mtc_gap": is_gap_pwr,
-                    "is_injected_fault": False,
-                    "injected_missing_ratio": 0.0,
-                }
+                if mod == "power" and mtc_df is not None:
+                    clean_meta: dict[str, Any] = {
+                        "natural_mtc_gap": is_gap_pwr,
+                        "is_injected_fault": False,
+                        "injected_missing_ratio": 0.0,
+                        "t_start_s": t0,
+                        "t_end_s": t1,
+                        "sample_times": w.get("power_sample_times"),
+                        "last_prior_sample_s": w.get("power_last_prior_s"),
+                    }
+                elif mod == "power":
+                    clean_meta = _power_meta_from_replay(
+                        base_cnt=base_cnt,
+                        base_gap=base_gap,
+                        fault_type=None,
+                        severity=0.0,
+                        nat_gap=is_gap_pwr,
+                        miss_r=0.0,
+                        t0=t0,
+                        t1=t1,
+                    )
+                else:
+                    clean_meta = {
+                        "natural_mtc_gap": False,
+                        "is_injected_fault": False,
+                        "injected_missing_ratio": 0.0,
+                    }
+
                 feats_clean = extract_signal_dna_features(
-                    clean_sig, ref_stats=ref_stats[mod], meta=clean_meta
+                    clean_sig, ref_stats=ref_stats[mod], meta=clean_meta, modality=mod
                 )
-                Xs.append(_vectorize(feats_clean))
-                ys.append(FailureType.NONE.value)
-                rels.append(0.95 if not is_gap_pwr else 0.92)
-                metas.append(
+                X_buckets[mod].append(_vectorize(feats_clean, mod))
+                y_buckets[mod].append(FailureType.NONE.value)
+                m_buckets[mod].append(
                     {
                         "run_id": rid,
                         "modality": mod,
@@ -249,29 +355,67 @@ def _build_examples(
                     }
                 )
 
-                for f_type in FAULT_TYPES:
+                for f_type in FAULTS_BY_MODALITY[mod]:
                     for sev in severities:
                         if mod == "power" and mtc_df is not None:
                             corr_df, p_meta = corrupt_power_mtc_window(
                                 mtc_df, t0, t1, fault_type=f_type, severity=sev, rng=rng
                             )
                             sub = corr_df[(corr_df["time"] >= t0) & (corr_df["time"] <= t1)]
+                            valid_mask = pd.to_numeric(sub["watt"], errors="coerce").notna()
                             sig_corr = (
-                                sub["watt"].to_numpy(dtype=np.float64)
-                                if not sub.empty
+                                pd.to_numeric(sub.loc[valid_mask, "watt"], errors="coerce")
+                                .to_numpy(dtype=np.float64)
+                                if valid_mask.any()
                                 else np.empty(0)
                             )
-                            inj_meta = {
+                            corr_t = (
+                                sub.loc[valid_mask, "time"].to_numpy(dtype=np.float64)
+                                if valid_mask.any()
+                                else np.empty(0)
+                            )
+                            prior_c = (
+                                (corr_df["time"] < t0)
+                                & pd.to_numeric(corr_df["watt"], errors="coerce").notna()
+                            )
+                            prior_ct = corr_df.loc[prior_c, "time"].to_numpy(dtype=np.float64)
+                            inj_meta: dict[str, Any] = {
                                 "natural_mtc_gap": nat_gap,
                                 "is_injected_fault": True,
                                 "injected_missing_ratio": p_meta["injected_missing_ratio"],
+                                "t_start_s": t0,
+                                "t_end_s": t1,
+                                "sample_times": corr_t,
+                                "last_prior_sample_s": (
+                                    float(prior_ct[-1]) if prior_ct.size else None
+                                ),
                             }
-                        else:
-                            rail = 0.99 * (1.0 - 0.5 * sev) if (
-                                mod == "acoustic" and f_type == FailureType.SATURATION
-                            ) else None
+                        elif mod == "power":
                             sig_corr, miss_r = corrupt_1d_array(
-                                clean_sig, fault_type=f_type, severity=sev, rng=rng, rail_abs=rail
+                                clean_sig, fault_type=f_type, severity=sev, rng=rng
+                            )
+                            inj_meta = _power_meta_from_replay(
+                                base_cnt=base_cnt,
+                                base_gap=base_gap,
+                                fault_type=f_type,
+                                severity=sev,
+                                nat_gap=False,
+                                miss_r=miss_r,
+                                t0=t0,
+                                t1=t1,
+                            )
+                        else:
+                            rail = (
+                                0.99 * (1.0 - 0.5 * sev)
+                                if (mod == "acoustic" and f_type == FailureType.SATURATION)
+                                else None
+                            )
+                            sig_corr, miss_r = corrupt_1d_array(
+                                clean_sig,
+                                fault_type=f_type,
+                                severity=sev,
+                                rng=rng,
+                                rail_abs=rail,
                             )
                             inj_meta = {
                                 "natural_mtc_gap": False,
@@ -280,15 +424,11 @@ def _build_examples(
                             }
 
                         feats_inj = extract_signal_dna_features(
-                            sig_corr, ref_stats=ref_stats[mod], meta=inj_meta
+                            sig_corr, ref_stats=ref_stats[mod], meta=inj_meta, modality=mod
                         )
-                        Xs.append(_vectorize(feats_inj))
-                        ys.append(f_type.value)
-                        target_rel = 0.0 if f_type == FailureType.DROPOUT else max(
-                            0.02, 1.0 - 0.92 * sev
-                        )
-                        rels.append(target_rel)
-                        metas.append(
+                        X_buckets[mod].append(_vectorize(feats_inj, mod))
+                        y_buckets[mod].append(f_type.value)
+                        m_buckets[mod].append(
                             {
                                 "run_id": rid,
                                 "modality": mod,
@@ -298,7 +438,50 @@ def _build_examples(
                             }
                         )
 
-    return np.vstack(Xs), ys, np.asarray(rels, dtype=np.float64), metas
+    X_out = {m: np.vstack(rows) for m, rows in X_buckets.items() if rows}
+    return X_out, y_buckets, m_buckets
+
+
+def _apply_oof_threshold_decisions(
+    *,
+    cal_probs: np.ndarray,
+    probs: np.ndarray,
+    cls_list: list[str],
+    meta_list: list[dict[str, Any]],
+    X_mod: np.ndarray,
+    modality: str,
+    threshold: float,
+) -> tuple[list[str], list[float]]:
+    """Convert calibrated P(healthy) + multi-class fault probabilities into discrete flags."""
+    miss_col = feature_names_for_modality(modality).index("missing_ratio")
+    non_none_indices = [
+        i for i, cname in enumerate(cls_list) if cname != FailureType.NONE.value
+    ]
+    preds: list[str] = []
+    rels: list[float] = []
+    for idx, m in enumerate(meta_list):
+        if (
+            modality == "power"
+            and m["natural_mtc_gap"]
+            and not m["is_injected_fault"]
+        ):
+            preds.append(FailureType.NONE.value)
+            rels.append(round(float(np.clip(cal_probs[idx], 0.0, 1.0)), 4))
+            continue
+
+        rel = float(np.clip(cal_probs[idx], 0.0, 1.0))
+        if float(X_mod[idx, miss_col]) >= 0.99:
+            preds.append(FailureType.DROPOUT.value)
+            rels.append(0.0)
+        elif rel < threshold and non_none_indices:
+            sub_p = probs[idx, non_none_indices]
+            p_type = cls_list[non_none_indices[int(np.argmax(sub_p))]]
+            preds.append(p_type)
+            rels.append(0.0 if p_type == FailureType.DROPOUT.value else round(rel, 4))
+        else:
+            preds.append(FailureType.NONE.value)
+            rels.append(round(rel, 4))
+    return preds, rels
 
 
 def train_and_evaluate_signal_dna(
@@ -308,15 +491,15 @@ def train_and_evaluate_signal_dna(
     report_path: Path = REPO_ROOT / "artifacts" / "signal_dna_report.json",
     model_path: Path = REPO_ROOT / "artifacts" / "models" / "signal_dna.joblib",
     seed: int = 42,
+    target_clean_fpr: float = 0.045,
 ) -> dict[str, Any]:
-    """Cross-validate on DEV group folds, confirm natural gaps safe, fit final TRAIN model."""
+    """Train per-modality Signal DNA on TRAIN folds, calibrate P(healthy) on VAL folds."""
     folds = splits["group_k_folds"]
-    oof_true: list[str] = []
-    oof_pred: list[str] = []
-    oof_rel: list[float] = []
-    oof_meta: list[dict[str, Any]] = []
+    modalities = ("vibration", "acoustic", "power")
 
+    raw_oof_records: dict[str, list[dict[str, Any]]] = {m: [] for m in modalities}
     for fold in folds:
+        fid = int(fold["fold"])
         tr_runs = set(fold["train_runs"])
         va_runs = set(fold["val_runs"])
         active_va = va_runs & set(run_windows.keys())
@@ -324,51 +507,141 @@ def train_and_evaluate_signal_dna(
             continue
 
         ref_fold = _build_reference_stats(run_windows, tr_runs)
-        X_tr, y_tr, rel_tr, _ = _build_examples(
+        X_tr_by_mod, y_tr_by_mod, _ = _build_examples(
             run_windows,
             tr_runs,
             ref_fold,
             severities=TRAIN_SEVERITIES,
-            seed=seed + int(fold["fold"]),
+            seed=seed + fid,
         )
-        X_va, y_va, _, meta_va = _build_examples(
+        X_va_by_mod, y_va_by_mod, meta_va_by_mod = _build_examples(
             run_windows,
             active_va,
             ref_fold,
             severities=CURVE_SEVERITIES[1:],
-            seed=seed + 100 + int(fold["fold"]),
+            seed=seed + 100 + fid,
         )
         fold_model = SignalDNAModel.fit(
-            X=X_tr,
-            y_fault_type=y_tr,
-            y_reliability=rel_tr,
+            X_by_mod=X_tr_by_mod,
+            y_by_mod=y_tr_by_mod,
             ref_stats_by_mod=ref_fold,
             seed=seed,
         )
-        probs = fold_model.clf.predict_proba(X_va)
-        cls_list = [str(c) for c in fold_model.clf.classes_]
-        preds = [cls_list[int(i)] for i in np.argmax(probs, axis=1)]
-        p_none_idx = cls_list.index(FailureType.NONE.value)
-        p_none = probs[:, p_none_idx]
-        reg_rel = np.clip(fold_model.reg.predict(X_va), 0.0, 1.0)
-        rel_pred = np.clip(0.5 * reg_rel + 0.5 * p_none, 0.0, 1.0)
+        for mod in modalities:
+            p_none, probs, cls_list = fold_model.raw_p_healthy(mod, X_va_by_mod[mod])
+            raw_oof_records[mod].append(
+                {
+                    "fold": fid,
+                    "X_va": X_va_by_mod[mod],
+                    "y_va": y_va_by_mod[mod],
+                    "meta_va": meta_va_by_mod[mod],
+                    "raw_p_none": p_none,
+                    "probs": probs,
+                    "cls_list": cls_list,
+                }
+            )
 
-        for idx, m in enumerate(meta_va):
-            # Enforce natural MTConnect gap immunity parity with SignalDNAModel.predict_one
-            if (
-                m["modality"] == "power"
-                and m["natural_mtc_gap"]
-                and not m["is_injected_fault"]
-            ):
-                preds[idx] = FailureType.NONE.value
-                rel_pred[idx] = 0.92
-            elif preds[idx] == FailureType.DROPOUT.value:
-                rel_pred[idx] = 0.0
+    oof_true: list[str] = []
+    oof_pred: list[str] = []
+    oof_rel: list[float] = []
+    oof_raw_rel: list[float] = []
+    oof_meta: list[dict[str, Any]] = []
+    per_mod_cal_info: dict[str, dict[str, Any]] = {}
+    final_calibrators: dict[str, Any] = {}
+    final_cal_methods: dict[str, str] = {}
+    final_thresholds: dict[str, float] = {}
 
-        oof_true.extend(y_va)
-        oof_pred.extend(preds)
-        oof_rel.extend([float(r) for r in rel_pred])
-        oof_meta.extend(meta_va)
+    for mod in modalities:
+        recs = raw_oof_records[mod]
+        all_raw_m = np.concatenate([r["raw_p_none"] for r in recs])
+        all_y_m = [y for r in recs for y in r["y_va"]]
+        all_healthy_m = np.array(
+            [1 if y == FailureType.NONE.value else 0 for y in all_y_m], dtype=np.int64
+        )
+        mod_cal_preds: list[float] = []
+        mod_raw_preds: list[float] = []
+        mod_true_m: list[str] = []
+        mod_pred_m: list[str] = []
+        mod_meta_m: list[dict[str, Any]] = []
+        fold_thresholds: list[float] = []
+        fold_methods: list[str] = []
+
+        # Cross-validated leave-one-fold-out calibration & <=5% FPR threshold evaluation
+        for i, rec in enumerate(recs):
+            if len(recs) >= 2:
+                other_raw = np.concatenate([r["raw_p_none"] for j, r in enumerate(recs) if j != i])
+                other_y = np.concatenate(
+                    [
+                        np.array(
+                            [1 if y == FailureType.NONE.value else 0 for y in r["y_va"]],
+                            dtype=np.int64,
+                        )
+                        for j, r in enumerate(recs)
+                        if j != i
+                    ]
+                )
+            else:
+                other_raw = rec["raw_p_none"]
+                other_y = np.array(
+                    [1 if y == FailureType.NONE.value else 0 for y in rec["y_va"]], dtype=np.int64
+                )
+
+            cal_i, meth_i, thr_i, _ = fit_reliability_calibrator(
+                other_raw, other_y, method="auto", max_clean_fpr=target_clean_fpr
+            )
+            fold_thresholds.append(float(thr_i))
+            fold_methods.append(meth_i)
+            cal_probs_i = apply_calibrator(cal_i, meth_i, rec["raw_p_none"])
+            preds_i, rels_i = _apply_oof_threshold_decisions(
+                cal_probs=cal_probs_i,
+                probs=rec["probs"],
+                cls_list=rec["cls_list"],
+                meta_list=rec["meta_va"],
+                X_mod=rec["X_va"],
+                modality=mod,
+                threshold=thr_i,
+            )
+            mod_true_m.extend(rec["y_va"])
+            mod_pred_m.extend(preds_i)
+            mod_cal_preds.extend(rels_i)
+            mod_raw_preds.extend([float(v) for v in rec["raw_p_none"]])
+            mod_meta_m.extend(rec["meta_va"])
+
+        oof_true.extend(mod_true_m)
+        oof_pred.extend(mod_pred_m)
+        oof_rel.extend(mod_cal_preds)
+        oof_raw_rel.extend(mod_raw_preds)
+        oof_meta.extend(mod_meta_m)
+
+        # Fit full validation-OOF calibrator + threshold for promoted model
+        full_cal, full_meth, full_thr, ece_diag = fit_reliability_calibrator(
+            all_raw_m, all_healthy_m, method="auto", max_clean_fpr=target_clean_fpr
+        )
+        final_calibrators[mod] = full_cal
+        final_cal_methods[mod] = full_meth
+        final_thresholds[mod] = full_thr
+
+        # Compute OOF fault detection recall at the calibrated operating threshold
+        fault_idx = [j for j, m in enumerate(mod_meta_m) if m["is_injected_fault"]]
+        fault_det = [j for j in fault_idx if mod_pred_m[j] != FailureType.NONE.value]
+        n_f = len(fault_idx)
+        k_f = len(fault_det)
+        per_mod_cal_info[mod] = {
+            "calibrator_method": full_meth,
+            "fold_calibrator_methods": fold_methods,
+            "operating_threshold_p_healthy": round(full_thr, 6),
+            "fold_thresholds_mean": round(float(np.mean(fold_thresholds)), 6),
+            "fold_thresholds_std": round(
+                float(np.std(fold_thresholds, ddof=1)) if len(fold_thresholds) > 1 else 0.0, 6
+            ),
+            "oof_raw_ece": round(binary_ece(all_healthy_m, np.asarray(mod_raw_preds)), 6),
+            "oof_calibrated_ece": round(binary_ece(all_healthy_m, np.asarray(mod_cal_preds)), 6),
+            "in_sample_val_ece_diag": ece_diag,
+            "fault_count": n_f,
+            "faults_detected_at_threshold": k_f,
+            "fault_recall_at_threshold": round(k_f / max(1, n_f), 4),
+            "fault_recall_wilson_ci95": _wilson_ci(k_f, n_f),
+        }
 
     prec, rec, f1, sup = precision_recall_fscore_support(
         oof_true, oof_pred, labels=list(SIGNAL_DNA_CLASSES), zero_division=0
@@ -390,7 +663,7 @@ def train_and_evaluate_signal_dna(
     n_clean = len(clean_indices)
     k_clean_fa = len(clean_flagged)
     per_mod_clean_fpr: dict[str, dict[str, Any]] = {}
-    for mod_name in ("vibration", "acoustic", "power"):
+    for mod_name in modalities:
         m_idx = [i for i in clean_indices if oof_meta[i]["modality"] == mod_name]
         m_fa = [i for i in m_idx if oof_pred[i] != FailureType.NONE.value]
         n_m = len(m_idx)
@@ -402,10 +675,15 @@ def train_and_evaluate_signal_dna(
             "clean_recall": round(1.0 - fpr_m, 4) if n_m else 0.0,
             "false_alarm_rate": round(fpr_m, 4) if n_m else 0.0,
             "wilson_ci95": _wilson_ci(k_m, n_m),
+            "operating_threshold": per_mod_cal_info[mod_name]["operating_threshold_p_healthy"],
+            "fault_recall_at_threshold": per_mod_cal_info[mod_name]["fault_recall_at_threshold"],
+            "fault_recall_wilson_ci95": per_mod_cal_info[mod_name]["fault_recall_wilson_ci95"],
         }
 
     clean_fpr = k_clean_fa / max(1, n_clean)
     clean_cp = _clopper_pearson_bounds(k_clean_fa, n_clean)
+    all_fault_indices = [i for i, m in enumerate(oof_meta) if m["is_injected_fault"]]
+    all_fault_det = [i for i in all_fault_indices if oof_pred[i] != FailureType.NONE.value]
     clean_window_false_alarm = {
         "clean_count": n_clean,
         "flagged_as_fault": k_clean_fa,
@@ -413,50 +691,57 @@ def train_and_evaluate_signal_dna(
         "false_alarm_rate": round(clean_fpr, 4) if n_clean else 0.0,
         "wilson_ci95": _wilson_ci(k_clean_fa, n_clean),
         "clopper_pearson_ci95": clean_cp["two_sided_ci95"],
+        "overall_fault_recall_at_threshold": round(
+            len(all_fault_det) / max(1, len(all_fault_indices)), 4
+        ),
+        "overall_fault_recall_wilson_ci95": _wilson_ci(
+            len(all_fault_det), len(all_fault_indices)
+        ),
         "per_modality": per_mod_clean_fpr,
     }
 
-    # Reliability calibration vs severity with CIs, quantiles, nominal targets, bias & Spearman r
-    rel_curve: list[dict[str, Any]] = []
-    all_targets: list[float] = []
-    all_preds: list[float] = []
-    all_sevs: list[float] = []
-    for i, m in enumerate(oof_meta):
-        sev = float(m["severity"])
-        target_rel = (
-            (0.92 if (m["modality"] == "power" and m["natural_mtc_gap"]) else 0.95)
-            if not m["is_injected_fault"]
-            else max(0.02, 1.0 - 0.92 * sev)
-        )
-        all_targets.append(target_rel)
-        all_preds.append(float(oof_rel[i]))
-        all_sevs.append(sev)
+    # Reliability vs severity with bootstrap CIs & binary P(healthy) calibration ECE
+    all_y_healthy = np.array(
+        [0 if m["is_injected_fault"] else 1 for m in oof_meta], dtype=np.int64
+    )
+    all_rel_arr = np.asarray(oof_rel, dtype=np.float64)
+    all_raw_arr = np.asarray(oof_raw_rel, dtype=np.float64)
+    overall_raw_ece = binary_ece(all_y_healthy, all_raw_arr)
+    overall_cal_ece = binary_ece(all_y_healthy, all_rel_arr)
 
+    rng_boot = np.random.default_rng(seed)
+    rel_curve: list[dict[str, Any]] = []
+    all_sevs = [float(m["severity"]) for m in oof_meta]
     for sev in CURVE_SEVERITIES:
         idx_s = [i for i, m in enumerate(oof_meta) if abs(float(m["severity"]) - sev) < 1e-6]
         vals = np.asarray([oof_rel[i] for i in idx_s], dtype=np.float64)
-        targs = np.asarray([all_targets[i] for i in idx_s], dtype=np.float64)
+        h_vals = np.asarray([all_y_healthy[i] for i in idx_s], dtype=np.float64)
         if vals.size:
             mean_v = float(np.mean(vals))
             std_v = float(np.std(vals, ddof=1)) if vals.size > 1 else 0.0
-            se_v = std_v / float(np.sqrt(vals.size))
-            t_mean = float(np.mean(targs))
+            if vals.size > 1:
+                b_means = [
+                    float(np.mean(vals[rng_boot.integers(0, vals.size, size=vals.size)]))
+                    for _ in range(400)
+                ]
+                ci_lo, ci_hi = float(np.percentile(b_means, 2.5)), float(np.percentile(b_means, 97.5))
+            else:
+                ci_lo, ci_hi = mean_v, mean_v
+            obs_healthy_rate = float(np.mean(h_vals))
+            k_h = int(np.sum(h_vals))
             rel_curve.append(
                 {
                     "severity": float(sev),
                     "count": int(vals.size),
                     "mean_reliability": round(mean_v, 4),
                     "std_reliability": round(std_v, 4),
-                    "ci95_low": round(max(0.0, mean_v - 1.959964 * se_v), 4),
-                    "ci95_high": round(min(1.0, mean_v + 1.959964 * se_v), 4),
+                    "ci95_low": round(max(0.0, ci_lo), 4),
+                    "ci95_high": round(min(1.0, ci_hi), 4),
                     "median": round(float(np.median(vals)), 4),
                     "iqr_p25": round(float(np.percentile(vals, 25)), 4),
                     "iqr_p75": round(float(np.percentile(vals, 75)), 4),
-                    "p05": round(float(np.percentile(vals, 5)), 4),
-                    "p95": round(float(np.percentile(vals, 95)), 4),
-                    "nominal_target_reliability": round(t_mean, 4),
-                    "calibration_bias": round(mean_v - t_mean, 4),
-                    "mae_vs_target": round(float(np.mean(np.abs(vals - targs))), 4),
+                    "observed_healthy_rate": round(obs_healthy_rate, 4),
+                    "observed_healthy_wilson_ci95": _wilson_ci(k_h, int(vals.size)),
                 }
             )
         else:
@@ -471,25 +756,21 @@ def train_and_evaluate_signal_dna(
                     "median": 0.0,
                     "iqr_p25": 0.0,
                     "iqr_p75": 0.0,
-                    "p05": 0.0,
-                    "p95": 0.0,
-                    "nominal_target_reliability": 0.0,
-                    "calibration_bias": 0.0,
-                    "mae_vs_target": 0.0,
+                    "observed_healthy_rate": 0.0,
+                    "observed_healthy_wilson_ci95": [0.0, 1.0],
                 }
             )
 
     sp_r, sp_p = (
-        spearmanr(-np.asarray(all_sevs), np.asarray(all_preds)) if all_preds else (0.0, 1.0)
+        spearmanr(-np.asarray(all_sevs), all_rel_arr) if oof_rel else (0.0, 1.0)
     )
     calibration_summary = {
+        "reliability_definition": "Calibrated P(healthy | x, modality) fitted on validation folds",
+        "overall_raw_ece": round(overall_raw_ece, 6),
+        "overall_calibrated_ece": round(overall_cal_ece, 6),
+        "per_modality": per_mod_cal_info,
         "spearman_r_neg_severity": round(float(0.0 if np.isnan(sp_r) else sp_r), 4),
         "spearman_p_value": round(float(1.0 if np.isnan(sp_p) else sp_p), 6),
-        "overall_mae_vs_target": round(
-            float(np.mean(np.abs(np.asarray(all_preds) - np.asarray(all_targets)))), 4
-        )
-        if all_preds
-        else 0.0,
         "clean_mean_reliability": rel_curve[0]["mean_reliability"],
         "clean_ci95": [rel_curve[0]["ci95_low"], rel_curve[0]["ci95_high"]],
     }
@@ -515,17 +796,20 @@ def train_and_evaluate_signal_dna(
         else None
     )
 
-    # Fit final deployable SignalDNAModel strictly on outer TRAIN runs only (never val/test!)
+    # Fit final deployable SignalDNAModel base classifiers on outer TRAIN runs only
+    # and attach validation-OOF calibrated thresholds/calibrators per modality.
     outer_train_runs = {e["run_id"] for e in splits["splits"]["train"]} & set(run_windows.keys())
     final_ref = _build_reference_stats(run_windows, outer_train_runs)
-    X_fin, y_fin, rel_fin, _ = _build_examples(
+    X_fin_by_mod, y_fin_by_mod, _ = _build_examples(
         run_windows, outer_train_runs, final_ref, severities=TRAIN_SEVERITIES, seed=seed
     )
     final_model = SignalDNAModel.fit(
-        X=X_fin,
-        y_fault_type=y_fin,
-        y_reliability=rel_fin,
+        X_by_mod=X_fin_by_mod,
+        y_by_mod=y_fin_by_mod,
         ref_stats_by_mod=final_ref,
+        calibrator_by_mod=final_calibrators,
+        calibrator_method_by_mod=final_cal_methods,
+        threshold_by_mod=final_thresholds,
         seed=seed,
     )
     final_model.save(model_path)
@@ -539,6 +823,9 @@ def train_and_evaluate_signal_dna(
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "seed": seed,
         "evaluation_pool": "DEV_5_group_folds_only",
+        "calibration_protocol": "leave_one_val_fold_out_for_eval__full_dev_oof_for_promoted_model",
+        "power_feature_schema": list(feature_names_for_modality("power")),
+        "power_injected_fault_types": [ft.value for ft in POWER_FAULT_TYPES],
         "final_model_fit_runs": sorted(outer_train_runs),
         "model_path": rel_model_path,
         "macro_f1": round(float(np.mean(f1)), 4),

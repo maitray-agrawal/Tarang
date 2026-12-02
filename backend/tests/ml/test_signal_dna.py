@@ -10,6 +10,8 @@ from ml.train_signal_dna import train_and_evaluate_signal_dna
 
 from app.schemas import FailureType
 from app.sensor_intelligence.signal_dna import (
+    POWER_SIGNAL_DNA_FEATURE_NAMES,
+    SIGNAL_DNA_FEATURE_NAMES,
     ModalityReferenceStats,
     SignalDNAHealthProvider,
     SignalDNAModel,
@@ -92,12 +94,15 @@ def test_signal_dna_train_eval_curve_and_natural_gap_protection(tmp_path: Path) 
         "power",
     }
     assert rep["reliability_calibration_summary"]["spearman_r_neg_severity"] > 0.3
+    assert "overall_calibrated_ece" in rep["reliability_calibration_summary"]
+    assert "operating_threshold" in rep["clean_window_false_alarm"]["per_modality"]["power"]
+    assert "fault_recall_at_threshold" in rep["clean_window_false_alarm"]["per_modality"]["power"]
     assert rep["macro_f1"] > 0.6
 
     curve = rep["reliability_vs_severity"]
     assert curve[0]["mean_reliability"] > curve[-1]["mean_reliability"]
     assert curve[0]["ci95_low"] <= curve[0]["mean_reliability"] <= curve[0]["ci95_high"]
-    assert "iqr_p25" in curve[0] and "iqr_p75" in curve[0]
+    assert "observed_healthy_rate" in curve[0] and "iqr_p75" in curve[0]
 
     loaded = SignalDNAModel.load(model_path)
     gap_pred = loaded.predict_one(
@@ -125,6 +130,40 @@ def test_signal_dna_feature_signatures() -> None:
     assert f_flat["diff_zero_ratio"] == 1.0
     assert f_flat["flatline_variance"] == 0.0
     assert f_drift["drift_slope_z"] > f_clean["drift_slope_z"] + 2.0
+
+    # Power modality omits value-variance flatline/stale features and never clips on clean plateaus
+    for bad_key in (
+        "flatline_variance",
+        "log_variance",
+        "diff_zero_ratio",
+        "max_stale_run_ratio",
+        "unique_ratio",
+    ):
+        assert bad_key not in POWER_SIGNAL_DNA_FEATURE_NAMES
+    expected_power = {
+        "pwr_sample_count",
+        "pwr_gap_ratio",
+        "time_since_last_sample_s",
+        "sample_jitter_s",
+    }
+    assert expected_power.issubset(POWER_SIGNAL_DNA_FEATURE_NAMES)
+    assert len(SIGNAL_DNA_FEATURE_NAMES) == 12
+
+    ref_pwr = ModalityReferenceStats.fit_from_arrays([np.array([4200.0, 4210.0, 4200.0])])
+    f_pwr_plateau = extract_signal_dna_features(
+        np.full(7, 4200.0),
+        ref_stats=ref_pwr,
+        meta={
+            "t_start_s": 0.0,
+            "t_end_s": 1.0,
+            "sample_times": np.linspace(0.05, 0.90, 7),
+        },
+        modality="power",
+    )
+    assert f_pwr_plateau["clip_ratio"] == 0.0
+    assert f_pwr_plateau["pwr_sample_count"] == 7.0
+    assert f_pwr_plateau["pwr_gap_ratio"] == 0.0
+    assert f_pwr_plateau["time_since_last_sample_s"] < 0.2
 
 
 def test_signal_dna_batch_inference_and_fault_scoping(tmp_path: Path) -> None:

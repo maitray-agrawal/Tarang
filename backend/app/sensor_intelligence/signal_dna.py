@@ -10,7 +10,9 @@ from typing import Any
 
 import joblib
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
 
 from app.schemas import (
     Availability,
@@ -56,6 +58,39 @@ SIGNAL_DNA_FEATURE_NAMES: tuple[str, ...] = (
     "ks_stat",
     "natural_gap_flag",
 )
+
+# Power (MTConnect ~7 Hz watts) drops value-variance flatline/stale features because clean
+# controller watts exhibit natural constant plateaus; instead it tracks polling integrity.
+POWER_SIGNAL_DNA_FEATURE_NAMES: tuple[str, ...] = (
+    "missing_ratio",
+    "pwr_sample_count",
+    "pwr_gap_ratio",
+    "time_since_last_sample_s",
+    "sample_jitter_s",
+    "clip_ratio",
+    "noise_floor_shift",
+    "drift_mean_z",
+    "drift_slope_z",
+    "ks_stat",
+    "natural_gap_flag",
+)
+
+POWER_SIGNAL_DNA_CLASSES: tuple[str, ...] = (
+    FailureType.NONE.value,
+    FailureType.DROPOUT.value,
+    FailureType.INTERMITTENT.value,
+    FailureType.STALE.value,
+    FailureType.DRIFT.value,
+    FailureType.SATURATION.value,
+    FailureType.NOISE.value,
+)
+
+
+def feature_names_for_modality(modality: str | None) -> tuple[str, ...]:
+    """Return ordered Signal DNA feature names for a modality."""
+    if modality == Modality.POWER.value:
+        return POWER_SIGNAL_DNA_FEATURE_NAMES
+    return SIGNAL_DNA_FEATURE_NAMES
 
 
 @dataclass(frozen=True)
@@ -123,20 +158,106 @@ def _approx_ks_against_quantiles(sample: np.ndarray, ref_q: np.ndarray) -> float
     return float(np.max(np.abs(emp_cdf - ref_cdf)))
 
 
+def _extract_power_timing_features(
+    *,
+    arr_size: int,
+    valid_count: int,
+    nan_frac: float,
+    natural_gap: bool,
+    explicit_missing: float,
+    meta: dict[str, Any],
+) -> dict[str, float]:
+    """Compute MTConnect ~7 Hz power polling integrity features cleanly."""
+    win_dur = float(meta.get("window_duration_s", 1.0))
+    nominal_hz = float(meta.get("nominal_power_hz", 6.86))
+    expected_samples = max(1.0, nominal_hz * win_dur)
+    t_end_s = float(meta.get("t_end_s", win_dur))
+
+    sample_times_raw = meta.get("sample_times")
+    if sample_times_raw is not None:
+        st = np.asarray(sample_times_raw, dtype=np.float64)
+        st = st[np.isfinite(st)]
+        sample_count = float(meta.get("pwr_sample_count", st.size))
+        gap_ratio = float(
+            meta.get("pwr_gap_ratio", np.clip(1.0 - sample_count / expected_samples, 0.0, 1.0))
+        )
+        if st.size > 0:
+            default_tsls = max(0.0, t_end_s - float(np.max(st)))
+        else:
+            last_prior = meta.get("last_prior_sample_s")
+            default_tsls = (
+                min(30.0, max(win_dur, t_end_s - float(last_prior)))
+                if last_prior is not None
+                else min(30.0, win_dur + 1.0)
+            )
+        tsls = float(meta.get("pwr_time_since_last_sample_s", default_tsls))
+        if st.size >= 3:
+            default_jitter = float(np.std(np.diff(np.sort(st))))
+        elif st.size == 2:
+            default_jitter = abs(float(st[1] - st[0]) - (1.0 / nominal_hz))
+        else:
+            default_jitter = 0.0
+        jitter = float(meta.get("pwr_sample_jitter_s", default_jitter))
+    else:
+        fallback_count = 0.0 if (natural_gap or arr_size == 0) else min(7.0, float(valid_count))
+        sample_count = float(meta.get("pwr_sample_count", fallback_count))
+        gap_ratio = float(
+            meta.get("pwr_gap_ratio", np.clip(1.0 - sample_count / expected_samples, 0.0, 1.0))
+        )
+        default_tsls = (
+            min(30.0, win_dur + 0.5)
+            if sample_count <= 0.0
+            else min(win_dur, 0.5 / max(1.0, sample_count))
+        )
+        tsls = float(meta.get("pwr_time_since_last_sample_s", default_tsls))
+        default_jitter = 0.015 if sample_count >= 3 else 0.0
+        jitter = float(meta.get("pwr_sample_jitter_s", default_jitter))
+
+    miss_est = max(explicit_missing, nan_frac)
+    if arr_size == 0 and not natural_gap:
+        miss_est = 1.0
+    return {
+        "missing_ratio": float(np.clip(miss_est, 0.0, 1.0)),
+        "pwr_sample_count": float(max(0.0, sample_count)),
+        "pwr_gap_ratio": float(np.clip(gap_ratio, 0.0, 1.0)),
+        "time_since_last_sample_s": float(np.clip(tsls, 0.0, 30.0)),
+        "sample_jitter_s": float(np.clip(jitter, 0.0, 5.0)),
+    }
+
+
 def extract_signal_dna_features(
     signal: np.ndarray | None,
     *,
     ref_stats: ModalityReferenceStats | None = None,
     meta: dict[str, Any] | None = None,
+    modality: str | None = None,
 ) -> dict[str, float]:
     """Compute interpretable physical health descriptors for one modality window."""
     m = meta or {}
     natural_gap = bool(m.get("natural_mtc_gap", False))
     explicit_missing = float(m.get("injected_missing_ratio", 0.0))
+    is_power = modality == Modality.POWER.value
 
     if signal is None or np.asarray(signal).size == 0:
-        # Empty array with natural gap flag only means MTConnect polled 0 times naturally
         is_drop = 0.0 if (natural_gap and not m.get("is_injected_fault", False)) else 1.0
+        if is_power:
+            timing = _extract_power_timing_features(
+                arr_size=0,
+                valid_count=0,
+                nan_frac=is_drop,
+                natural_gap=natural_gap,
+                explicit_missing=explicit_missing,
+                meta=m,
+            )
+            return {
+                **timing,
+                "clip_ratio": 0.0,
+                "noise_floor_shift": -5.0 if is_drop else 0.0,
+                "drift_mean_z": 0.0,
+                "drift_slope_z": 0.0,
+                "ks_stat": 1.0 if is_drop else 0.0,
+                "natural_gap_flag": 1.0 if natural_gap else 0.0,
+            }
         return {
             "missing_ratio": max(explicit_missing, is_drop),
             "flatline_variance": 0.0,
@@ -159,6 +280,25 @@ def extract_signal_dna_features(
     valid = arr[finite_mask]
 
     if valid.size == 0:
+        if is_power:
+            timing = _extract_power_timing_features(
+                arr_size=n,
+                valid_count=0,
+                nan_frac=1.0,
+                natural_gap=natural_gap,
+                explicit_missing=explicit_missing,
+                meta=m,
+            )
+            return {
+                **timing,
+                "missing_ratio": 1.0,
+                "clip_ratio": 0.0,
+                "noise_floor_shift": -5.0,
+                "drift_mean_z": 0.0,
+                "drift_slope_z": 0.0,
+                "ks_stat": 1.0,
+                "natural_gap_flag": 1.0 if natural_gap else 0.0,
+            }
         return {
             "missing_ratio": 1.0,
             "flatline_variance": 0.0,
@@ -174,13 +314,11 @@ def extract_signal_dna_features(
             "natural_gap_flag": 1.0 if natural_gap else 0.0,
         }
 
-    # Note: zero-masked burst dropouts (not natural hold) show up in explicit_missing / exact 0s
     exact_zero_frac = float(np.mean(valid == 0.0))
     miss_est = max(explicit_missing, nan_frac)
     if exact_zero_frac > 0.99:
         miss_est = max(miss_est, 1.0)
     elif exact_zero_frac >= 0.12 and not natural_gap and np.std(valid) > 0:
-        # Heuristic zero-burst check for intermittent dropouts (not carried-forward gaps)
         miss_est = max(miss_est, exact_zero_frac)
 
     var = float(np.var(valid))
@@ -197,13 +335,14 @@ def extract_signal_dna_features(
     unique_ratio = float(len(np.unique(np.round(valid, 8))) / max(1, valid.size))
 
     max_abs = float(np.max(np.abs(valid)))
-    if max_abs > 1e-6:
+    ptp = float(np.ptp(valid))
+    if max_abs > 1e-6 and ptp > 1e-6 * max_abs:
         near_rail = np.abs(np.abs(valid) - max_abs) <= (1e-3 * max_abs)
         clip_ratio = float(np.mean(near_rail))
-        # Distinguish a single clean sine peak from true clipping (>= 3% pinned at rail)
         if int(np.sum(near_rail)) <= 2 and n >= 16:
             clip_ratio = 0.0
     else:
+        # Constant/plateau signals have near-zero peak-to-peak range and are not rail clipping
         clip_ratio = 0.0
 
     ref_mean = ref_stats.mean if ref_stats else float(np.mean(valid))
@@ -227,6 +366,26 @@ def extract_signal_dna_features(
 
     ks = _approx_ks_against_quantiles(valid, ref_q)
 
+    if is_power:
+        timing = _extract_power_timing_features(
+            arr_size=n,
+            valid_count=int(valid.size),
+            nan_frac=nan_frac,
+            natural_gap=natural_gap,
+            explicit_missing=explicit_missing,
+            meta=m,
+        )
+        return {
+            **timing,
+            "missing_ratio": float(np.clip(max(timing["missing_ratio"], miss_est), 0.0, 1.0)),
+            "clip_ratio": float(np.clip(clip_ratio, 0.0, 1.0)),
+            "noise_floor_shift": noise_shift,
+            "drift_mean_z": drift_mean_z,
+            "drift_slope_z": drift_slope_z,
+            "ks_stat": float(np.clip(ks, 0.0, 1.0)),
+            "natural_gap_flag": 1.0 if natural_gap else 0.0,
+        }
+
     return {
         "missing_ratio": float(np.clip(miss_est, 0.0, 1.0)),
         "flatline_variance": var,
@@ -243,58 +402,191 @@ def extract_signal_dna_features(
     }
 
 
-def _vectorize_dna_features(feats: dict[str, float]) -> np.ndarray:
-    return np.array([float(feats[k]) for k in SIGNAL_DNA_FEATURE_NAMES], dtype=np.float64)
+def _vectorize_dna_features(
+    feats: dict[str, float],
+    feature_names: tuple[str, ...] = SIGNAL_DNA_FEATURE_NAMES,
+) -> np.ndarray:
+    return np.array([float(feats[k]) for k in feature_names], dtype=np.float64)
+
+
+def binary_ece(y_binary: np.ndarray, probs: np.ndarray, n_bins: int = 15) -> float:
+    """Compute binary 15-bin Expected Calibration Error for P(healthy | x)."""
+    y = np.asarray(y_binary, dtype=np.float64)
+    p = np.clip(np.asarray(probs, dtype=np.float64), 0.0, 1.0)
+    if y.size == 0:
+        return 0.0
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    total = 0.0
+    n = float(y.size)
+    for m in range(n_bins):
+        lo, hi = float(edges[m]), float(edges[m + 1])
+        mask = (p >= lo) & (p <= hi) if m == 0 else (p > lo) & (p <= hi)
+        cnt = int(np.sum(mask))
+        if cnt > 0:
+            total += (cnt / n) * abs(float(np.mean(y[mask])) - float(np.mean(p[mask])))
+    return float(total)
+
+
+def _logit(p: np.ndarray) -> np.ndarray:
+    clipped = np.clip(np.asarray(p, dtype=np.float64), 1e-4, 1.0 - 1e-4)
+    return np.log(clipped / (1.0 - clipped))
+
+
+def apply_calibrator(
+    calibrator: IsotonicRegression | LogisticRegression | None,
+    method: str,
+    raw_p_healthy: np.ndarray,
+) -> np.ndarray:
+    """Map raw classifier P(none) scores through a validation-fitted calibrator."""
+    p = np.clip(np.asarray(raw_p_healthy, dtype=np.float64), 1e-4, 1.0 - 1e-4)
+    if calibrator is None or method == "identity":
+        return p
+    if method == "isotonic" and isinstance(calibrator, IsotonicRegression):
+        return np.clip(calibrator.predict(p), 0.0, 1.0)
+    if method == "platt" and isinstance(calibrator, LogisticRegression):
+        return np.clip(calibrator.predict_proba(_logit(p).reshape(-1, 1))[:, 1], 0.0, 1.0)
+    return p
+
+
+def select_clean_fpr_threshold(
+    clean_probs: np.ndarray,
+    *,
+    max_clean_fpr: float = 0.05,
+    fallback: float = 0.5,
+) -> float:
+    """Pick largest cutoff tau (flag iff P(healthy) < tau) keeping clean FPR <= max_clean_fpr."""
+    arr = np.sort(np.asarray(clean_probs, dtype=np.float64))
+    if arr.size == 0:
+        return float(fallback)
+    # Candidate cutoffs placed mid-way or slightly below observed clean probabilities
+    candidates = sorted(
+        {
+            0.0,
+            *[max(0.0, float(v) - 1e-6) for v in np.unique(arr)],
+            *np.linspace(0.05, 0.95, 91).tolist(),
+        },
+        reverse=True,
+    )
+    for thr in candidates:
+        fpr = float(np.mean(arr < thr))
+        if fpr <= max_clean_fpr + 1e-12:
+            return round(float(np.clip(thr, 0.0, 0.99)), 6)
+    return round(float(max(0.0, float(np.quantile(arr, max_clean_fpr)) - 1e-6)), 6)
+
+
+def fit_reliability_calibrator(
+    raw_p_healthy: np.ndarray,
+    y_healthy: np.ndarray,
+    *,
+    method: str = "auto",
+    max_clean_fpr: float = 0.05,
+) -> tuple[IsotonicRegression | LogisticRegression | None, str, float, dict[str, float]]:
+    """Fit Platt / isotonic calibration on validation-fold OOF P(none) & select <=5% FPR cutoff."""
+    raw = np.clip(np.asarray(raw_p_healthy, dtype=np.float64), 1e-4, 1.0 - 1e-4)
+    y_bin = np.asarray(y_healthy, dtype=np.int64)
+    if len(set(y_bin.tolist())) < 2:
+        return None, "identity", 0.5, {"raw_ece": 0.0, "calibrated_ece": 0.0}
+
+    iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
+    iso.fit(raw, y_bin)
+    iso_probs = apply_calibrator(iso, "isotonic", raw)
+
+    lr = LogisticRegression(C=10.0, max_iter=1000)
+    lr.fit(_logit(raw).reshape(-1, 1), y_bin)
+    platt_probs = apply_calibrator(lr, "platt", raw)
+
+    raw_ece = binary_ece(y_bin, raw)
+    iso_ece = binary_ece(y_bin, iso_probs)
+    platt_ece = binary_ece(y_bin, platt_probs)
+
+    if method == "isotonic" or (method == "auto" and iso_ece <= platt_ece):
+        chosen_cal, chosen_name, cal_probs, cal_ece = iso, "isotonic", iso_probs, iso_ece
+    else:
+        chosen_cal, chosen_name, cal_probs, cal_ece = lr, "platt", platt_probs, platt_ece
+
+    thr = select_clean_fpr_threshold(cal_probs[y_bin == 1], max_clean_fpr=max_clean_fpr)
+    return (
+        chosen_cal,
+        chosen_name,
+        thr,
+        {
+            "raw_ece": round(raw_ece, 6),
+            "isotonic_ece": round(iso_ece, 6),
+            "platt_ece": round(platt_ece, 6),
+            "calibrated_ece": round(cal_ece, 6),
+        },
+    )
 
 
 class SignalDNAModel:
-    """Trained failure classifier + calibrated reliability [0, 1] estimator per sensor stream."""
+    """Per-modality Signal DNA fault classifier + validation-calibrated P(healthy) estimator."""
 
     def __init__(
         self,
         *,
         ref_stats_by_mod: dict[str, ModalityReferenceStats],
-        clf: HistGradientBoostingClassifier,
-        reg: HistGradientBoostingRegressor,
+        clf_by_mod: dict[str, HistGradientBoostingClassifier],
+        calibrator_by_mod: dict[str, IsotonicRegression | LogisticRegression | None] | None = None,
+        calibrator_method_by_mod: dict[str, str] | None = None,
+        threshold_by_mod: dict[str, float] | None = None,
         seed: int = 42,
     ) -> None:
         self.ref_stats_by_mod = ref_stats_by_mod
-        self.clf = clf
-        self.reg = reg
+        self.clf_by_mod = clf_by_mod
+        self.calibrator_by_mod = calibrator_by_mod or {m: None for m in clf_by_mod}
+        self.calibrator_method_by_mod = calibrator_method_by_mod or {
+            m: "identity" for m in clf_by_mod
+        }
+        self.threshold_by_mod = threshold_by_mod or {m: 0.5 for m in clf_by_mod}
         self.seed = seed
 
     @classmethod
     def fit(
         cls,
         *,
-        X: np.ndarray,
-        y_fault_type: list[str],
-        y_reliability: np.ndarray,
+        X_by_mod: dict[str, np.ndarray],
+        y_by_mod: dict[str, list[str]],
         ref_stats_by_mod: dict[str, ModalityReferenceStats],
+        calibrator_by_mod: dict[str, IsotonicRegression | LogisticRegression | None] | None = None,
+        calibrator_method_by_mod: dict[str, str] | None = None,
+        threshold_by_mod: dict[str, float] | None = None,
         seed: int = 42,
     ) -> SignalDNAModel:
-        """Fit Signal DNA classifier & reliability regressor strictly on TRAIN examples."""
-        clf = HistGradientBoostingClassifier(
-            max_depth=4,
-            max_iter=100,
-            learning_rate=0.08,
-            l2_regularization=1.0,
-            min_samples_leaf=10,
-            class_weight="balanced",
-            random_state=seed,
+        """Fit per-modality fault-type classifiers strictly on TRAIN examples."""
+        clf_by_mod: dict[str, HistGradientBoostingClassifier] = {}
+        for mod, X_mod in X_by_mod.items():
+            clf = HistGradientBoostingClassifier(
+                max_depth=4,
+                max_iter=100,
+                learning_rate=0.08,
+                l2_regularization=1.0,
+                min_samples_leaf=10,
+                class_weight="balanced",
+                random_state=seed,
+            )
+            clf.fit(X_mod, np.asarray(y_by_mod[mod], dtype=object))
+            clf_by_mod[mod] = clf
+        return cls(
+            ref_stats_by_mod=ref_stats_by_mod,
+            clf_by_mod=clf_by_mod,
+            calibrator_by_mod=calibrator_by_mod,
+            calibrator_method_by_mod=calibrator_method_by_mod,
+            threshold_by_mod=threshold_by_mod,
+            seed=seed,
         )
-        clf.fit(X, np.asarray(y_fault_type, dtype=object))
 
-        reg = HistGradientBoostingRegressor(
-            max_depth=4,
-            max_iter=100,
-            learning_rate=0.08,
-            l2_regularization=1.0,
-            min_samples_leaf=10,
-            random_state=seed,
-        )
-        reg.fit(X, np.clip(np.asarray(y_reliability, dtype=np.float64), 0.0, 1.0))
-        return cls(ref_stats_by_mod=ref_stats_by_mod, clf=clf, reg=reg, seed=seed)
+    def raw_p_healthy(
+        self, modality: str, X_mod: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, list[str]]:
+        """Return (raw_p_none, probs_matrix, class_names) from a modality's classifier."""
+        clf = self.clf_by_mod[modality]
+        probs = clf.predict_proba(X_mod)
+        cls_list = [str(c) for c in clf.classes_]
+        if FailureType.NONE.value in cls_list:
+            p_none = probs[:, cls_list.index(FailureType.NONE.value)]
+        else:
+            p_none = np.full(X_mod.shape[0], 0.5, dtype=np.float64)
+        return p_none, probs, cls_list
 
     def predict_one(
         self,
@@ -303,63 +595,23 @@ class SignalDNAModel:
         *,
         meta: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Predict failure type, probabilities, and calibrated reliability in [0, 1]."""
-        m = meta or {}
-        # Guard natural MTConnect gaps cleanly: natural polling pauses are NEVER faults.
-        if (
-            modality == Modality.POWER.value
-            and m.get("natural_mtc_gap", False)
-            and not m.get("is_injected_fault", False)
-            and float(m.get("injected_missing_ratio", 0.0)) == 0.0
-        ):
-            if signal is None or np.asarray(signal).size == 0 or np.all(np.isfinite(signal)):
-                feats = extract_signal_dna_features(
-                    signal, ref_stats=self.ref_stats_by_mod.get(modality), meta=m
-                )
-                return {
-                    "failure_type": FailureType.NONE.value,
-                    "reliability": 0.92,
-                    "natural_gap_protected": True,
-                    "features": feats,
-                }
-
-        ref = self.ref_stats_by_mod.get(modality)
-        feats = extract_signal_dna_features(signal, ref_stats=ref, meta=m)
-        vec = _vectorize_dna_features(feats).reshape(1, -1)
-
-        probs = self.clf.predict_proba(vec)[0]
-        cls_list = [str(c) for c in self.clf.classes_]
-        pred_type = cls_list[int(np.argmax(probs))]
-        p_none = float(probs[cls_list.index(FailureType.NONE.value)]) if (
-            FailureType.NONE.value in cls_list
-        ) else 0.5
-
-        reg_rel = float(np.clip(self.reg.predict(vec)[0], 0.0, 1.0))
-        reliability = round(float(np.clip(0.5 * reg_rel + 0.5 * p_none, 0.0, 1.0)), 4)
-        if pred_type == FailureType.DROPOUT.value or feats["missing_ratio"] >= 0.99:
-            pred_type = FailureType.DROPOUT.value
-            reliability = 0.0
-
-        return {
-            "failure_type": pred_type,
-            "reliability": reliability,
-            "natural_gap_protected": False,
-            "features": feats,
-        }
+        """Predict failure type and calibrated P(healthy) reliability in [0, 1]."""
+        return self.predict_batch([(modality, signal, meta)])[0]
 
     def predict_batch(
         self,
         items: list[tuple[str, np.ndarray | None, dict[str, Any] | None]],
     ) -> list[dict[str, Any]]:
-        """Vectorized batch Signal DNA prediction across multiple modalities in one call."""
+        """Vectorized batch Signal DNA prediction grouped per modality feature schema."""
         results: list[dict[str, Any] | None] = [None] * len(items)
-        eval_indices: list[int] = []
-        eval_feats: list[dict[str, float]] = []
-        eval_vecs: list[np.ndarray] = []
+        by_mod: dict[str, list[tuple[int, dict[str, float], np.ndarray]]] = {}
 
         for idx, (modality, signal, meta) in enumerate(items):
             m = meta or {}
             ref = self.ref_stats_by_mod.get(modality)
+            feats = extract_signal_dna_features(
+                signal, ref_stats=ref, meta=m, modality=modality
+            )
             if (
                 modality == Modality.POWER.value
                 and m.get("natural_mtc_gap", False)
@@ -367,43 +619,59 @@ class SignalDNAModel:
                 and float(m.get("injected_missing_ratio", 0.0)) == 0.0
             ):
                 if signal is None or np.asarray(signal).size == 0 or np.all(np.isfinite(signal)):
-                    feats = extract_signal_dna_features(signal, ref_stats=ref, meta=m)
+                    p_nat = 0.92
+                    if modality in self.clf_by_mod:
+                        vec_nat = _vectorize_dna_features(
+                            feats, feature_names_for_modality(modality)
+                        ).reshape(1, -1)
+                        p_none_nat, _, _ = self.raw_p_healthy(modality, vec_nat)
+                        p_nat = float(
+                            apply_calibrator(
+                                self.calibrator_by_mod.get(modality),
+                                self.calibrator_method_by_mod.get(modality, "identity"),
+                                p_none_nat,
+                            )[0]
+                        )
                     results[idx] = {
                         "failure_type": FailureType.NONE.value,
-                        "reliability": 0.92,
+                        "reliability": round(float(np.clip(p_nat, 0.0, 1.0)), 4),
                         "natural_gap_protected": True,
                         "features": feats,
                     }
                     continue
-            feats = extract_signal_dna_features(signal, ref_stats=ref, meta=m)
-            eval_indices.append(idx)
-            eval_feats.append(feats)
-            eval_vecs.append(_vectorize_dna_features(feats))
 
-        if eval_vecs:
-            mat = np.vstack(eval_vecs)
-            probs = self.clf.predict_proba(mat)
-            reg_rels = np.clip(self.reg.predict(mat), 0.0, 1.0)
-            cls_list = [str(c) for c in self.clf.classes_]
-            p_none_idx = (
-                cls_list.index(FailureType.NONE.value)
-                if FailureType.NONE.value in cls_list
-                else None
+            vec = _vectorize_dna_features(feats, feature_names_for_modality(modality))
+            by_mod.setdefault(modality, []).append((idx, feats, vec))
+
+        for modality, bucket in by_mod.items():
+            mat = np.vstack([row[2] for row in bucket])
+            p_none, probs, cls_list = self.raw_p_healthy(modality, mat)
+            cal_rels = apply_calibrator(
+                self.calibrator_by_mod.get(modality),
+                self.calibrator_method_by_mod.get(modality, "identity"),
+                p_none,
             )
-            for row_i, orig_i in enumerate(eval_indices):
-                feats = eval_feats[row_i]
-                p_row = probs[row_i]
-                pred_type = cls_list[int(np.argmax(p_row))]
-                p_none = float(p_row[p_none_idx]) if p_none_idx is not None else 0.5
-                reliability = round(
-                    float(np.clip(0.5 * float(reg_rels[row_i]) + 0.5 * p_none, 0.0, 1.0)), 4
-                )
-                if pred_type == FailureType.DROPOUT.value or feats["missing_ratio"] >= 0.99:
+            thr = float(self.threshold_by_mod.get(modality, 0.5))
+            non_none_indices = [
+                i for i, cname in enumerate(cls_list) if cname != FailureType.NONE.value
+            ]
+
+            for row_i, (orig_i, feats, _vec) in enumerate(bucket):
+                rel = float(np.clip(cal_rels[row_i], 0.0, 1.0))
+                if feats["missing_ratio"] >= 0.99:
                     pred_type = FailureType.DROPOUT.value
-                    reliability = 0.0
+                    rel = 0.0
+                elif rel < thr and non_none_indices:
+                    sub_p = probs[row_i, non_none_indices]
+                    pred_type = cls_list[non_none_indices[int(np.argmax(sub_p))]]
+                    if pred_type == FailureType.DROPOUT.value:
+                        rel = 0.0
+                else:
+                    pred_type = FailureType.NONE.value
+
                 results[orig_i] = {
                     "failure_type": pred_type,
-                    "reliability": reliability,
+                    "reliability": round(rel, 4),
                     "natural_gap_protected": False,
                     "features": feats,
                 }
@@ -487,6 +755,7 @@ class SignalDNAHealthProvider(HealthProvider):
         base_meta: dict[str, Any],
         mod: Modality,
         fault: FaultSpec | None,
+        features: dict[str, float] | None = None,
     ) -> dict[str, Any]:
         inj_mod = base_meta.get("injected_modality")
         targets_mod = bool(
@@ -506,6 +775,18 @@ class SignalDNAHealthProvider(HealthProvider):
                 else 0.0
             ),
         }
+        if mod == Modality.POWER:
+            feat_map = features or {}
+            for key in (
+                "pwr_sample_count",
+                "pwr_gap_ratio",
+                "pwr_time_since_last_sample_s",
+                "pwr_sample_jitter_s",
+            ):
+                if key in base_meta:
+                    mod_meta[key] = float(base_meta[key])
+                elif key in feat_map and np.isfinite(feat_map[key]):
+                    mod_meta[key] = float(feat_map[key])
         return mod_meta
 
     def evaluate(
@@ -531,7 +812,7 @@ class SignalDNAHealthProvider(HealthProvider):
                     (
                         mod.value,
                         np.asarray(arr),
-                        self._modality_meta(meta, mod, faults.get(mod)),
+                        self._modality_meta(meta, mod, faults.get(mod), features=features),
                     )
                 )
 
