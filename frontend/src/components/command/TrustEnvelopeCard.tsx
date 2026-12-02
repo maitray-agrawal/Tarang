@@ -1,5 +1,9 @@
 import type { TrustEnvelope } from '../../api/types'
-import { formatMachineState, getUncertaintyBand } from '../../utils/modalityMeta'
+import {
+  formatMachineState,
+  getUncertaintyBand,
+  isAvailabilityOnlyModel,
+} from '../../utils/modalityMeta'
 import { CheckCircleIcon, DiamondIcon, InfoIcon, ShieldIcon } from '../Icons'
 import { StatusChip, type UiVariant } from '../StatusChip'
 
@@ -77,6 +81,7 @@ export function TrustEnvelopeCard({
   }
 
   const uncertaintyBand = getUncertaintyBand(trust.uncertainty)
+  const availabilityOnly = isAvailabilityOnlyModel(trust.model_version)
 
   return (
     <section
@@ -113,16 +118,16 @@ export function TrustEnvelopeCard({
         </button>
       </div>
 
-      <div className="rounded-xl bg-[#F8FAFC] border border-[#E6E9EC] p-3 flex items-center justify-between">
-        <span className="text-xs text-[#5B6B75] font-medium">Primary Prediction</span>
+      <div className="rounded-xl bg-[#F8FAFC] border border-[#E6E9EC] p-3 flex items-center justify-between gap-2">
+        <span className="text-xs text-[#5B6B75] font-medium shrink-0">Primary Prediction</span>
         <span
-          className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold ${
-            trust.abstained
+          className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold text-right ${
+            trust.abstained || availabilityOnly
               ? 'bg-abstained-hatch text-white'
               : 'bg-[#D7F2EA] text-[#0E7C7B]'
           }`}
         >
-          {formatMachineState(trust.state, trust.abstained)}
+          {formatMachineState(trust.state, trust.abstained, trust.model_version)}
         </span>
       </div>
 
@@ -140,9 +145,11 @@ export function TrustEnvelopeCard({
             </span>
           </div>
           <div className="text-lg font-bold text-[#0F1B22] mt-0.5">
-            {(trust.confidence * 100).toFixed(1)}%
+            {availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
           </div>
-          <div className="text-[10px] text-[#5B6B75]">Max class probability</div>
+          <div className="text-[10px] text-[#5B6B75]">
+            {availabilityOnly ? 'No calibrated model yet' : 'Max class probability'}
+          </div>
         </div>
 
         <div className="rounded-xl border border-[#E6E9EC] p-3">

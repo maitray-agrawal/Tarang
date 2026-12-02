@@ -5,7 +5,7 @@ import {
   isPhysicalModality,
   MODALITY_META,
 } from '../../utils/modalityMeta'
-import { DiamondIcon } from '../Icons'
+import { DiamondIcon, InfoIcon } from '../Icons'
 
 export interface SignalDNACardProps {
   status: ModalityStatus
@@ -70,8 +70,17 @@ export function SignalDNACard({ status, samples }: SignalDNACardProps) {
 
       <div className="flex items-end justify-between gap-3">
         <div>
-          <div className="text-[10px] font-mono uppercase text-[#5B6B75]">
-            {physical ? 'Reliability Score' : 'Context Sync'}
+          <div className="flex items-center gap-1 text-[10px] font-mono uppercase text-[#5B6B75]">
+            <span>{physical ? 'Sensor health' : 'Context Sync'}</span>
+            {physical && (
+              <span
+                title="Health score from the Signal DNA fault detector (0.00-1.00), not the probability that the machine state prediction is correct."
+                aria-label="Sensor health tooltip"
+                className="cursor-help"
+              >
+                <InfoIcon className="w-3 h-3" />
+              </span>
+            )}
           </div>
           <div className="text-xl font-bold font-mono text-[#0F1B22]">
             {status.reliability.toFixed(2)}

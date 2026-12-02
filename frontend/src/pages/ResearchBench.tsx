@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getExperimentById, getExperiments } from '../api/client'
+import { ApiHttpError, getExperimentById, getExperiments } from '../api/client'
 import type { ExperimentResult } from '../api/types'
 import { AblationBarChart } from '../components/bench/AblationBarChart'
 import { CalibrationReliabilityPanel } from '../components/bench/CalibrationReliabilityPanel'
@@ -27,6 +27,14 @@ export function ResearchBench() {
       })
       .catch((err) => {
         if (cancelled) return
+        if (
+          err instanceof ApiHttpError &&
+          (err.status === 404 || err.status === 501)
+        ) {
+          setExperiments([])
+          setError(null)
+          return
+        }
         setError(
           err instanceof Error
             ? err.message
@@ -105,7 +113,7 @@ export function ResearchBench() {
     return (
       <div className="tarang-card p-8 text-center space-y-2">
         <h2 className="text-base font-bold text-[#0F1B22]">
-          No Stored Experiment Artifacts Found
+          No stored experiment results yet
         </h2>
         <p className="text-xs font-mono text-[#5B6B75]">
           Run E1–E7 evaluation pipelines to populate /api/experiments before viewing benchmark results.

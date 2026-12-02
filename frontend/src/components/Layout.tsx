@@ -48,6 +48,15 @@ export function Layout({ children }: { children: ReactNode }) {
     dataOrigin === 'synthetic_dev'
       ? 'synthetic_dev'
       : (currentFrame?.data_origin ?? currentFrame?.source ?? 'replay')
+  const frameSyntheticFlag = (
+    currentFrame as ({ synthetic_dev?: boolean } | null)
+  )?.synthetic_dev
+  const activeRunSynthetic =
+    runs.find((r) => r.run_id === currentFrame?.run_id)?.synthetic_dev === true
+  const badgeSyntheticDev =
+    frameSyntheticFlag !== undefined
+      ? Boolean(frameSyntheticFlag)
+      : activeRunSynthetic || isSyntheticDev
   const isLiveTelemetry = resolvedOrigin === 'live'
   const legacyStreamLabel = isLiveTelemetry ? 'LIVE' : 'REPLAY'
   const machineOptions =
@@ -183,7 +192,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ))}
             </select>
 
-            <SourceBadge dataOrigin={resolvedOrigin} />
+            <SourceBadge dataOrigin={resolvedOrigin} syntheticDev={badgeSyntheticDev} />
             <span className="sr-only">{legacyStreamLabel}</span>
 
             <select

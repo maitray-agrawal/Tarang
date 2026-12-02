@@ -109,11 +109,27 @@ export const MODALITY_META: Record<Modality, ModalityDisplayMeta> = {
   },
 }
 
+export const AVAILABILITY_ONLY_MODEL_VERSION = 'tarang-dataset-availability-only'
+export const INSUFFICIENT_EVIDENCE_LABEL = 'Insufficient evidence: no calibrated model yet'
+
+export function isAvailabilityOnlyModel(
+  modelVersion: string | undefined | null,
+): boolean {
+  return modelVersion === AVAILABILITY_ONLY_MODEL_VERSION
+}
+
 export function isPhysicalModality(modality: Modality): boolean {
   return modality !== 'mtconnect'
 }
 
-export function formatMachineState(state: MachineState, abstained: boolean): string {
+export function formatMachineState(
+  state: MachineState,
+  abstained: boolean,
+  modelVersion?: string | null,
+): string {
+  if (isAvailabilityOnlyModel(modelVersion)) {
+    return INSUFFICIENT_EVIDENCE_LABEL
+  }
   if (abstained) return 'ABSTAINED'
   switch (state) {
     case 'normal':

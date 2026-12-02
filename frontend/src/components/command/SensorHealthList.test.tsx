@@ -65,6 +65,12 @@ describe('SensorHealthList', () => {
     expect(screen.getByText('0.00')).toBeTruthy()
     expect(screen.getByText('0.62')).toBeTruthy()
     expect(screen.getByText('0.96')).toBeTruthy()
+    expect(screen.getAllByText('Sensor health').length).toBe(3)
+    expect(screen.queryByText('Reliability')).toBeNull()
+    const tooltips = screen.getAllByLabelText('Sensor health tooltip')
+    expect(tooltips.length).toBe(3)
+    expect(tooltips[0].getAttribute('title')).toMatch(/Signal DNA fault detector/i)
+    expect(tooltips[0].getAttribute('title')).toMatch(/not the probability/i)
 
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
     expect(onReconnect).toHaveBeenCalledWith('vibration')

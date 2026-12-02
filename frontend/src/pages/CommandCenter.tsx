@@ -13,7 +13,7 @@ import type { CommandScenario } from '../fixtures/syntheticDev'
 import { useEvents } from '../hooks/useEvents'
 import { useSensorsHealth } from '../hooks/useSensorsHealth'
 import { useTrustLatest } from '../hooks/useTrustLatest'
-import { isPhysicalModality } from '../utils/modalityMeta'
+import { isAvailabilityOnlyModel, isPhysicalModality } from '../utils/modalityMeta'
 
 const SCENARIO_PILLS: Array<{ id: CommandScenario; label: string }> = [
   { id: 'normal', label: 'Normal Operation' },
@@ -164,7 +164,9 @@ export function CommandCenter() {
         >
           <div>
             <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#FCA5A5]">
-              ABSTAINED — Insufficient Evidence
+              {isAvailabilityOnlyModel(trust.model_version)
+                ? 'ABSTAINED — Insufficient evidence: no calibrated model yet'
+                : 'ABSTAINED — Insufficient Evidence'}
             </div>
             <p className="text-xs text-slate-200 mt-0.5">
               {trust.abstain_reason ??

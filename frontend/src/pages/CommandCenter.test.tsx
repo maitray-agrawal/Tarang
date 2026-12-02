@@ -216,4 +216,60 @@ describe('CommandCenter & TrustDrawer', () => {
     ).length
     expect(trustCallsAfter2s).toBeGreaterThan(trustCallsInitial)
   })
+
+  it('uses backend frame synthetic_dev flag for red DEV DATA badge and hides class predictions when model_version is tarang-dataset-availability-only', () => {
+    const normal = buildSyntheticScenario('normal').frame
+    const availabilityFrame = {
+      ...normal,
+      data_origin: 'replay' as const,
+      synthetic_dev: true,
+      trust: {
+        ...normal.trust,
+        state: 'defective_tool' as const,
+        confidence: 0.45,
+        uncertainty: 0.9,
+        abstained: true,
+        abstain_reason: 'Availability-only baseline active.',
+        model_version: 'tarang-dataset-availability-only',
+        probs: { normal: 0.2, abnormal: 0.35, defective_tool: 0.45 },
+      },
+    }
+
+    render(
+      <TarangProvider
+        initialFrame={availabilityFrame}
+        initialHistory={[]}
+        initialMode="ws_connected"
+        initialSynthetic={false}
+        disableNetworkEffects
+      >
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </TarangProvider>,
+    )
+
+    const badge = screen.getByTestId('stream-origin-badge')
+    expect(badge.textContent).toContain('DEV DATA')
+    expect(badge.className).toContain('#D64545')
+
+    expect(
+      screen.getByText('ABSTAINED — Insufficient evidence: no calibrated model yet'),
+    ).toBeTruthy()
+    expect(
+      screen.getAllByText('Insufficient evidence: no calibrated model yet').length,
+    ).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText('Defective Tool')).toBeNull()
+    expect(screen.queryByText('Abnormal Behavior')).toBeNull()
+    expect(screen.queryByText('Normal Cutting')).toBeNull()
+    expect(screen.queryByText('45.0%')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Inspect Envelope/i }))
+    const dialog = screen.getByRole('dialog', { name: /Trust Envelope Drawer/i })
+    expect(
+      within(dialog).getByText(/class prediction probabilities are withheld/i),
+    ).toBeTruthy()
+    expect(within(dialog).queryByText('Defective Tool')).toBeNull()
+    expect(within(dialog).queryByText('45.0%')).toBeNull()
+  })
 })

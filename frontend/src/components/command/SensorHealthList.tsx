@@ -6,7 +6,7 @@ import {
   isPhysicalModality,
   MODALITY_META,
 } from '../../utils/modalityMeta'
-import { CheckCircleIcon, DiamondIcon } from '../Icons'
+import { CheckCircleIcon, DiamondIcon, InfoIcon } from '../Icons'
 import { StatusChip, type UiVariant } from '../StatusChip'
 
 export interface SensorHealthListProps {
@@ -177,9 +177,20 @@ export function SensorHealthList({
                   </span>
                 )}
 
-                <div className="w-32">
+                <div className="w-36">
                   <div className="flex items-center justify-between text-[11px] font-mono mb-1">
-                    <span className="text-[#5B6B75]">Reliability</span>
+                    <span className="inline-flex items-center gap-1 text-[#5B6B75]">
+                      <span>{physical ? 'Sensor health' : 'Context sync'}</span>
+                      {physical && (
+                        <span
+                          title="Health score from the Signal DNA fault detector (0.00-1.00), not the probability that the machine state prediction is correct."
+                          aria-label="Sensor health tooltip"
+                          className="cursor-help text-[#5B6B75]"
+                        >
+                          <InfoIcon className="w-3 h-3" />
+                        </span>
+                      )}
+                    </span>
                     <span className="font-semibold text-[#0F1B22]">
                       {item.reliability.toFixed(2)}
                     </span>

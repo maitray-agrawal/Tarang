@@ -4,15 +4,16 @@ export type SourceOriginValue = Source | 'synthetic_dev'
 
 export interface SourceBadgeProps {
   dataOrigin: SourceOriginValue
+  syntheticDev?: boolean
 }
 
-export function SourceBadge({ dataOrigin }: SourceBadgeProps) {
-  if (dataOrigin === 'synthetic_dev') {
+export function SourceBadge({ dataOrigin, syntheticDev = false }: SourceBadgeProps) {
+  if (syntheticDev || dataOrigin === 'synthetic_dev') {
     return (
       <span
         data-testid="stream-origin-badge"
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-[#FEF2F2] text-[#D64545] border border-[#D64545]/45"
-        title="Simulated synthetic_dev fixture data (VITE_USE_FIXTURES=1 / API fallback)"
+        title="Simulated synthetic_dev backend/fixture telemetry (not real machining sensor data)"
       >
         <span className="w-1.5 h-1.5 rounded-full bg-[#D64545]" />
         DEV DATA

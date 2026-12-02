@@ -18,6 +18,7 @@ import type {
   HealthResponse,
   MachineInfo,
   Modality,
+  ModalityStatus,
   RecoveryStatusItem,
   StreamFrame,
   SystemEvent,
@@ -54,6 +55,7 @@ export interface TarangContextValue {
   restartReplay: () => Promise<void>
   seekToSeq: (seq: number) => Promise<void>
   triggerReconnect: (modality: Modality) => Promise<void>
+  refreshTelemetry: () => Promise<ModalityStatus[] | null>
   retryConnection: () => void
   isDrawerOpen: boolean
   openDrawer: () => void
@@ -178,6 +180,7 @@ export function TarangProvider({
         restartReplay,
         seekToSeq,
         triggerReconnect,
+        refreshTelemetry: stream.refreshTelemetry,
         retryConnection: stream.retryConnection,
         isDrawerOpen,
         openDrawer,

@@ -13,17 +13,16 @@ import {
 import type {
   HealthResponse,
   MachineInfo,
+  ModalityStatus,
   RecoveryStatusItem,
   StreamFrame,
   SystemEvent,
 } from '../api/types'
-import {
-  buildDevFixtureScenario,
-  DEV_MACHINES,
-  DEV_RUNS,
-  isFixtureModeEnabled,
-} from '../dev/fixtures'
-import { buildSyntheticScenario, type CommandScenario } from '../fixtures/syntheticDev'
+import type { CommandScenario } from '../fixtures/syntheticDev'
+
+export type StreamFrameWithMeta = StreamFrame & {
+  synthetic_dev?: boolean
+}
 
 export type StreamConnectionMode =
   | 'loading'
@@ -51,10 +50,13 @@ export function useStream({
   initialError = null,
   disableNetworkEffects = false,
 }: UseStreamOptions = {}) {
+  const fixtureEnabled =
+    (import.meta.env.DEV || import.meta.env.VITE_USE_FIXTURES === '1') &&
+    import.meta.env.VITE_USE_FIXTURES === '1'
   const [connectionMode, setConnectionMode] = useState<StreamConnectionMode>(initialMode)
   const [isSyntheticDev, setIsSyntheticDev] = useState<boolean>(initialSynthetic)
   const [dataOrigin, setDataOrigin] = useState<StreamFrame['data_origin'] | 'synthetic_dev'>(
-    initialSynthetic && isFixtureModeEnabled()
+    initialSynthetic && fixtureEnabled
       ? 'synthetic_dev'
       : (initialFrame?.data_origin ?? 'replay'),
   )
@@ -84,22 +86,42 @@ export function useStream({
 
   const loadFallbackScenario = useCallback(
     (scenario: CommandScenario, reason: string) => {
-      const fixtureFlag = isFixtureModeEnabled()
-      const bundle = fixtureFlag
-        ? buildDevFixtureScenario(scenario)
-        : buildSyntheticScenario(scenario)
-      setIsSyntheticDev(true)
-      setDataOrigin(fixtureFlag ? 'synthetic_dev' : 'replay')
+      if (import.meta.env.DEV || import.meta.env.VITE_USE_FIXTURES === '1') {
+        void import('../dev/fixtures').then((devMod) => {
+          const fixtureFlag = devMod.isFixtureModeEnabled()
+          const bundle = devMod.buildDevFixtureScenario(scenario)
+          const rawFrame = fixtureFlag
+            ? bundle.frame
+            : {
+                ...bundle.frame,
+                data_origin: 'replay' as const,
+                trust: { ...bundle.frame.trust, data_origin: 'replay' as const },
+              }
+          const rawHistory = fixtureFlag
+            ? bundle.history
+            : bundle.history.map((f) => ({
+                ...f,
+                data_origin: 'replay' as const,
+                trust: { ...f.trust, data_origin: 'replay' as const },
+              }))
+          setIsSyntheticDev(true)
+          setDataOrigin(fixtureFlag ? 'synthetic_dev' : 'replay')
+          setConnectionMode('disconnected')
+          setApiError(reason)
+          setMachines(devMod.DEV_MACHINES)
+          setRuns(devMod.DEV_RUNS)
+          setSelectedRunId(devMod.DEV_RUNS[0].run_id)
+          setCurrentFrame(rawFrame as unknown as StreamFrame)
+          setFrameHistory(rawHistory as unknown as StreamFrame[])
+          setEvents(rawFrame.events)
+          setRecoveryStatus(bundle.recovery)
+        })
+        return
+      }
+      setIsSyntheticDev(false)
       setConnectionMode('disconnected')
       setApiError(reason)
-      setMachines(DEV_MACHINES)
-      setRuns(DEV_RUNS)
-      setSelectedRunId(DEV_RUNS[0].run_id)
-      // DevStreamFrame matches StreamFrame structurally at runtime; retain contract typing cleanly
-      setCurrentFrame(bundle.frame as unknown as StreamFrame)
-      setFrameHistory(bundle.history as unknown as StreamFrame[])
-      setEvents(bundle.frame.events)
-      setRecoveryStatus(bundle.recovery)
+      setCurrentFrame(null)
     },
     [],
   )
@@ -107,16 +129,30 @@ export function useStream({
   const setSyntheticScenario = useCallback(
     (scenario: CommandScenario) => {
       setSyntheticScenarioState(scenario)
-      if (isSyntheticDev) {
-        const fixtureFlag = isFixtureModeEnabled()
-        const bundle = fixtureFlag
-          ? buildDevFixtureScenario(scenario)
-          : buildSyntheticScenario(scenario)
-        setDataOrigin(fixtureFlag ? 'synthetic_dev' : 'replay')
-        setCurrentFrame(bundle.frame as unknown as StreamFrame)
-        setFrameHistory(bundle.history as unknown as StreamFrame[])
-        setEvents(bundle.frame.events)
-        setRecoveryStatus(bundle.recovery)
+      if (isSyntheticDev && (import.meta.env.DEV || import.meta.env.VITE_USE_FIXTURES === '1')) {
+        void import('../dev/fixtures').then((devMod) => {
+          const fixtureFlag = devMod.isFixtureModeEnabled()
+          const bundle = devMod.buildDevFixtureScenario(scenario)
+          const rawFrame = fixtureFlag
+            ? bundle.frame
+            : {
+                ...bundle.frame,
+                data_origin: 'replay' as const,
+                trust: { ...bundle.frame.trust, data_origin: 'replay' as const },
+              }
+          const rawHistory = fixtureFlag
+            ? bundle.history
+            : bundle.history.map((f) => ({
+                ...f,
+                data_origin: 'replay' as const,
+                trust: { ...f.trust, data_origin: 'replay' as const },
+              }))
+          setDataOrigin(fixtureFlag ? 'synthetic_dev' : 'replay')
+          setCurrentFrame(rawFrame as unknown as StreamFrame)
+          setFrameHistory(rawHistory as unknown as StreamFrame[])
+          setEvents(rawFrame.events)
+          setRecoveryStatus(bundle.recovery)
+        })
       }
     },
     [isSyntheticDev],
@@ -133,13 +169,14 @@ export function useStream({
     const safeSensors = Array.isArray(sensors) ? sensors : (prev?.modalities ?? [])
     const safeEvents = Array.isArray(eventList) ? eventList : (prev?.events ?? [])
     const safeRecovery = Array.isArray(recovery) ? recovery : []
-    const synthesizedFromApi: StreamFrame = {
+    const synthesizedFromApi: StreamFrameWithMeta = {
       seq: prev ? prev.seq + 1 : 0,
       ts: new Date().toISOString(),
       run_id: prev?.run_id || selectedRunId || 'api-poll',
       window_id: prev?.window_id || 'latest',
       source: trust.data_origin,
       data_origin: trust.data_origin,
+      synthetic_dev: (prev as StreamFrameWithMeta | null)?.synthetic_dev,
       machine: prev?.machine ?? {
         id: 'CNC MILL / VM20i',
         spindle_rpm: 0,
@@ -160,6 +197,33 @@ export function useStream({
     if (safeEvents.length > 0) setEvents(safeEvents)
     if (safeRecovery.length > 0) setRecoveryStatus(safeRecovery)
   }, [selectedRunId])
+
+  const refreshTelemetry = useCallback(async (): Promise<ModalityStatus[] | null> => {
+    try {
+      const sensors = await getSensorsHealth()
+      const safeSensors = Array.isArray(sensors) ? sensors : null
+      if (safeSensors && safeSensors.length > 0) {
+        setCurrentFrame((prev) => {
+          if (!prev) return prev
+          const updated: StreamFrame = { ...prev, modalities: safeSensors }
+          return updated
+        })
+      }
+      const [trust, eventList, recovery] = await Promise.all([
+        getTrustLatest().catch(() => null),
+        getEvents(50).catch(() => null),
+        getRecoveryStatus().catch(() => null),
+      ])
+      if (trust && typeof trust.abstained === 'boolean') {
+        setCurrentFrame((prev) => (prev ? { ...prev, trust } : prev))
+      }
+      if (Array.isArray(eventList) && eventList.length > 0) setEvents(eventList)
+      if (Array.isArray(recovery) && recovery.length > 0) setRecoveryStatus(recovery)
+      return safeSensors
+    } catch {
+      return null
+    }
+  }, [])
 
   useEffect(() => {
     if (disableNetworkEffects) return
@@ -279,7 +343,7 @@ export function useStream({
     }
 
     const bootstrap = async () => {
-      if (isFixtureModeEnabled()) {
+      if ((import.meta.env.DEV || import.meta.env.VITE_USE_FIXTURES === '1') && import.meta.env.VITE_USE_FIXTURES === '1') {
         try {
           const healthRes = await getHealth()
           if (disposed) return
@@ -364,6 +428,7 @@ export function useStream({
     setRecoveryStatus,
     syntheticScenario,
     setSyntheticScenario,
+    refreshTelemetry,
     retryConnection,
   }
 }

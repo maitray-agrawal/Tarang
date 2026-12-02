@@ -2,6 +2,7 @@ import type { ModalityStatus, SystemEvent, TrustEnvelope } from '../../api/types
 import {
   formatMachineState,
   getUncertaintyBand,
+  isAvailabilityOnlyModel,
   isPhysicalModality,
   PHYSICAL_MODALITIES,
 } from '../../utils/modalityMeta'
@@ -23,10 +24,12 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
   ).length
   const uncertaintyBand = getUncertaintyBand(trust.uncertainty)
   const latestEvent = events[0]
+  const availabilityOnly = isAvailabilityOnlyModel(trust.model_version)
+  const effectiveAbstained = trust.abstained || availabilityOnly
 
   const derivedVariant: UiVariant =
     variant ??
-    (trust.abstained
+    (effectiveAbstained
       ? 'abstained'
       : physicalStatuses.some(
             (m) => m.recovery_phase === 'probation' || m.recovery_phase === 'restoring',
@@ -46,9 +49,9 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
       {/* 1. Machine State */}
       <KpiCard
         title="Machine State"
-        value={formatMachineState(trust.state, trust.abstained)}
+        value={formatMachineState(trust.state, trust.abstained, trust.model_version)}
         badgeText={
-          trust.abstained
+          effectiveAbstained
             ? 'GUARD ACTIVE'
             : trust.inferred_count > 0
               ? 'GHOST ACTIVE'
@@ -56,26 +59,34 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
         }
         variant={derivedVariant}
         subtitle={
-          trust.abstained
-            ? 'Insufficient physical evidence'
-            : `${trust.observed_count} observed · ${trust.inferred_count} inferred`
+          availabilityOnly
+            ? 'Calibrated classification withheld'
+            : trust.abstained
+              ? 'Insufficient physical evidence'
+              : `${trust.observed_count} observed · ${trust.inferred_count} inferred`
         }
       />
 
       {/* 2. Calibrated Confidence (separate from uncertainty) */}
       <KpiCard
         title="Calibrated Confidence"
-        value={`${(trust.confidence * 100).toFixed(1)}%`}
+        value={availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
         tooltip="Calibrated maximum class probability after temperature scaling (independent of ensemble uncertainty)."
-        variant={trust.abstained ? 'failed' : 'healthy'}
-        subtitle="Temperature-scaled max class probability"
+        variant={effectiveAbstained ? 'failed' : 'healthy'}
+        subtitle={
+          availabilityOnly
+            ? 'Insufficient evidence: no calibrated model yet'
+            : 'Temperature-scaled max class probability'
+        }
       >
         <div className="mt-2 h-2 w-full rounded-full bg-[#F1F5F9] overflow-hidden">
           <div
             className="h-full rounded-full transition-all"
             style={{
-              width: `${Math.min(100, Math.max(0, trust.confidence * 100))}%`,
-              backgroundColor: trust.abstained ? '#D64545' : '#0E7C7B',
+              width: availabilityOnly
+                ? '0%'
+                : `${Math.min(100, Math.max(0, trust.confidence * 100))}%`,
+              backgroundColor: effectiveAbstained ? '#D64545' : '#0E7C7B',
             }}
           />
         </div>

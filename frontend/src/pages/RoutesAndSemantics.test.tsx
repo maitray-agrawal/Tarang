@@ -73,6 +73,9 @@ describe('SignalsFusion, FailureLab & ResearchBench', () => {
       screen.getByText(/Awaiting physical sensor restoration/i),
     ).toBeTruthy()
     expect(screen.getByText(/Context Stream \(Not a physical sensor\)/i)).toBeTruthy()
+    expect(screen.getAllByText('Sensor health').length).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText('Reliability Score')).toBeNull()
+    expect(screen.getAllByLabelText('Sensor health tooltip').length).toBeGreaterThanOrEqual(3)
 
     fireEvent.click(screen.getByRole('button', { name: 'spectrum' }))
     expect(screen.getByLabelText('Vibration spectrum chart')).toBeTruthy()
@@ -80,10 +83,28 @@ describe('SignalsFusion, FailureLab & ResearchBench', () => {
 
   it('enforces Failure Lab MTConnect exclusion, flex-wrap pills, legend above ticks, and API wiring', async () => {
     const bundle = buildSyntheticScenario('normal')
+    let faultActive = false
+    const degradedModalities = bundle.frame.modalities.map((m) =>
+      m.modality === 'vibration'
+        ? {
+            ...m,
+            availability: 'missing' as const,
+            reliability: 0.0,
+            failure_type: 'dropout' as const,
+            recovery_phase: 'failed' as const,
+            provenance: 'inferred' as const,
+          }
+        : m,
+    )
+
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.endsWith('/api/failures') && init?.method === 'POST') {
-        return new Response(JSON.stringify({ fault_id: 'fault-123' }), { status: 200 })
+        faultActive = true
+        return new Response(
+          JSON.stringify({ fault_id: 'fault-123', modalities: degradedModalities }),
+          { status: 200 },
+        )
       }
       if (url.endsWith('/api/whatif/run')) {
         return new Response(
@@ -103,7 +124,20 @@ describe('SignalsFusion, FailureLab & ResearchBench', () => {
         )
       }
       if (url.includes('/api/failures/fault-123') && init?.method === 'DELETE') {
+        faultActive = false
         return new Response(null, { status: 204 })
+      }
+      if (url.endsWith('/api/sensors/health')) {
+        return new Response(
+          JSON.stringify(faultActive ? degradedModalities : bundle.frame.modalities),
+          { status: 200 },
+        )
+      }
+      if (url.endsWith('/api/trust/latest')) {
+        return new Response(JSON.stringify(bundle.frame.trust), { status: 200 })
+      }
+      if (url.endsWith('/api/events') || url.endsWith('/api/recovery/status')) {
+        return new Response('[]', { status: 200 })
       }
       return new Response('{}', { status: 200 })
     })
@@ -135,16 +169,28 @@ describe('SignalsFusion, FailureLab & ResearchBench', () => {
       screen.getByText('MTConnect provides contextual machine metadata, not a physical sensor signal.'),
     ).toBeTruthy()
     expect(screen.getByText('Recovery Handshake Protocol')).toBeTruthy()
+    const sensorHealthList = screen.getByRole('list', { name: /Sensor health status rows/i })
+    expect(within(sensorHealthList).queryByText('Ghost Inferred')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
     await waitFor(() => {
       expect(screen.getByText('fault-123')).toBeTruthy()
       expect(screen.getByText('TARANG (Proposed)')).toBeTruthy()
+      expect(
+        within(screen.getByRole('list', { name: /Sensor health status rows/i })).getByText(
+          'Ghost Inferred',
+        ),
+      ).toBeTruthy()
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     await waitFor(() => {
       expect(screen.getByText(/Cleared fault fault-123/i)).toBeTruthy()
+      expect(
+        within(screen.getByRole('list', { name: /Sensor health status rows/i })).queryByText(
+          'Ghost Inferred',
+        ),
+      ).toBeNull()
     })
   })
 
@@ -192,25 +238,27 @@ describe('SignalsFusion, FailureLab & ResearchBench', () => {
     ).toBeTruthy()
   })
 
-  it('renders explicit Research Bench empty and error states without fabricating results', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('[]', { status: 200 })),
-    )
+  it('renders explicit Research Bench empty, 404/501, and error states without fabricating results', async () => {
+    for (const resp of [
+      () => new Response('[]', { status: 200 }),
+      () => new Response('Not Found', { status: 404, statusText: 'Not Found' }),
+      () => new Response('Not Implemented', { status: 501, statusText: 'Not Implemented' }),
+    ]) {
+      vi.stubGlobal('fetch', vi.fn(async () => resp()))
+      render(
+        <TarangProvider initialFrame={null} initialMode="ws_connected" disableNetworkEffects>
+          <MemoryRouter initialEntries={['/bench']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </TarangProvider>,
+      )
 
-    render(
-      <TarangProvider initialFrame={null} initialMode="ws_connected" disableNetworkEffects>
-        <MemoryRouter initialEntries={['/bench']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </TarangProvider>,
-    )
+      await waitFor(() => {
+        expect(screen.getByText(/No stored experiment results yet/i)).toBeTruthy()
+      })
+      cleanup()
+    }
 
-    await waitFor(() => {
-      expect(screen.getByText(/No Stored Experiment Artifacts Found/i)).toBeTruthy()
-    })
-
-    cleanup()
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('Server error', { status: 500, statusText: 'Internal Server Error' })),

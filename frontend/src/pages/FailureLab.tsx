@@ -10,6 +10,7 @@ import { FaultInjectionBuilder } from '../components/failure/FaultInjectionBuild
 import { MultiTrackReplayTimeline } from '../components/failure/MultiTrackReplayTimeline'
 import { RecoveryHandshakeStepper } from '../components/failure/RecoveryHandshakeStepper'
 import { ScenarioComparisonTable } from '../components/failure/ScenarioComparisonTable'
+import { SensorHealthList } from '../components/command/SensorHealthList'
 import { useTarang } from '../context/TarangContext'
 
 const DEFAULT_FAULT_SPEC: FaultSpec = {
@@ -27,7 +28,7 @@ export function FailureLab() {
     recoveryStatus,
     selectedRunId,
     isSyntheticDev,
-    setSyntheticScenario,
+    refreshTelemetry,
     triggerReconnect,
   } = useTarang()
 
@@ -45,18 +46,10 @@ export function FailureLab() {
     setWhatIfError(null)
     setInjectedFault(spec)
 
-    if (isSyntheticDev) {
-      setSyntheticScenario('failed')
-      setStatusMessage(
-        `Applied [synthetic_dev] preview fault (${spec.modality} / ${spec.type}).`,
-      )
-      setBusy(false)
-      return
-    }
-
     try {
       const created = await postFailure(spec)
       setActiveFaultId(created.fault_id)
+      await refreshTelemetry()
       setStatusMessage(`Injected fault ${created.fault_id}.`)
       try {
         const comparison = await runWhatIf({
@@ -85,17 +78,10 @@ export function FailureLab() {
     setWhatIfResult(null)
     setInjectedFault(null)
 
-    if (isSyntheticDev) {
-      setSyntheticScenario('normal')
-      setActiveFaultId(null)
-      setStatusMessage('Cleared [synthetic_dev] preview fault.')
-      setBusy(false)
-      return
-    }
-
     if (activeFaultId) {
       try {
         await deleteFailure(activeFaultId)
+        await refreshTelemetry()
         setStatusMessage(`Cleared fault ${activeFaultId}.`)
       } catch (err) {
         setStatusMessage(err instanceof Error ? err.message : 'Failed to clear fault.')
@@ -150,6 +136,11 @@ export function FailureLab() {
           />
         </div>
       </div>
+
+      <SensorHealthList
+        modalities={currentFrame.modalities}
+        onReconnect={(m) => void triggerReconnect(m)}
+      />
 
       <ScenarioComparisonTable
         result={whatIfResult}

@@ -15,7 +15,7 @@ export function WhatIfPanel({
   errorMessage,
 }: WhatIfPanelProps) {
   const navigate = useNavigate()
-  const { isSyntheticDev, setSyntheticScenario, apiError } = useTarang()
+  const { isSyntheticDev, setSyntheticScenario, refreshTelemetry, apiError } = useTarang()
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState<boolean>(false)
 
@@ -71,6 +71,7 @@ export function WhatIfPanel({
     }
     try {
       const res = await postFailure(spec)
+      await refreshTelemetry()
       setStatusMessage(`Injected fault ${res.fault_id} (${label})`)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Fault injection failed'

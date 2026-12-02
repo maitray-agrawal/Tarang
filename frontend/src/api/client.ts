@@ -59,6 +59,18 @@ export interface WhatIfResponse {
   synthetic_dev?: boolean
 }
 
+export class ApiHttpError extends Error {
+  readonly status: number
+  readonly path: string
+
+  constructor(status: number, statusText: string, path: string) {
+    super(`API ${status} ${statusText} for ${path}`)
+    this.name = 'ApiHttpError'
+    this.status = status
+    this.path = path
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     headers: {
@@ -68,7 +80,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   })
   if (!response.ok) {
-    throw new Error(`API ${response.status} ${response.statusText} for ${path}`)
+    throw new ApiHttpError(response.status, response.statusText, path)
   }
   if (response.status === 204) {
     return undefined as T

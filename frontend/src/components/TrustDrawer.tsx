@@ -3,6 +3,7 @@ import { useTarang } from '../context/TarangContext'
 import {
   formatMachineState,
   getUncertaintyBand,
+  isAvailabilityOnlyModel,
   isPhysicalModality,
   MODALITY_META,
 } from '../utils/modalityMeta'
@@ -24,6 +25,7 @@ export function TrustDrawer() {
 
   const trust = currentFrame?.trust
   const modalities = currentFrame?.modalities ?? []
+  const availabilityOnly = isAvailabilityOnlyModel(trust?.model_version)
   const uncertaintyBand = trust
     ? getUncertaintyBand(trust.uncertainty)
     : { label: '—', toneClass: 'bg-[#F1F5F9] text-[#5B6B75]' }
@@ -136,7 +138,7 @@ export function TrustDrawer() {
                 <div className="flex items-center justify-between gap-2">
                   <div
                     className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold ${
-                      trust.abstained
+                      trust.abstained || availabilityOnly
                         ? 'bg-abstained-hatch text-white border border-slate-700'
                         : trust.state === 'normal'
                           ? 'bg-[#D7F2EA] text-[#0E7C7B] border border-[#0E7C7B]/30'
@@ -145,7 +147,7 @@ export function TrustDrawer() {
                             : 'bg-[#FEF2F2] text-[#D64545] border border-[#D64545]/40'
                     }`}
                   >
-                    {formatMachineState(trust.state, trust.abstained)}
+                    {formatMachineState(trust.state, trust.abstained, trust.model_version)}
                   </div>
                   <span className="text-[11px] font-mono text-[#5B6B75] text-right">
                     3-class CNC operating state
@@ -163,46 +165,52 @@ export function TrustDrawer() {
                     Calibrated posterior distribution
                   </span>
                 </div>
-                <div className="bg-white border border-[#E6E9EC] rounded-xl p-3.5 space-y-3 font-mono text-xs">
-                  {(['normal', 'abnormal', 'defective_tool'] as const).map((clsKey) => {
-                    const p = trust.probs[clsKey] ?? 0
-                    const pct = (p * 100).toFixed(1)
-                    const barColor =
-                      clsKey === 'normal'
-                        ? '#0E7C7B'
-                        : clsKey === 'abnormal'
-                          ? '#F5921E'
-                          : '#D64545'
-                    return (
-                      <div key={clsKey}>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-medium text-[#0F1B22] flex items-center gap-1.5">
-                            <span
-                              className="w-2 h-2 rounded-full"
-                              style={{ backgroundColor: barColor }}
-                            />
-                            {clsKey}
-                          </span>
-                          <span className="font-semibold text-[#0F1B22]">
-                            {pct}%{' '}
-                            <span className="text-[#5B6B75] font-normal">
-                              ({p.toFixed(3)})
+                {availabilityOnly ? (
+                  <div className="bg-[#F8FAFC] border border-[#E6E9EC] rounded-xl p-3.5 text-xs font-mono text-[#5B6B75]">
+                    Insufficient evidence: no calibrated model yet — class prediction probabilities are withheld.
+                  </div>
+                ) : (
+                  <div className="bg-white border border-[#E6E9EC] rounded-xl p-3.5 space-y-3 font-mono text-xs">
+                    {(['normal', 'abnormal', 'defective_tool'] as const).map((clsKey) => {
+                      const p = trust.probs[clsKey] ?? 0
+                      const pct = (p * 100).toFixed(1)
+                      const barColor =
+                        clsKey === 'normal'
+                          ? '#0E7C7B'
+                          : clsKey === 'abnormal'
+                            ? '#F5921E'
+                            : '#D64545'
+                      return (
+                        <div key={clsKey}>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-medium text-[#0F1B22] flex items-center gap-1.5">
+                              <span
+                                className="w-2 h-2 rounded-full"
+                                style={{ backgroundColor: barColor }}
+                              />
+                              {clsKey}
                             </span>
-                          </span>
+                            <span className="font-semibold text-[#0F1B22]">
+                              {pct}%{' '}
+                              <span className="text-[#5B6B75] font-normal">
+                                ({p.toFixed(3)})
+                              </span>
+                            </span>
+                          </div>
+                          <div className="w-full h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all"
+                              style={{
+                                width: `${Math.min(100, Math.max(0, p * 100))}%`,
+                                backgroundColor: barColor,
+                              }}
+                            />
+                          </div>
                         </div>
-                        <div className="w-full h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${Math.min(100, Math.max(0, p * 100))}%`,
-                              backgroundColor: barColor,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                      )
+                    })}
+                  </div>
+                )}
               </section>
 
               {/* 3. Separate Calibrated Confidence vs Ensemble Uncertainty */}
@@ -222,9 +230,9 @@ export function TrustDrawer() {
                         Calibrated Confidence
                       </div>
                       <div className="text-2xl font-bold font-mono text-[#0F1B22]">
-                        {(trust.confidence * 100).toFixed(1)}%
+                        {availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
                         <span className="text-xs font-normal text-[#5B6B75] block mt-0.5">
-                          ({trust.confidence.toFixed(3)})
+                          {availabilityOnly ? 'No calibrated model yet' : `(${trust.confidence.toFixed(3)})`}
                         </span>
                       </div>
                     </div>
@@ -377,9 +385,16 @@ export function TrustDrawer() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#5B6B75] truncate">
+                            <div
+                              className="text-[11px] text-[#5B6B75] truncate"
+                              title={
+                                physical
+                                  ? 'Health score from the Signal DNA fault detector (0.00-1.00), not the probability that the machine state prediction is correct.'
+                                  : undefined
+                              }
+                            >
                               {physical
-                                ? `Rel ${m.reliability.toFixed(2)} · Phase: ${m.recovery_phase}`
+                                ? `Sensor health ${m.reliability.toFixed(2)} · Phase: ${m.recovery_phase}`
                                 : 'Feedrate, spindle speed, tool metadata'}
                             </div>
                           </div>

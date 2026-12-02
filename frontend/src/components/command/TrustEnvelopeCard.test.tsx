@@ -101,10 +101,47 @@ describe('TrustEnvelopeCard', () => {
     expect(container.querySelector('[data-variant="failed"]')).toBeTruthy()
   })
 
-  it('renders red DEV DATA badge in SourceBadge when data_origin is synthetic_dev', () => {
-    render(<SourceBadge dataOrigin="synthetic_dev" />)
-    const badge = screen.getByTestId('stream-origin-badge')
+  it('renders red DEV DATA badge in SourceBadge when data_origin or synthetic_dev flag indicates synthetic data', () => {
+    const { rerender } = render(<SourceBadge dataOrigin="synthetic_dev" />)
+    let badge = screen.getByTestId('stream-origin-badge')
     expect(badge.textContent).toContain('DEV DATA')
     expect(badge.className).toContain('#D64545')
+
+    rerender(<SourceBadge dataOrigin="replay" syntheticDev />)
+    badge = screen.getByTestId('stream-origin-badge')
+    expect(badge.textContent).toContain('DEV DATA')
+    expect(badge.className).toContain('#D64545')
+
+    rerender(<SourceBadge dataOrigin="replay" syntheticDev={false} />)
+    badge = screen.getByTestId('stream-origin-badge')
+    expect(badge.textContent).toContain('REPLAY')
+    expect(badge.textContent).not.toContain('DEV DATA')
+  })
+
+  it('shows "Insufficient evidence: no calibrated model yet" and hides class predictions for availability-only frames', () => {
+    const availabilityTrust: TrustEnvelope = {
+      ...BASE_TRUST,
+      state: 'abnormal',
+      confidence: 0.42,
+      uncertainty: 0.85,
+      abstained: true,
+      abstain_reason: 'No calibrated classification model promoted yet.',
+      model_version: 'tarang-dataset-availability-only',
+      probs: {
+        normal: 0.34,
+        abnormal: 0.33,
+        defective_tool: 0.33,
+      },
+    }
+    render(
+      <TrustEnvelopeCard trust={availabilityTrust} onInspect={vi.fn()} variant="abstained" />,
+    )
+
+    expect(screen.getByText('Insufficient evidence: no calibrated model yet')).toBeTruthy()
+    expect(screen.getByText('No calibrated model yet')).toBeTruthy()
+    expect(screen.queryByText('Normal Cutting')).toBeNull()
+    expect(screen.queryByText('Abnormal Behavior')).toBeNull()
+    expect(screen.queryByText('Defective Tool')).toBeNull()
+    expect(screen.queryByText('42.0%')).toBeNull()
   })
 })
