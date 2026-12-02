@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+
 import argparse
 import json
 import sys
@@ -25,17 +32,21 @@ for p in (REPO_ROOT, BACKEND_DIR):
 from app.ingestion.loaders import validate_and_describe_run  # noqa: E402
 from app.preprocessing.features import extract_run_window_features  # noqa: E402
 from app.preprocessing.windowing import generate_run_windows  # noqa: E402
-from ml.baselines import _align_probs, _build_estimator, load_dev_inputs  # noqa: E402
+
+from ml.baselines import _build_estimator, load_dev_inputs  # noqa: E402
 from ml.diagnostics.core import (  # noqa: E402
     BINARY_LABELS,
     binarize_labels,
-    cluster_bootstrap_macro_f1,
+    classify_evidence_tier,
     compute_eta_squared,
     cramers_v,
+    evaluate_b3_late_fusion,
     evaluate_observed_and_permutation_null,
     majority_baseline_oof,
+    paired_comparison_against_ref,
     robust_scale_by_run,
     stratified_random_baseline_oof,
+    uniform_random_baseline_oof,
 )
 from ml.diagnostics.markdown import write_diagnosis_markdown  # noqa: E402
 from ml.metrics import DEFAULT_LABELS, macro_f1  # noqa: E402
@@ -150,77 +161,6 @@ def _section1_run_table_and_confounding(
         macro_f1(oof_y, oof_p, labels=DEFAULT_LABELS), 4
     )
     return {"run_table": rows, "confounding": confounding}
-
-
-def _evaluate_b3_late_fusion_detail(
-    dev_df: pd.DataFrame,
-    splits: dict[str, Any],
-    groups: dict[str, list[str]],
-    *,
-    seed: int = 42,
-) -> dict[str, Any]:
-    """Compute pooled OOF, per-fold, confusion matrix, and run-bootstrap for B3 late fusion."""
-    oof_y: list[str] = []
-    oof_p: list[str] = []
-    val_run_ids: list[str] = []
-    per_fold_rows: list[dict[str, Any]] = []
-    for fold in splits["group_k_folds"]:
-        df_tr = dev_df[dev_df["run_id"].isin(fold["train_runs"])]
-        df_va = dev_df[dev_df["run_id"].isin(fold["val_runs"])]
-        if df_va.empty:
-            continue
-        per_mod = []
-        for idx, mod in enumerate(("vibration", "acoustic", "power")):
-            cols = groups[mod]
-            sc = StandardScaler()
-            clf = _build_estimator("hgb", seed=seed + idx * 101)
-            clf.fit(sc.fit_transform(df_tr[cols]), df_tr["label"])
-            probs = _align_probs(clf, clf.predict_proba(sc.transform(df_va[cols])))
-            per_mod.append(probs)
-        avg = np.mean(per_mod, axis=0)
-        preds = [DEFAULT_LABELS[i] for i in np.argmax(avg, axis=1)]
-        y_va = df_va["label"].tolist()
-        oof_y.extend(y_va)
-        oof_p.extend(preds)
-        val_run_ids.extend(df_va["run_id"].astype(str).tolist())
-        per_fold_rows.append(
-            {
-                "fold": int(fold["fold"]),
-                "present_classes_macro_f1": round(macro_f1(y_va, preds, labels=None), 6),
-                "fixed_classes_macro_f1": round(
-                    macro_f1(y_va, preds, labels=DEFAULT_LABELS), 6
-                ),
-            }
-        )
-    from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
-
-    prec, rec, f1_c, sup = precision_recall_fscore_support(
-        oof_y, oof_p, labels=list(DEFAULT_LABELS), zero_division=0
-    )
-    cm = confusion_matrix(oof_y, oof_p, labels=list(DEFAULT_LABELS)).tolist()
-    return {
-        "method": "B3_late_fusion",
-        "pooled_oof_macro_f1": round(macro_f1(oof_y, oof_p, labels=DEFAULT_LABELS), 6),
-        "per_class": {
-            lbl: {
-                "precision": round(float(prec[i]), 4),
-                "recall": round(float(rec[i]), 4),
-                "f1": round(float(f1_c[i]), 4),
-                "support": int(sup[i]),
-            }
-            for i, lbl in enumerate(DEFAULT_LABELS)
-        },
-        "confusion_matrix": {"labels": list(DEFAULT_LABELS), "matrix": cm},
-        "fold_present_macro_f1_mean": round(
-            float(np.mean([r["present_classes_macro_f1"] for r in per_fold_rows])), 6
-        ),
-        "fold_present_macro_f1_std": round(
-            float(np.std([r["present_classes_macro_f1"] for r in per_fold_rows], ddof=1)), 6
-        ),
-        "run_cluster_bootstrap": cluster_bootstrap_macro_f1(
-            val_run_ids, oof_y, oof_p, labels=DEFAULT_LABELS, n_boot=1000, seed=seed
-        ),
-    }
 
 
 def _section4_domain_shift(
@@ -407,6 +347,34 @@ def _build_dev_2s_dataset(
     return df2, folds2
 
 
+def _attach_paired_comparisons(
+    entries: dict[str, Any],
+    strat_null: dict[str, Any],
+    b4_entry: dict[str, Any] | None = None,
+) -> None:
+    """Attach paired fold & run comparisons against stratified-random null and B4."""
+    b4_fold_map = (
+        {str(r["fold"]): r for r in b4_entry["per_fold"]} if b4_entry is not None else {}
+    )
+    b4_run_map = (
+        {str(r["run_id"]): r for r in b4_entry["per_run"]} if b4_entry is not None else {}
+    )
+    for _m, entry in entries.items():
+        paired: dict[str, Any] = {
+            "vs_stratified_null": paired_comparison_against_ref(
+                entry,
+                strat_null["per_fold_expected"],
+                strat_null["per_run_expected"],
+                ref_name="stratified_random_null",
+            )
+        }
+        if b4_entry is not None:
+            paired["vs_B4_mask_aware"] = paired_comparison_against_ref(
+                entry, b4_fold_map, b4_run_map, ref_name="B4_mask_aware"
+            )
+        entry["paired_comparisons"] = paired
+
+
 def run_full_diagnosis(
     *,
     raw_root: Path = REPO_ROOT / "data" / "raw" / "msm",
@@ -414,6 +382,7 @@ def run_full_diagnosis(
     output_json: Path = REPO_ROOT / "artifacts" / "diagnostics" / "dev_diagnosis.json",
     report_md: Path = REPO_ROOT / ".brain" / "DIAGNOSIS.md",
     n_permutations: int = 200,
+    n_null_draws: int = 1000,
     max_workers: int = 4,
     seed: int = 42,
 ) -> dict[str, Any]:
@@ -427,12 +396,20 @@ def run_full_diagnosis(
     sec1 = _section1_run_table_and_confounding(dev_df, splits, raw_root)
     print("[diagnosis] section 1 complete", flush=True)
 
-    # Section 2 & 3: Chance baselines + observed baselines w/ 200-perm null
+    # Section 2 & 3: Chance baselines (1000 draws) + observed baselines w/ 200-perm null
     chance = {
         "majority_class": majority_baseline_oof(dev_df, folds),
         "stratified_random": stratified_random_baseline_oof(
-            dev_df, folds, n_draws=n_permutations, seed=seed
+            dev_df, folds, n_draws=n_null_draws, seed=seed
         ),
+        "uniform_random": uniform_random_baseline_oof(
+            dev_df, folds, n_draws=n_null_draws, seed=seed + 17
+        ),
+        "theoretical_chance": {
+            "balanced_accuracy": round(1.0 / len(DEFAULT_LABELS), 6),
+            "ovr_auroc": 0.5,
+            "uniform_macro_f1": round(1.0 / len(DEFAULT_LABELS), 6),
+        },
     }
     baseline_methods = (
         "B1_vibration",
@@ -455,8 +432,11 @@ def run_full_diagnosis(
             seed=seed,
             max_workers=max_workers,
         )
-    baselines_diag["B3_late_fusion"] = _evaluate_b3_late_fusion_detail(
-        dev_df, splits, groups, seed=seed
+    baselines_diag["B3_late_fusion"] = evaluate_b3_late_fusion(
+        dev_df, folds, groups, labels=DEFAULT_LABELS, seed=seed
+    )
+    _attach_paired_comparisons(
+        baselines_diag, chance["stratified_random"], baselines_diag["B4_mask_aware"]
     )
     print("[diagnosis] sections 2 & 3 complete", flush=True)
 
@@ -464,7 +444,7 @@ def run_full_diagnosis(
     sec5 = _section5_within_run_upper_bound(dev_df, fg)
     print("[diagnosis] sections 4 & 5 complete", flush=True)
 
-    # Section 6: Four Candidate Fixes (each evaluated w/ 200-perm null)
+    # Section 6: Four Candidate Fixes (each evaluated w/ 200-perm null + paired checks)
     print("[diagnosis] running candidate fix (a) per-run robust norm", flush=True)
     cand_a_df = robust_scale_by_run(dev_df, all_model_cols)
     cand_a = {
@@ -480,6 +460,9 @@ def run_full_diagnosis(
         )
         for m in ("B1_vibration", "B1_acoustic", "B1_power", "B2_early_fusion")
     }
+    _attach_paired_comparisons(
+        cand_a, chance["stratified_random"], baselines_diag["B4_mask_aware"]
+    )
 
     print("[diagnosis] running candidate fix (b) cutting-condition residual", flush=True)
     cand_b = {
@@ -496,9 +479,35 @@ def run_full_diagnosis(
         )
         for m in ("B1_vibration", "B1_acoustic", "B1_power", "B2_early_fusion")
     }
+    _attach_paired_comparisons(
+        cand_b, chance["stratified_random"], baselines_diag["B4_mask_aware"]
+    )
 
     print("[diagnosis] running candidate fix (c) binary target", flush=True)
     cand_c_df = binarize_labels(dev_df)
+    binary_prevalence = {
+        lbl: {
+            "count": int((cand_c_df["label"] == lbl).sum()),
+            "fraction": round(float((cand_c_df["label"] == lbl).mean()), 6),
+        }
+        for lbl in BINARY_LABELS
+    }
+    binary_chance = {
+        "prevalence": binary_prevalence,
+        "majority_class": majority_baseline_oof(cand_c_df, folds, labels=BINARY_LABELS),
+        "stratified_random": stratified_random_baseline_oof(
+            cand_c_df, folds, labels=BINARY_LABELS, n_draws=n_null_draws, seed=seed
+        ),
+        "uniform_random": uniform_random_baseline_oof(
+            cand_c_df, folds, labels=BINARY_LABELS, n_draws=n_null_draws, seed=seed + 17
+        ),
+        "theoretical_chance": {
+            "balanced_accuracy": 0.5,
+            "auroc": 0.5,
+            "not_normal_prevalence": binary_prevalence["not_normal"]["fraction"],
+            "normal_prevalence": binary_prevalence["normal"]["fraction"],
+        },
+    }
     cand_c = {
         m: evaluate_observed_and_permutation_null(
             m,
@@ -513,11 +522,19 @@ def run_full_diagnosis(
         )
         for m in ("B1_vibration", "B1_acoustic", "B1_power", "B2_early_fusion")
     }
+    _attach_paired_comparisons(cand_c, binary_chance["stratified_random"], b4_entry=None)
 
     print("[diagnosis] extracting & running candidate fix (d) 2.0s windows", flush=True)
     df2, folds2 = _build_dev_2s_dataset(
         raw_root, splits, output_json.parent / "dev_features_w2s.parquet"
     )
+    cand_d_strat = stratified_random_baseline_oof(
+        df2, folds2, n_draws=n_null_draws, seed=seed
+    )
+    cand_d_unif = uniform_random_baseline_oof(
+        df2, folds2, n_draws=n_null_draws, seed=seed + 17
+    )
+    cand_d_maj = majority_baseline_oof(df2, folds2)
     cand_d = {
         m: evaluate_observed_and_permutation_null(
             m,
@@ -531,14 +548,91 @@ def run_full_diagnosis(
         )
         for m in ("B1_vibration", "B1_acoustic", "B1_power", "B2_early_fusion")
     }
+    _attach_paired_comparisons(cand_d, cand_d_strat, b4_entry=None)
     cand_d_meta = {
         "n_windows": len(df2),
         "run_counts": {str(k): int(v) for k, v in df2["run_id"].value_counts().items()},
         "class_counts": {str(k): int(v) for k, v in df2["label"].value_counts().items()},
         "n_folds": len(folds2),
+        "chance": {
+            "majority_class": cand_d_maj,
+            "stratified_random": cand_d_strat,
+            "uniform_random": cand_d_unif,
+            "theoretical_chance": {
+                "balanced_accuracy": round(1.0 / len(DEFAULT_LABELS), 6),
+                "ovr_auroc": 0.5,
+                "uniform_macro_f1": round(1.0 / len(DEFAULT_LABELS), 6),
+            },
+        },
     }
 
-    # Section 7: Objective Verdict
+    # Section 7: Honest 3-Tier Evidence Classification (vs stratified & uniform random nulls)
+    tiers_by_suite: dict[str, dict[str, Any]] = {
+        "baselines_3class": {
+            m: classify_evidence_tier(
+                r, chance["stratified_random"], chance["uniform_random"]
+            )
+            for m, r in baselines_diag.items()
+        },
+        "b_cutting_condition_residual_3class": {
+            m: classify_evidence_tier(
+                r, chance["stratified_random"], chance["uniform_random"]
+            )
+            for m, r in cand_b.items()
+        },
+        "c_binary_gate": {
+            m: classify_evidence_tier(
+                r, binary_chance["stratified_random"], binary_chance["uniform_random"]
+            )
+            for m, r in cand_c.items()
+        },
+    }
+
+    tier_lists: dict[str, list[str]] = {
+        "tier_1_ci_excludes_nulls": [],
+        "tier_2_point_only": [],
+        "tier_3_does_not_beat_nulls": [],
+    }
+    for suite_name, entries in tiers_by_suite.items():
+        for m, td in entries.items():
+            # Classify conservatively: only Tier (i) if BOTH Macro-F1 and Balanced Accuracy CIs
+            # exclude nulls (track separately too in the JSON/table)
+            label_tag = f"{suite_name}::{m}"
+            f1_t = td["macro_f1_tier"]
+            ba_t = td["balanced_accuracy_tier"]
+            if f1_t == "tier_1_ci_excludes_nulls" and ba_t == "tier_1_ci_excludes_nulls":
+                tier_lists["tier_1_ci_excludes_nulls"].append(label_tag)
+            elif f1_t in {"tier_1_ci_excludes_nulls", "tier_2_point_only"} or ba_t in {
+                "tier_1_ci_excludes_nulls",
+                "tier_2_point_only",
+            }:
+                tier_lists["tier_2_point_only"].append(label_tag)
+            else:
+                tier_lists["tier_3_does_not_beat_nulls"].append(label_tag)
+
+    tier_1_f1 = [
+        f"{s}::{m}"
+        for s, ent in tiers_by_suite.items()
+        for m, td in ent.items()
+        if td["macro_f1_tier"] == "tier_1_ci_excludes_nulls"
+    ]
+    tier_1_ba = [
+        f"{s}::{m}"
+        for s, ent in tiers_by_suite.items()
+        for m, td in ent.items()
+        if td["balanced_accuracy_tier"] == "tier_1_ci_excludes_nulls"
+    ]
+
+    if tier_lists["tier_1_ci_excludes_nulls"]:
+        verdict = "TIER_1_CONFIRMED_SIGNAL"
+    elif tier_lists["tier_2_point_only"]:
+        verdict = (
+            "WEAK POINT-ESTIMATE SIGNAL ONLY (NO METHOD REACHES TIER (i) ON BOTH "
+            "MACRO-F1 AND BALANCED ACCURACY; RANDOM NULLS FALL INSIDE 95% BOOTSTRAP CIs)"
+        )
+    else:
+        verdict = "NO_CROSS_RUN_SIGNAL_ABOVE_RANDOM_NULLS"
+
     unfixed_sig = [
         m
         for m in baseline_methods
@@ -558,19 +652,33 @@ def run_full_diagnosis(
             m for m, r in cand_d.items() if r["permutation_null"]["beats_null_p05"]
         ],
     }
-    any_fix_sig = any(bool(v) for v in fix_hits.values())
-    if unfixed_sig:
-        verdict = "LEARNABLE"
-    elif any_fix_sig:
-        verdict = "WEAK"
-    else:
-        verdict = "NOT LEARNABLE"
+    headline_metric_set = {
+        "primary": [
+            "Balanced Accuracy (pooled OOF + 1000-rep run-cluster bootstrap 95% CI)",
+            "Pooled 3-Class OOF Macro-F1 (+ 1000-rep run-cluster bootstrap 95% CI)",
+            "Per-Class Recall (normal, abnormal, defective_tool + 95% bootstrap CIs)",
+        ],
+        "secondary": [
+            "One-vs-Rest AUROC (macro + per-class, chance = 0.5000)",
+            "Binary normal-vs-not_normal Balanced Accuracy & OvR AUROC vs "
+            "0.5000 chance & prevalence",
+            "Paired fold & run deltas vs Stratified Random Null (1000 draws) and vs "
+            "B4_mask_aware",
+        ],
+        "required_table_null_lines": [
+            "Majority-class baseline",
+            "Stratified-random null (1000 draws)",
+            "Uniform-random 1/K null (1000 draws)",
+            "Theoretical chance (0.5000 for binary Balanced Accuracy & OvR AUROC)",
+        ],
+    }
 
     payload = {
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "dev_runs_only": True,
         "excluded_test_runs_never_read": ["dataset4", "dataset5"],
         "n_permutations": n_permutations,
+        "n_null_draws": n_null_draws,
         "section_1_run_table_confounding": sec1,
         "section_2_3_chance_and_baselines": {"chance": chance, "baselines": baselines_diag},
         "section_4_domain_shift": sec4,
@@ -578,13 +686,18 @@ def run_full_diagnosis(
         "section_6_candidate_fixes": {
             "a_per_run_robust_norm_TRANSDUCTIVE": cand_a,
             "b_cutting_condition_residual": cand_b,
-            "c_binary_target": cand_c,
+            "c_binary_target": {"chance": binary_chance, "results": cand_c},
             "d_longer_windows_2s": {"meta": cand_d_meta, "results": cand_d},
         },
         "section_7_verdict": {
             "verdict": verdict,
-            "unfixed_baselines_p_lt_005": unfixed_sig,
-            "candidate_fixes_p_lt_005": fix_hits,
+            "evidence_tiers": tiers_by_suite,
+            "tier_summary_strict": tier_lists,
+            "tier_1_macro_f1": tier_1_f1,
+            "tier_1_balanced_accuracy": tier_1_ba,
+            "unfixed_baselines_p_lt_005_vs_perm_null": unfixed_sig,
+            "candidate_fixes_p_lt_005_vs_perm_null": fix_hits,
+            "headline_metric_set_night_2r": headline_metric_set,
         },
     }
 
@@ -611,6 +724,7 @@ def main(argv: list[str] | None = None) -> int:
         default=REPO_ROOT / ".brain" / "DIAGNOSIS.md",
     )
     parser.add_argument("--n-permutations", type=int, default=200)
+    parser.add_argument("--n-null-draws", type=int, default=1000)
     parser.add_argument("--max-workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
@@ -621,6 +735,7 @@ def main(argv: list[str] | None = None) -> int:
         output_json=args.output_json,
         report_md=args.report_md,
         n_permutations=args.n_permutations,
+        n_null_draws=args.n_null_draws,
         max_workers=args.max_workers,
         seed=args.seed,
     )

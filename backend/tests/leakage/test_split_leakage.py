@@ -153,3 +153,87 @@ def test_baseline_cv_fits_scaler_strictly_inside_each_fold() -> None:
     )
     # Predictions on row 0 must be identical regardless of extreme values in val_runs
     assert np.allclose(p_clean[0], p_with[0], atol=1e-7)
+
+
+def test_diagnostics_ridge_residualizer_fits_strictly_inside_each_fold() -> None:
+    """Verify Ridge cutting-condition residualizer fits only on fold train_runs, not val_runs."""
+    from ml.diagnostics.core import prepare_fold_arrays_for_method
+
+    rng = np.random.default_rng(29)
+    groups = {
+        "vibration": ["vib_0"],
+        "acoustic": ["aco_0"],
+        "power": ["pwr_0"],
+        "context": ["ctx_spindle_rpm_mean", "ctx_feed_mm_s_mean"],
+    }
+    tr_rows = []
+    for rid, lbl, rpm in [("r_tr1", "normal", 3500.0), ("r_tr2", "abnormal", 9500.0)]:
+        for _ in range(12):
+            r_v = rpm + float(rng.normal(0.0, 40.0))
+            tr_rows.append(
+                {
+                    "run_id": rid,
+                    "label": lbl,
+                    "vib_0": float(0.002 * r_v + rng.normal(0.0, 0.1)),
+                    "aco_0": float(0.001 * r_v),
+                    "pwr_0": float(0.4 * r_v),
+                    "ctx_spindle_rpm_mean": r_v,
+                    "ctx_feed_mm_s_mean": float(25.0 + rng.normal(0.0, 1.0)),
+                }
+            )
+    df_tr = pd.DataFrame(tr_rows)
+    df_va_clean = pd.DataFrame(
+        [
+            {
+                "run_id": "r_va_clean",
+                "label": "normal",
+                "vib_0": 7.0,
+                "aco_0": 3.5,
+                "pwr_0": 1400.0,
+                "ctx_spindle_rpm_mean": 3500.0,
+                "ctx_feed_mm_s_mean": 25.0,
+            }
+        ]
+    )
+    df_va_outlier = pd.concat(
+        [
+            df_va_clean,
+            pd.DataFrame(
+                [
+                    {
+                        "run_id": "r_va_outlier",
+                        "label": "abnormal",
+                        "vib_0": 1e6,
+                        "aco_0": 1e6,
+                        "pwr_0": 1e6,
+                        "ctx_spindle_rpm_mean": 1e6,
+                        "ctx_feed_mm_s_mean": 1e6,
+                    }
+                    for _ in range(8)
+                ]
+            ),
+        ],
+        ignore_index=True,
+    )
+    folds = [
+        {"fold": 0, "train_runs": ["r_tr1", "r_tr2"], "val_runs": ["r_va_clean", "r_va_outlier"]}
+    ]
+
+    arr_c, _, _ = prepare_fold_arrays_for_method(
+        "B1_vibration",
+        pd.concat([df_tr, df_va_clean], ignore_index=True),
+        folds,
+        groups,
+        [],
+        residualize_ctx=True,
+    )
+    arr_o, _, _ = prepare_fold_arrays_for_method(
+        "B1_vibration",
+        pd.concat([df_tr, df_va_outlier], ignore_index=True),
+        folds,
+        groups,
+        [],
+        residualize_ctx=True,
+    )
+    assert np.allclose(arr_c[0][0], arr_o[0][0], atol=1e-12)
+    assert np.allclose(arr_c[0][2][0], arr_o[0][2][0], atol=1e-12)
