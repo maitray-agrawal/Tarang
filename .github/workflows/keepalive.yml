@@ -1,0 +1,31 @@
+name: keepalive
+
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping-space:
+    name: ping Hugging Face Space health
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      EVENT_NAME: ${{ github.event_name }}
+    steps:
+      - name: Ping BACKEND_URL /health
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKEND_URL:-}" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::BACKEND_URL variable is not set."
+              exit 1
+            fi
+            echo "::warning::BACKEND_URL variable not set - keepalive ping skipped."
+            exit 0
+          fi
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 "${BACKEND_URL%/}/health" | grep -q '"status"'
+          echo "Space keepalive ping succeeded."

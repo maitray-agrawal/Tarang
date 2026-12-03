@@ -113,6 +113,40 @@ jobs:
       - name: Build backend image
         run: |
           if [ -f backend/Dockerfile ]; then docker build -t tarang-backend:ci backend; else echo "No backend Dockerfile yet - skipping"; fi
+      - name: Build and smoke-check deploy/hf runtime image
+        run: |
+          bash scripts/assemble-hf-space.sh /tmp/hf_ci_ctx
+          docker build -t tarang-hf:ci /tmp/hf_ci_ctx
+          docker run --rm -i tarang-hf:ci python - <<'PY'
+          import json
+          import subprocess
+          import sys
+          import time
+          import urllib.request
+
+          p = subprocess.Popen(["uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "7860"])
+          try:
+              health = None
+              for _ in range(30):
+                  try:
+                      health = json.loads(
+                          urllib.request.urlopen("http://127.0.0.1:7860/health", timeout=2).read()
+                      )
+                      break
+                  except Exception:
+                      time.sleep(0.5)
+              assert health and health.get("model_loaded") is True, f"Health check failed: {health}"
+              runs = json.loads(
+                  urllib.request.urlopen("http://127.0.0.1:7860/api/runs", timeout=5).read()
+              )
+              assert len(runs) == 3, f"Expected 3 demo runs, got {len(runs)}"
+              for mod in ("torch", "xgboost", "librosa"):
+                  assert mod not in sys.modules, f"Heavy module loaded: {mod}"
+              print("HF IMAGE SMOKE PASS", health, len(runs))
+          finally:
+              p.terminate()
+              p.wait(timeout=5)
+          PY
       - name: Build frontend image
         run: |
           if [ -f frontend/Dockerfile ]; then docker build -t tarang-frontend:ci frontend; else echo "No frontend Dockerfile yet - skipping"; fi

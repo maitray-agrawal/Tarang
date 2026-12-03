@@ -11,25 +11,63 @@ permissions:
   contents: read
 
 jobs:
-  deploy-backend:
-    name: deploy backend (Railway)
+  deploy-hf:
+    name: deploy backend (Hugging Face Space)
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     env:
-      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-      RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_SPACE: ${{ vars.HF_SPACE }}
+      EVENT_NAME: ${{ github.event_name }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - name: Skip notice
-        if: env.RAILWAY_TOKEN == ''
-        run: echo "RAILWAY_TOKEN not set - backend deploy skipped"
-      - name: Deploy
-        if: env.RAILWAY_TOKEN != '' && hashFiles('backend/Dockerfile') != ''
+
+      - name: Check HF deploy configuration
+        id: hf_check
         run: |
-          npm i -g @railway/cli
-          railway up --service "$RAILWAY_SERVICE" --ci
+          if [ -z "${HF_TOKEN:-}" ] || [ -z "${HF_SPACE:-}" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::HF_TOKEN secret or HF_SPACE variable is missing for manual workflow_dispatch."
+              exit 1
+            fi
+            echo "::warning::HF_TOKEN secret or HF_SPACE variable is not set - Hugging Face Space deploy skipped."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble bundle and push to Hugging Face Space
+        if: steps.hf_check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          bash scripts/assemble-hf-space.sh /tmp/hf_bundle
+
+          SPACE_WORK="/tmp/hf_space_repo"
+          rm -rf "$SPACE_WORK"
+          if ! git clone --depth 1 "https://oauth2:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" "$SPACE_WORK" >/dev/null 2>&1; then
+            echo "::error::Failed to clone Hugging Face Space '$HF_SPACE' (check HF_SPACE and HF_TOKEN permissions)."
+            exit 1
+          fi
+
+          cd "$SPACE_WORK"
+          find . -mindepth 1 -maxdepth 1 ! -name ".git" ! -name ".gitattributes" -exec rm -rf {} +
+          cp -R /tmp/hf_bundle/. .
+
+          git config user.name "tarang-cd-bot"
+          git config user.email "tarang-cd-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No Space changes to push."
+          else
+            git commit -m "cd: deploy ${GITHUB_SHA::7} to TARANG Space"
+            if ! git push >/dev/null 2>&1; then
+              echo "::error::Failed to push Space commit to Hugging Face."
+              exit 1
+            fi
+            echo "Pushed assembled bundle to Hugging Face Space ${HF_SPACE}."
+          fi
 
   deploy-frontend:
     name: deploy frontend (Vercel)
@@ -39,33 +77,94 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      EVENT_NAME: ${{ github.event_name }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - name: Skip notice
-        if: env.VERCEL_TOKEN == ''
-        run: echo "VERCEL_TOKEN not set - frontend deploy skipped"
-      - name: Deploy
-        if: env.VERCEL_TOKEN != '' && hashFiles('frontend/package.json') != ''
+
+      - name: Check Vercel deploy configuration
+        id: vercel_check
         run: |
+          if [ -z "${VERCEL_TOKEN:-}" ] || [ -z "${VERCEL_ORG_ID:-}" ] || [ -z "${VERCEL_PROJECT_ID:-}" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID missing for manual workflow_dispatch."
+              exit 1
+            fi
+            echo "::warning::VERCEL_TOKEN/ORG_ID/PROJECT_ID not set - Vercel frontend deploy skipped."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy frontend to Vercel
+        if: steps.vercel_check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          API_BASE="${BACKEND_URL%/}"
+          if [ -n "$API_BASE" ]; then
+            WS_URL="${API_BASE/https:\/\//wss://}"
+            WS_URL="${WS_URL/http:\/\//ws://}/ws/stream"
+            export VITE_API_BASE_URL="$API_BASE"
+            export VITE_WS_URL="$WS_URL"
+          else
+            echo "::warning::BACKEND_URL variable is empty during Vercel build."
+          fi
+
           npm i -g vercel
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
+          if [ -n "${VITE_API_BASE_URL:-}" ]; then
+            vercel build --prod --token="$VERCEL_TOKEN" \
+              --build-env VITE_API_BASE_URL="$VITE_API_BASE_URL" \
+              --build-env VITE_WS_URL="$VITE_WS_URL"
+          else
+            vercel build --prod --token="$VERCEL_TOKEN"
+          fi
           vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
 
   smoke:
     name: smoke test
-    needs: [deploy-backend, deploy-frontend]
+    needs: [deploy-hf, deploy-frontend]
     runs-on: ubuntu-latest
     env:
       BACKEND_URL: ${{ vars.BACKEND_URL }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      EVENT_NAME: ${{ github.event_name }}
     steps:
       - uses: actions/checkout@v4
-      - name: Skip notice
-        if: env.BACKEND_URL == ''
-        run: echo "BACKEND_URL variable not set - smoke skipped"
-      - name: Smoke
-        if: env.BACKEND_URL != ''
-        run: bash scripts/smoke.sh "$BACKEND_URL" "$FRONTEND_URL"
+
+      - name: Check smoke URL configuration
+        id: smoke_check
+        run: |
+          if [ -z "${BACKEND_URL:-}" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::BACKEND_URL variable must be set for smoke test on workflow_dispatch."
+              exit 1
+            fi
+            echo "::warning::BACKEND_URL variable not set - live smoke test skipped."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Wait up to 10m for Space health & run smoke
+        if: steps.smoke_check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          HEALTH_URL="${BACKEND_URL%/}/health"
+          ready="false"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent --max-time 10 "$HEALTH_URL" | grep -q '"status"'; then
+              echo "Backend ready at $HEALTH_URL (attempt $attempt/40)."
+              ready="true"
+              break
+            fi
+            echo "Waiting for Space cold build/startup ($attempt/40)..."
+            sleep 15
+          done
+          if [ "$ready" != "true" ]; then
+            echo "::error::Backend failed to become healthy within 10 minutes at $HEALTH_URL."
+            exit 1
+          fi
+          bash scripts/smoke.sh "${BACKEND_URL%/}" "${FRONTEND_URL%/}"
