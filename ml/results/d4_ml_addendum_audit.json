@@ -1,0 +1,1064 @@
+{
+  "dev_runs_only": true,
+  "excluded_test_runs": [
+    "dataset4",
+    "dataset5"
+  ],
+  "config_hash": "7213ba0a7d5c61f4",
+  "wall_seconds": 104.35,
+  "check_1_monotonicity": {
+    "all_pass": true,
+    "n_pairs": 20,
+    "pairs": [
+      {
+        "modality": "vibration",
+        "fault_type": "dropout",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          0.884754,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "vibration",
+        "fault_type": "intermittent",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          0.884754,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "vibration",
+        "fault_type": "noise",
+        "spearman_rho": -0.828571,
+        "mean_by_severity": [
+          0.884754,
+          0.050042,
+          0.047346,
+          0.016338,
+          0.012437,
+          0.030392
+        ],
+        "pass": true
+      },
+      {
+        "modality": "vibration",
+        "fault_type": "drift",
+        "spearman_rho": -0.942857,
+        "mean_by_severity": [
+          0.884754,
+          0.041188,
+          0.022238,
+          0.029362,
+          0.012642,
+          0.007267
+        ],
+        "pass": true
+      },
+      {
+        "modality": "vibration",
+        "fault_type": "flatline",
+        "spearman_rho": -0.845154,
+        "mean_by_severity": [
+          0.884754,
+          0.000683,
+          0.000467,
+          0.000467,
+          0.000467,
+          0.000467
+        ],
+        "pass": true
+      },
+      {
+        "modality": "vibration",
+        "fault_type": "saturation",
+        "spearman_rho": -1.0,
+        "mean_by_severity": [
+          0.884754,
+          0.008721,
+          0.007904,
+          0.001825,
+          0.000596,
+          0.000171
+        ],
+        "pass": true
+      },
+      {
+        "modality": "vibration",
+        "fault_type": "stale",
+        "spearman_rho": -0.845154,
+        "mean_by_severity": [
+          0.884754,
+          0.013408,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "acoustic",
+        "fault_type": "dropout",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "acoustic",
+        "fault_type": "intermittent",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "acoustic",
+        "fault_type": "noise",
+        "spearman_rho": -0.845154,
+        "mean_by_severity": [
+          1.0,
+          0.002317,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "acoustic",
+        "fault_type": "drift",
+        "spearman_rho": -0.845154,
+        "mean_by_severity": [
+          1.0,
+          0.000625,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "acoustic",
+        "fault_type": "flatline",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "acoustic",
+        "fault_type": "saturation",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          1.0,
+          0.0513,
+          0.0513,
+          0.0513,
+          0.0513,
+          0.0513
+        ],
+        "pass": true
+      },
+      {
+        "modality": "acoustic",
+        "fault_type": "stale",
+        "spearman_rho": -0.880406,
+        "mean_by_severity": [
+          1.0,
+          0.001042,
+          0.001458,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "power",
+        "fault_type": "dropout",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          0.907067,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "power",
+        "fault_type": "intermittent",
+        "spearman_rho": -0.942857,
+        "mean_by_severity": [
+          0.907067,
+          0.909704,
+          0.880571,
+          0.736158,
+          0.107363,
+          0.04955
+        ],
+        "pass": true
+      },
+      {
+        "modality": "power",
+        "fault_type": "stale",
+        "spearman_rho": -0.654654,
+        "mean_by_severity": [
+          0.907067,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      },
+      {
+        "modality": "power",
+        "fault_type": "drift",
+        "spearman_rho": -0.885714,
+        "mean_by_severity": [
+          0.907067,
+          0.004338,
+          0.005592,
+          0.000225,
+          0.002421,
+          0.0001
+        ],
+        "pass": true
+      },
+      {
+        "modality": "power",
+        "fault_type": "saturation",
+        "spearman_rho": -1.0,
+        "mean_by_severity": [
+          0.907067,
+          0.066475,
+          0.019875,
+          0.018221,
+          0.005167,
+          0.000275
+        ],
+        "pass": true
+      },
+      {
+        "modality": "power",
+        "fault_type": "noise",
+        "spearman_rho": -0.845154,
+        "mean_by_severity": [
+          0.907067,
+          8.7e-05,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pass": true
+      }
+    ]
+  },
+  "check_5_label_shuffle_sanity": {
+    "E1": {
+      "real_bal_acc": 0.339243,
+      "real_macro_f1": 0.31993,
+      "shuffled_bal_acc": 0.371901,
+      "shuffled_macro_f1": 0.319157,
+      "shuffled_at_or_below_uniform_null": false
+    },
+    "E2": {
+      "real_bal_acc": 0.509962,
+      "real_macro_f1": 0.496393,
+      "shuffled_bal_acc": 0.358659,
+      "shuffled_macro_f1": 0.308549,
+      "shuffled_at_or_below_uniform_null": true
+    },
+    "E3": {
+      "real_bal_acc": 0.257403,
+      "real_macro_f1": 0.262629,
+      "shuffled_bal_acc": 0.395489,
+      "shuffled_macro_f1": 0.317892,
+      "shuffled_at_or_below_uniform_null": false
+    },
+    "E4": {
+      "real_bal_acc": 0.343232,
+      "real_macro_f1": 0.320989,
+      "shuffled_bal_acc": 0.40005,
+      "shuffled_macro_f1": 0.367239,
+      "shuffled_at_or_below_uniform_null": false
+    }
+  },
+  "check_6_and_7_loro_fragility_and_ece": {
+    "flagged_fragile_runs_gt_0_10": [
+      {
+        "scenario": "E2",
+        "run_id": "dataset1",
+        "n_run_windows": 108,
+        "ba_without_run": 0.634558,
+        "macro_f1_without_run": 0.592963,
+        "auroc_without_run": 0.779235,
+        "delta_ba": 0.103252,
+        "delta_macro_f1": 0.075562,
+        "delta_auroc": 0.091476,
+        "fragile_gt_0_10": true
+      }
+    ],
+    "any_fragile_gt_0_10": true,
+    "by_scenario": {
+      "E1": {
+        "pooled_balanced_accuracy": 0.356142,
+        "pooled_macro_f1": 0.32573,
+        "pooled_ovr_auroc": 0.569803,
+        "pooled_ece_15bin": 0.498574,
+        "worst_held_out_run": {
+          "run_id": "dataset2",
+          "n_windows": 89,
+          "accuracy": 0.0,
+          "mean_confidence": 0.891095,
+          "ece": 0.891095
+        },
+        "worst_minus_pooled_ece": 0.392521,
+        "loro_influence": [
+          {
+            "run_id": "dataset1",
+            "n_run_windows": 108,
+            "ba_without_run": 0.434508,
+            "macro_f1_without_run": 0.349004,
+            "auroc_without_run": 0.611754,
+            "delta_ba": 0.078366,
+            "delta_macro_f1": 0.023275,
+            "delta_auroc": 0.041951,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset16",
+            "n_run_windows": 82,
+            "ba_without_run": 0.349399,
+            "macro_f1_without_run": 0.304844,
+            "auroc_without_run": 0.556572,
+            "delta_ba": -0.006743,
+            "delta_macro_f1": -0.020886,
+            "delta_auroc": -0.013231,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset17",
+            "n_run_windows": 15,
+            "ba_without_run": 0.346492,
+            "macro_f1_without_run": 0.316538,
+            "auroc_without_run": 0.558497,
+            "delta_ba": -0.00965,
+            "delta_macro_f1": -0.009191,
+            "delta_auroc": -0.011306,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset18",
+            "n_run_windows": 13,
+            "ba_without_run": 0.347964,
+            "macro_f1_without_run": 0.317903,
+            "auroc_without_run": 0.558083,
+            "delta_ba": -0.008178,
+            "delta_macro_f1": -0.007826,
+            "delta_auroc": -0.01172,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset19",
+            "n_run_windows": 44,
+            "ba_without_run": 0.310486,
+            "macro_f1_without_run": 0.285109,
+            "auroc_without_run": 0.541258,
+            "delta_ba": -0.045656,
+            "delta_macro_f1": -0.040621,
+            "delta_auroc": -0.028545,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset2",
+            "n_run_windows": 89,
+            "ba_without_run": 0.356607,
+            "macro_f1_without_run": 0.346714,
+            "auroc_without_run": 0.59566,
+            "delta_ba": 0.000465,
+            "delta_macro_f1": 0.020984,
+            "delta_auroc": 0.025857,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset26",
+            "n_run_windows": 185,
+            "ba_without_run": 0.326358,
+            "macro_f1_without_run": 0.336775,
+            "auroc_without_run": 0.539105,
+            "delta_ba": -0.029784,
+            "delta_macro_f1": 0.011045,
+            "delta_auroc": -0.030698,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset27",
+            "n_run_windows": 179,
+            "ba_without_run": 0.434396,
+            "macro_f1_without_run": 0.32316,
+            "auroc_without_run": 0.628855,
+            "delta_ba": 0.078254,
+            "delta_macro_f1": -0.00257,
+            "delta_auroc": 0.059052,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset3",
+            "n_run_windows": 84,
+            "ba_without_run": 0.356571,
+            "macro_f1_without_run": 0.351085,
+            "auroc_without_run": 0.58737,
+            "delta_ba": 0.000429,
+            "delta_macro_f1": 0.025355,
+            "delta_auroc": 0.017567,
+            "fragile_gt_0_10": false
+          }
+        ],
+        "per_run_ece": [
+          {
+            "run_id": "dataset1",
+            "n_windows": 108,
+            "accuracy": 0.314815,
+            "mean_confidence": 0.702918,
+            "ece": 0.404345
+          },
+          {
+            "run_id": "dataset16",
+            "n_windows": 82,
+            "accuracy": 0.54878,
+            "mean_confidence": 0.85158,
+            "ece": 0.314445
+          },
+          {
+            "run_id": "dataset17",
+            "n_windows": 15,
+            "accuracy": 0.933333,
+            "mean_confidence": 0.921217,
+            "ece": 0.101652
+          },
+          {
+            "run_id": "dataset18",
+            "n_windows": 13,
+            "accuracy": 0.846154,
+            "mean_confidence": 0.933233,
+            "ece": 0.104597
+          },
+          {
+            "run_id": "dataset19",
+            "n_windows": 44,
+            "accuracy": 0.954545,
+            "mean_confidence": 0.918996,
+            "ece": 0.065147
+          },
+          {
+            "run_id": "dataset2",
+            "n_windows": 89,
+            "accuracy": 0.0,
+            "mean_confidence": 0.891095,
+            "ece": 0.891095
+          },
+          {
+            "run_id": "dataset26",
+            "n_windows": 185,
+            "accuracy": 0.313514,
+            "mean_confidence": 0.882419,
+            "ece": 0.568905
+          },
+          {
+            "run_id": "dataset27",
+            "n_windows": 179,
+            "accuracy": 0.385475,
+            "mean_confidence": 0.841194,
+            "ece": 0.460855
+          },
+          {
+            "run_id": "dataset3",
+            "n_windows": 84,
+            "accuracy": 0.0,
+            "mean_confidence": 0.78433,
+            "ece": 0.78433
+          }
+        ]
+      },
+      "E2": {
+        "pooled_balanced_accuracy": 0.531306,
+        "pooled_macro_f1": 0.517401,
+        "pooled_ovr_auroc": 0.687759,
+        "pooled_ece_15bin": 0.31734,
+        "worst_held_out_run": {
+          "run_id": "dataset2",
+          "n_windows": 89,
+          "accuracy": 0.0,
+          "mean_confidence": 0.776949,
+          "ece": 0.776949
+        },
+        "worst_minus_pooled_ece": 0.459609,
+        "loro_influence": [
+          {
+            "run_id": "dataset1",
+            "n_run_windows": 108,
+            "ba_without_run": 0.634558,
+            "macro_f1_without_run": 0.592963,
+            "auroc_without_run": 0.779235,
+            "delta_ba": 0.103252,
+            "delta_macro_f1": 0.075562,
+            "delta_auroc": 0.091476,
+            "fragile_gt_0_10": true
+          },
+          {
+            "run_id": "dataset16",
+            "n_run_windows": 82,
+            "ba_without_run": 0.531079,
+            "macro_f1_without_run": 0.502825,
+            "auroc_without_run": 0.687272,
+            "delta_ba": -0.000226,
+            "delta_macro_f1": -0.014577,
+            "delta_auroc": -0.000487,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset17",
+            "n_run_windows": 15,
+            "ba_without_run": 0.527239,
+            "macro_f1_without_run": 0.512843,
+            "auroc_without_run": 0.681344,
+            "delta_ba": -0.004067,
+            "delta_macro_f1": -0.004558,
+            "delta_auroc": -0.006415,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset18",
+            "n_run_windows": 13,
+            "ba_without_run": 0.528268,
+            "macro_f1_without_run": 0.513732,
+            "auroc_without_run": 0.682972,
+            "delta_ba": -0.003038,
+            "delta_macro_f1": -0.003669,
+            "delta_auroc": -0.004787,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset19",
+            "n_run_windows": 44,
+            "ba_without_run": 0.504295,
+            "macro_f1_without_run": 0.488764,
+            "auroc_without_run": 0.666507,
+            "delta_ba": -0.02701,
+            "delta_macro_f1": -0.028638,
+            "delta_auroc": -0.021252,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset2",
+            "n_run_windows": 89,
+            "ba_without_run": 0.580586,
+            "macro_f1_without_run": 0.578193,
+            "auroc_without_run": 0.748514,
+            "delta_ba": 0.04928,
+            "delta_macro_f1": 0.060791,
+            "delta_auroc": 0.060755,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset26",
+            "n_run_windows": 185,
+            "ba_without_run": 0.493693,
+            "macro_f1_without_run": 0.49864,
+            "auroc_without_run": 0.636121,
+            "delta_ba": -0.037613,
+            "delta_macro_f1": -0.018762,
+            "delta_auroc": -0.051638,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset27",
+            "n_run_windows": 179,
+            "ba_without_run": 0.539857,
+            "macro_f1_without_run": 0.475675,
+            "auroc_without_run": 0.691154,
+            "delta_ba": 0.008551,
+            "delta_macro_f1": -0.041726,
+            "delta_auroc": 0.003395,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset3",
+            "n_run_windows": 84,
+            "ba_without_run": 0.48458,
+            "macro_f1_without_run": 0.469199,
+            "auroc_without_run": 0.649183,
+            "delta_ba": -0.046726,
+            "delta_macro_f1": -0.048202,
+            "delta_auroc": -0.038576,
+            "fragile_gt_0_10": false
+          }
+        ],
+        "per_run_ece": [
+          {
+            "run_id": "dataset1",
+            "n_windows": 108,
+            "accuracy": 0.101852,
+            "mean_confidence": 0.820715,
+            "ece": 0.752926
+          },
+          {
+            "run_id": "dataset16",
+            "n_windows": 82,
+            "accuracy": 0.658537,
+            "mean_confidence": 0.879743,
+            "ece": 0.282842
+          },
+          {
+            "run_id": "dataset17",
+            "n_windows": 15,
+            "accuracy": 0.8,
+            "mean_confidence": 0.90997,
+            "ece": 0.180109
+          },
+          {
+            "run_id": "dataset18",
+            "n_windows": 13,
+            "accuracy": 0.769231,
+            "mean_confidence": 0.990171,
+            "ece": 0.22094
+          },
+          {
+            "run_id": "dataset19",
+            "n_windows": 44,
+            "accuracy": 1.0,
+            "mean_confidence": 0.935417,
+            "ece": 0.064583
+          },
+          {
+            "run_id": "dataset2",
+            "n_windows": 89,
+            "accuracy": 0.0,
+            "mean_confidence": 0.776949,
+            "ece": 0.776949
+          },
+          {
+            "run_id": "dataset26",
+            "n_windows": 185,
+            "accuracy": 0.551351,
+            "mean_confidence": 0.843194,
+            "ece": 0.291843
+          },
+          {
+            "run_id": "dataset27",
+            "n_windows": 179,
+            "accuracy": 0.670391,
+            "mean_confidence": 0.822758,
+            "ece": 0.158504
+          },
+          {
+            "run_id": "dataset3",
+            "n_windows": 84,
+            "accuracy": 0.714286,
+            "mean_confidence": 0.738173,
+            "ece": 0.13576
+          }
+        ]
+      },
+      "E3": {
+        "pooled_balanced_accuracy": 0.28897,
+        "pooled_macro_f1": 0.293046,
+        "pooled_ovr_auroc": 0.523394,
+        "pooled_ece_15bin": 0.57197,
+        "worst_held_out_run": {
+          "run_id": "dataset2",
+          "n_windows": 89,
+          "accuracy": 0.0,
+          "mean_confidence": 0.931193,
+          "ece": 0.931193
+        },
+        "worst_minus_pooled_ece": 0.359223,
+        "loro_influence": [
+          {
+            "run_id": "dataset1",
+            "n_run_windows": 108,
+            "ba_without_run": 0.346801,
+            "macro_f1_without_run": 0.313263,
+            "auroc_without_run": 0.51027,
+            "delta_ba": 0.057831,
+            "delta_macro_f1": 0.020217,
+            "delta_auroc": -0.013124,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset16",
+            "n_run_windows": 82,
+            "ba_without_run": 0.2957,
+            "macro_f1_without_run": 0.285447,
+            "auroc_without_run": 0.509291,
+            "delta_ba": 0.006729,
+            "delta_macro_f1": -0.0076,
+            "delta_auroc": -0.014103,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset17",
+            "n_run_windows": 15,
+            "ba_without_run": 0.278003,
+            "macro_f1_without_run": 0.283246,
+            "auroc_without_run": 0.51346,
+            "delta_ba": -0.010967,
+            "delta_macro_f1": -0.0098,
+            "delta_auroc": -0.009934,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset18",
+            "n_run_windows": 13,
+            "ba_without_run": 0.275596,
+            "macro_f1_without_run": 0.28146,
+            "auroc_without_run": 0.513281,
+            "delta_ba": -0.013375,
+            "delta_macro_f1": -0.011586,
+            "delta_auroc": -0.010113,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset19",
+            "n_run_windows": 44,
+            "ba_without_run": 0.255412,
+            "macro_f1_without_run": 0.267091,
+            "auroc_without_run": 0.521027,
+            "delta_ba": -0.033558,
+            "delta_macro_f1": -0.025955,
+            "delta_auroc": -0.002367,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset2",
+            "n_run_windows": 89,
+            "ba_without_run": 0.28897,
+            "macro_f1_without_run": 0.304983,
+            "auroc_without_run": 0.543325,
+            "delta_ba": 0.0,
+            "delta_macro_f1": 0.011937,
+            "delta_auroc": 0.019931,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset26",
+            "n_run_windows": 185,
+            "ba_without_run": 0.265432,
+            "macro_f1_without_run": 0.304343,
+            "auroc_without_run": 0.528248,
+            "delta_ba": -0.023538,
+            "delta_macro_f1": 0.011297,
+            "delta_auroc": 0.004854,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset27",
+            "n_run_windows": 179,
+            "ba_without_run": 0.350371,
+            "macro_f1_without_run": 0.300278,
+            "auroc_without_run": 0.563942,
+            "delta_ba": 0.061401,
+            "delta_macro_f1": 0.007232,
+            "delta_auroc": 0.040548,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset3",
+            "n_run_windows": 84,
+            "ba_without_run": 0.28897,
+            "macro_f1_without_run": 0.304191,
+            "auroc_without_run": 0.539862,
+            "delta_ba": 0.0,
+            "delta_macro_f1": 0.011145,
+            "delta_auroc": 0.016468,
+            "fragile_gt_0_10": false
+          }
+        ],
+        "per_run_ece": [
+          {
+            "run_id": "dataset1",
+            "n_windows": 108,
+            "accuracy": 0.37963,
+            "mean_confidence": 0.747857,
+            "ece": 0.385652
+          },
+          {
+            "run_id": "dataset16",
+            "n_windows": 82,
+            "accuracy": 0.353659,
+            "mean_confidence": 0.821776,
+            "ece": 0.468118
+          },
+          {
+            "run_id": "dataset17",
+            "n_windows": 15,
+            "accuracy": 0.866667,
+            "mean_confidence": 0.925456,
+            "ece": 0.155716
+          },
+          {
+            "run_id": "dataset18",
+            "n_windows": 13,
+            "accuracy": 1.0,
+            "mean_confidence": 0.959298,
+            "ece": 0.040702
+          },
+          {
+            "run_id": "dataset19",
+            "n_windows": 44,
+            "accuracy": 0.636364,
+            "mean_confidence": 0.750177,
+            "ece": 0.217166
+          },
+          {
+            "run_id": "dataset2",
+            "n_windows": 89,
+            "accuracy": 0.0,
+            "mean_confidence": 0.931193,
+            "ece": 0.931193
+          },
+          {
+            "run_id": "dataset26",
+            "n_windows": 185,
+            "accuracy": 0.281081,
+            "mean_confidence": 0.893135,
+            "ece": 0.612054
+          },
+          {
+            "run_id": "dataset27",
+            "n_windows": 179,
+            "accuracy": 0.27933,
+            "mean_confidence": 0.865069,
+            "ece": 0.58574
+          },
+          {
+            "run_id": "dataset3",
+            "n_windows": 84,
+            "accuracy": 0.0,
+            "mean_confidence": 0.863518,
+            "ece": 0.863518
+          }
+        ]
+      },
+      "E4": {
+        "pooled_balanced_accuracy": 0.352072,
+        "pooled_macro_f1": 0.317943,
+        "pooled_ovr_auroc": 0.561992,
+        "pooled_ece_15bin": 0.503509,
+        "worst_held_out_run": {
+          "run_id": "dataset2",
+          "n_windows": 89,
+          "accuracy": 0.0,
+          "mean_confidence": 0.888938,
+          "ece": 0.888938
+        },
+        "worst_minus_pooled_ece": 0.385429,
+        "loro_influence": [
+          {
+            "run_id": "dataset1",
+            "n_run_windows": 108,
+            "ba_without_run": 0.426397,
+            "macro_f1_without_run": 0.340249,
+            "auroc_without_run": 0.603707,
+            "delta_ba": 0.074326,
+            "delta_macro_f1": 0.022306,
+            "delta_auroc": 0.041715,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset16",
+            "n_run_windows": 82,
+            "ba_without_run": 0.344393,
+            "macro_f1_without_run": 0.296348,
+            "auroc_without_run": 0.547443,
+            "delta_ba": -0.007679,
+            "delta_macro_f1": -0.021594,
+            "delta_auroc": -0.014549,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset17",
+            "n_run_windows": 15,
+            "ba_without_run": 0.342298,
+            "macro_f1_without_run": 0.308647,
+            "auroc_without_run": 0.550355,
+            "delta_ba": -0.009774,
+            "delta_macro_f1": -0.009296,
+            "delta_auroc": -0.011637,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset18",
+            "n_run_windows": 13,
+            "ba_without_run": 0.343755,
+            "macro_f1_without_run": 0.310009,
+            "auroc_without_run": 0.550189,
+            "delta_ba": -0.008316,
+            "delta_macro_f1": -0.007934,
+            "delta_auroc": -0.011803,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset19",
+            "n_run_windows": 44,
+            "ba_without_run": 0.305696,
+            "macro_f1_without_run": 0.277025,
+            "auroc_without_run": 0.532431,
+            "delta_ba": -0.046376,
+            "delta_macro_f1": -0.040918,
+            "delta_auroc": -0.029561,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset2",
+            "n_run_windows": 89,
+            "ba_without_run": 0.352072,
+            "macro_f1_without_run": 0.337908,
+            "auroc_without_run": 0.590305,
+            "delta_ba": 0.0,
+            "delta_macro_f1": 0.019965,
+            "delta_auroc": 0.028313,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset26",
+            "n_run_windows": 185,
+            "ba_without_run": 0.323395,
+            "macro_f1_without_run": 0.330088,
+            "auroc_without_run": 0.52635,
+            "delta_ba": -0.028677,
+            "delta_macro_f1": 0.012145,
+            "delta_auroc": -0.035642,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset27",
+            "n_run_windows": 179,
+            "ba_without_run": 0.436589,
+            "macro_f1_without_run": 0.317639,
+            "auroc_without_run": 0.626966,
+            "delta_ba": 0.084517,
+            "delta_macro_f1": -0.000304,
+            "delta_auroc": 0.064974,
+            "fragile_gt_0_10": false
+          },
+          {
+            "run_id": "dataset3",
+            "n_run_windows": 84,
+            "ba_without_run": 0.352072,
+            "macro_f1_without_run": 0.343216,
+            "auroc_without_run": 0.57984,
+            "delta_ba": 0.0,
+            "delta_macro_f1": 0.025273,
+            "delta_auroc": 0.017848,
+            "fragile_gt_0_10": false
+          }
+        ],
+        "per_run_ece": [
+          {
+            "run_id": "dataset1",
+            "n_windows": 108,
+            "accuracy": 0.333333,
+            "mean_confidence": 0.709546,
+            "ece": 0.376213
+          },
+          {
+            "run_id": "dataset16",
+            "n_windows": 82,
+            "accuracy": 0.54878,
+            "mean_confidence": 0.85125,
+            "ece": 0.326383
+          },
+          {
+            "run_id": "dataset17",
+            "n_windows": 15,
+            "accuracy": 0.933333,
+            "mean_confidence": 0.92464,
+            "ece": 0.100229
+          },
+          {
+            "run_id": "dataset18",
+            "n_windows": 13,
+            "accuracy": 0.846154,
+            "mean_confidence": 0.922987,
+            "ece": 0.097184
+          },
+          {
+            "run_id": "dataset19",
+            "n_windows": 44,
+            "accuracy": 0.954545,
+            "mean_confidence": 0.909076,
+            "ece": 0.096757
+          },
+          {
+            "run_id": "dataset2",
+            "n_windows": 89,
+            "accuracy": 0.0,
+            "mean_confidence": 0.888938,
+            "ece": 0.888938
+          },
+          {
+            "run_id": "dataset26",
+            "n_windows": 185,
+            "accuracy": 0.308108,
+            "mean_confidence": 0.880665,
+            "ece": 0.572557
+          },
+          {
+            "run_id": "dataset27",
+            "n_windows": 179,
+            "accuracy": 0.363128,
+            "mean_confidence": 0.844866,
+            "ece": 0.491112
+          },
+          {
+            "run_id": "dataset3",
+            "n_windows": 84,
+            "accuracy": 0.0,
+            "mean_confidence": 0.794436,
+            "ece": 0.794436
+          }
+        ]
+      }
+    }
+  }
+}

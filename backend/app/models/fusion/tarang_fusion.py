@@ -115,10 +115,44 @@ class TarangFusionNet(nn.Module):
         reliabilities: torch.Tensor,
         avail_mask: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
-        emb_dict = self.encoders(x_by_mod)
+        # Sanitize any non-finite or extreme (>1e6 standardized) inputs so downstream
+        # linear/softmax layers never emit NaN or confident false predictions.
+        batch_size = avail_mask.shape[0]
+        device = avail_mask.device
+        clean_x: dict[str, torch.Tensor] = {}
+        eff_mask = avail_mask.clone()
+        eff_rel = torch.nan_to_num(reliabilities, nan=0.0, posinf=0.0, neginf=0.0).clamp(0.0, 1.0)
+
+        for m_idx, mod in enumerate(self.modalities):
+            t_in = x_by_mod[mod]
+            row_finite = torch.isfinite(t_in).all(dim=-1)
+            safe_t = torch.nan_to_num(t_in, nan=0.0, posinf=0.0, neginf=0.0)
+            row_bounded = safe_t.abs().amax(dim=-1) <= 1e6 if safe_t.numel() > 0 else row_finite
+            valid_mod = row_finite & row_bounded
+            safe_t = torch.where(valid_mod.unsqueeze(-1), safe_t, torch.zeros_like(safe_t))
+            clean_x[mod] = safe_t
+            eff_mask[:, m_idx] = torch.where(
+                valid_mod, eff_mask[:, m_idx], torch.zeros_like(eff_mask[:, m_idx])
+            )
+            eff_rel[:, m_idx] = torch.where(
+                valid_mod, eff_rel[:, m_idx], torch.zeros_like(eff_rel[:, m_idx])
+            )
+
+        emb_dict = self.encoders(clean_x)
         emb_list = [emb_dict[m] for m in self.modalities]
-        z, weights = self.fusion(emb_list, reliabilities, avail_mask)
+        z, weights = self.fusion(emb_list, eff_rel, eff_mask)
         probs, logit_nn, logit_sub = self.head(z)
+
+        # If all physical modalities were unavailable/corrupted, force uniform abstained probs.
+        all_missing = (eff_mask > 0.5).sum(dim=-1) == 0
+        if torch.any(all_missing):
+            uniform = torch.full(
+                (batch_size, 3), 1.0 / 3.0, device=device, dtype=probs.dtype
+            )
+            probs = torch.where(all_missing.unsqueeze(-1), uniform, probs)
+            weights = torch.where(all_missing.unsqueeze(-1), torch.zeros_like(weights), weights)
+
+        abstain = all_missing | (probs.max(dim=-1).values < 0.55)
         return {
             "probs": probs,
             "weights": weights,
@@ -126,4 +160,5 @@ class TarangFusionNet(nn.Module):
             "logit_not_normal": logit_nn,
             "logit_abn_given_nn": logit_sub,
             "embeddings": emb_dict,
+            "abstain": abstain,
         }
