@@ -56,7 +56,14 @@ async def stream_frames(websocket: WebSocket) -> None:
         while True:
             wait_s = replay.interval_seconds if replay.is_running else min(0.25, idle_timeout_s)
             try:
-                raw_msg = await asyncio.wait_for(websocket.receive_text(), timeout=wait_s)
+                msg = await asyncio.wait_for(websocket.receive(), timeout=wait_s)
+                if msg.get("type") == "websocket.disconnect":
+                    logger.info("WebSocket client disconnected from /ws/stream")
+                    return
+                if msg.get("bytes") is not None:
+                    await websocket.close(code=1003, reason="Binary frames are not supported.")
+                    return
+                raw_msg = str(msg.get("text") or "")
                 if len(raw_msg.encode("utf-8")) > max_msg_bytes:
                     await websocket.close(code=1009, reason="Inbound message exceeds 1 KB limit.")
                     return

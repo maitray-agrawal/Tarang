@@ -902,12 +902,12 @@ class SignalDNAHealthProvider(HealthProvider):
 
 
 def build_default_health_provider(model_dir: str | Path | None = None) -> HealthProvider:
-    """Load SignalDNAHealthProvider from model_store; fall back to availability-only if missing."""
+    """Load SignalDNAHealthProvider from model_store; fall back to availability-only."""
     try:
         return SignalDNAHealthProvider.from_model_store(model_dir=model_dir)
-    except FileNotFoundError as exc:
+    except Exception as exc:  # noqa: BLE001 - intentional safe fallback on corrupt/missing model
         logger.warning(
-            "Signal DNA model unavailable (%s); falling back to AvailabilityOnlyHealthProvider",
+            "Signal DNA model unreadable/missing (%s); falling back cleanly",
             exc,
         )
         return AvailabilityOnlyHealthProvider()
