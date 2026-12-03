@@ -75,11 +75,12 @@ export function SignalChart({
   const [PlotComponent, setPlotComponent] = useState<ComponentType<PlotParams> | null>(
     null,
   )
+  const [enablePlotly, setEnablePlotly] = useState<boolean>(false)
   const [showDataTable, setShowDataTable] = useState<boolean>(false)
   const throttledSignals = useThrottledValue(signals, CHART_THROTTLE_MS)
 
   useEffect(() => {
-    if (isJsdomEnvironment()) return
+    if (!enablePlotly || isJsdomEnvironment()) return
     let mounted = true
     Promise.all([
       import('react-plotly.js/factory'),
@@ -96,7 +97,7 @@ export function SignalChart({
     return () => {
       mounted = false
     }
-  }, [])
+  }, [enablePlotly])
 
   if (variant === 'loading') {
     return (
@@ -257,16 +258,16 @@ export function SignalChart({
                     CONTEXT ONLY
                   </span>
                 ) : isInferred ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFF7ED] text-[#B45309] border border-[#F5921E]/40 font-semibold">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-semibold">
                     <DiamondIcon className="w-2.5 h-2.5" />
                     INFERRED (GHOST CHANNEL)
                   </span>
                 ) : isRestoring ? (
-                  <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0E7C7B] font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0A5C5B] font-semibold">
                     RESTORING HANDSHAKE
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0E7C7B] font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0A5C5B] font-semibold">
                     PHYSICAL OBSERVED
                   </span>
                 )}
@@ -335,6 +336,16 @@ export function SignalChart({
           >
             {showDataTable ? 'Show Chart View' : 'View Data Table'}
           </button>
+          {!showDataTable && (
+            <button
+              type="button"
+              aria-pressed={enablePlotly}
+              onClick={() => setEnablePlotly((v) => !v)}
+              className="px-2.5 py-1 rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F1B22] font-semibold"
+            >
+              {enablePlotly ? 'Compact Chart' : 'Interactive Plotly'}
+            </button>
+          )}
           {abstained ? (
             <span className="px-2.5 py-1 rounded-full bg-abstained-hatch text-white font-semibold">
               WINDOW STATE: ABSTAINED
@@ -405,7 +416,7 @@ export function SignalChart({
             </tbody>
           </table>
         </div>
-      ) : PlotComponent ? (
+      ) : enablePlotly && PlotComponent ? (
         <PlotlyErrorBoundary fallback={svgFallback}>
           <div
             data-testid="signal-chart-plotly"

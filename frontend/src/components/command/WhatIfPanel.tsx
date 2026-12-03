@@ -119,10 +119,10 @@ export function WhatIfPanel({
               'failed',
             )
           }
-          className="px-3 py-2 rounded-lg border border-[#F5921E]/40 bg-[#FFF7ED] hover:bg-[#FFEDD5] text-[#B45309] text-xs font-semibold text-left"
+          className="px-3 py-2 rounded-lg border border-[#F5921E]/40 bg-[#FFF7ED] hover:bg-[#FFEDD5] text-[#9A3412] text-xs font-semibold text-left"
         >
           Inject Vibration Dropout
-          <span className="block text-[10px] font-normal opacity-80">
+          <span className="block text-[10px] font-normal text-[#7C2D12]">
             Tests Ghost Channel continuity
           </span>
         </button>
@@ -136,7 +136,7 @@ export function WhatIfPanel({
               {
                 modality: 'acoustic',
                 type: 'saturation',
-                severity: 0.9,
+                severity: 1.0,
                 start_s: 0,
                 duration_s: 30,
                 seed: 7,
@@ -144,10 +144,10 @@ export function WhatIfPanel({
               'abstained',
             )
           }
-          className="px-3 py-2 rounded-lg border border-[#D64545]/35 bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#D64545] text-xs font-semibold text-left"
+          className="px-3 py-2 rounded-lg border border-[#D64545]/35 bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] text-xs font-semibold text-left"
         >
           Stress Epistemic Guard
-          <span className="block text-[10px] font-normal opacity-80">
+          <span className="block text-[10px] font-normal text-[#7F1D1D]">
             Tests abstention threshold behavior
           </span>
         </button>

@@ -34,6 +34,8 @@ const SCENARIO_PILLS: Array<{ id: CommandScenario; label: string }> = [
   { id: 'recovering', label: 'Recovering' },
 ]
 
+let experimentsEndpointUnavailable = false
+
 export function CommandCenter() {
   const {
     connectionMode,
@@ -55,6 +57,7 @@ export function CommandCenter() {
     guidedStep,
     guidedDismissed,
     guidedBusy,
+    guidedAction,
     setGuidedStep,
     dismissGuidedDemo,
     restartGuidedDemo,
@@ -67,7 +70,12 @@ export function CommandCenter() {
     useState<RiskCoverageContextSummary | null>(null)
 
   useEffect(() => {
-    if (isSyntheticDev || connectionMode === 'loading' || connectionMode === 'disconnected') {
+    if (
+      experimentsEndpointUnavailable ||
+      isSyntheticDev ||
+      connectionMode === 'loading' ||
+      connectionMode === 'disconnected'
+    ) {
       return
     }
     let cancelled = false
@@ -90,7 +98,8 @@ export function CommandCenter() {
         }
       })
       .catch(() => {
-        // Keep null cleanly when /api/experiments is 404/501 or empty — never fabricate values
+        // Cache negative status cleanly so route switches don't spam 501 console errors
+        experimentsEndpointUnavailable = true
       })
     return () => {
       cancelled = true
@@ -105,16 +114,19 @@ export function CommandCenter() {
 
   if (isLoading && !currentFrame) {
     return (
-      <div data-testid="command-center-loading" className="space-y-4">
-        <div className="tarang-card h-14 animate-pulse bg-white/70" />
+      <div data-testid="command-center-loading" className="space-y-5">
+        <div className="tarang-card h-[86px] animate-pulse bg-white/80" />
+        <div className="tarang-card h-[204px] animate-pulse bg-white/80" />
+        <div className="tarang-card h-[280px] animate-pulse bg-white/80" />
+        <div className="tarang-card h-[106px] animate-pulse bg-white/80" />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="tarang-card h-32 animate-pulse bg-white/70" />
+            <div key={i} className="tarang-card h-36 animate-pulse bg-white/80" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8 tarang-card h-96 animate-pulse bg-white/70" />
-          <div className="lg:col-span-4 tarang-card h-96 animate-pulse bg-white/70" />
+          <div className="lg:col-span-8 tarang-card h-[420px] animate-pulse bg-white/80" />
+          <div className="lg:col-span-4 tarang-card h-[420px] animate-pulse bg-white/80" />
         </div>
       </div>
     )
@@ -199,7 +211,7 @@ export function CommandCenter() {
         aria-label="Live operational status summary"
         aria-live="polite"
         data-testid="live-status-sentence"
-        className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+        className={`rounded-xl border px-4 py-3 md:min-h-[86px] flex flex-wrap items-center justify-between gap-3 ${
           trust.abstained || isAvailabilityOnlyModel(trust.model_version)
             ? 'bg-[#0B2A33] text-white border-[#081F26]'
             : failedModality
@@ -212,7 +224,7 @@ export function CommandCenter() {
         <p className="text-sm font-medium leading-snug">{plainStatusSentence}</p>
         {recordedLabel ? (
           <span
-            className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold shrink-0 border ${
+            className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold max-w-full whitespace-normal break-words border ${
               trust.abstained || isAvailabilityOnlyModel(trust.model_version)
                 ? 'bg-white/10 text-[#98F2F0] border-white/20'
                 : 'bg-[#F0FDFA] text-[#0A5C5B] border-[#0E7C7B]/35'
@@ -228,6 +240,7 @@ export function CommandCenter() {
         currentStep={guidedStep}
         dismissed={guidedDismissed}
         busy={guidedBusy}
+        activeAction={guidedAction}
         readOnlyMobile={isMobileReadOnly}
         onSelectStep={setGuidedStep}
         onInjectVibrationFailure={injectGuidedVibrationFailure}
@@ -266,39 +279,14 @@ export function CommandCenter() {
         </div>
       )}
 
-      {/* Operational State Alert Strip + Intentional Abstention Explanation */}
+      {/* Unified Intentional Abstention Card or Recovery/Failed Banner */}
       {trust.abstained || isAvailabilityOnlyModel(trust.model_version) ? (
-        <div className="space-y-3">
-          <div
-            role="alert"
-            className="rounded-xl p-4 bg-abstained-hatch text-white border border-slate-700 flex flex-wrap items-center justify-between gap-3"
-          >
-            <div>
-              <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#FCA5A5]">
-                {isAvailabilityOnlyModel(trust.model_version)
-                  ? 'ABSTAINED — Insufficient evidence: no calibrated model yet'
-                  : 'ABSTAINED — Insufficient Evidence'}
-              </div>
-              <p className="text-xs text-slate-200 mt-0.5">
-                {trust.abstain_reason ??
-                  'Uncertainty exceeded threshold or calibrated confidence collapsed.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={openDrawer}
-              className="px-3 py-1.5 rounded-lg bg-white text-[#0B2A33] text-xs font-semibold hover:bg-slate-100"
-            >
-              Inspect Decision Boundary
-            </button>
-          </div>
-          <AbstainReasonCard
-            trust={trust}
-            modalities={modalities}
-            riskCoverageContext={riskCoverageContext}
-            onInspect={openDrawer}
-          />
-        </div>
+        <AbstainReasonCard
+          trust={trust}
+          modalities={modalities}
+          riskCoverageContext={riskCoverageContext}
+          onInspect={openDrawer}
+        />
       ) : recoveringModality ? (
         <div
           role="status"

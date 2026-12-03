@@ -134,9 +134,9 @@ export function Layout({ children }: { children: ReactNode }) {
                   AstraX Industrial
                 </div>
                 <div className="flex items-baseline gap-1.5">
-                  <h1 className="text-base font-bold tracking-tight text-white">
+                  <div className="text-base font-bold tracking-tight text-white">
                     TARANG
-                  </h1>
+                  </div>
                   <span className="text-xs text-[#98F2F0]/90">तरंग</span>
                 </div>
               </div>
@@ -240,25 +240,29 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/* Main Content Area offset cleanly on lg+ only */}
       <div className="flex-1 lg:pl-[240px] min-w-0 flex flex-col">
-        {/* Sticky Top Header Bar */}
-        <header className="sticky top-0 z-20 min-h-16 bg-white/95 backdrop-blur-md border-b border-[#E6E9EC] px-4 md:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden h-8 px-2.5 rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] text-xs font-semibold text-[#0F1B22]"
-            >
-              Menu
-            </button>
+        {/* Sticky Top Header Landmark (wraps selector bar & replay playback controls cleanly) */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-[#E6E9EC]">
+          <div className="min-h-14 px-4 md:px-6 py-2 flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E9EC]">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h1 className="text-sm font-bold tracking-tight text-[#0F1B22] lg:sr-only">
+                TARANG
+              </h1>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden h-8 px-2.5 rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] text-xs font-semibold text-[#0F1B22]"
+              >
+                Menu
+              </button>
 
-            <select
-              id="machine-select"
-              aria-label="Machine selector"
-              value={selectedMachineId}
-              onChange={(e) => setSelectedMachineId(e.target.value)}
-              className="h-8 max-w-[200px] rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] px-2.5 text-xs font-mono font-semibold text-[#0F1B22]"
-            >
+              <select
+                id="machine-select"
+                aria-label="Machine selector"
+                value={selectedMachineId}
+                onChange={(e) => setSelectedMachineId(e.target.value)}
+                className="h-8 max-w-[190px] sm:max-w-[260px] rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] px-2.5 text-xs font-mono font-semibold text-[#0F1B22]"
+              >
               {machineOptions.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.id}
@@ -280,7 +284,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <option value="30m">Last 30 Min</option>
             </select>
 
-            <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-[#F1F5F9] text-[#475569] border border-dashed border-[#7A8791]/50">
+            <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-[#F1F5F9] text-[#475569] border border-dashed border-[#7A8791]/50">
               Context: MTConnect Stream Active
             </span>
 
@@ -329,27 +333,28 @@ export function Layout({ children }: { children: ReactNode }) {
             >
               OP
             </div>
+            </div>
           </div>
-        </header>
 
-        {/* Playback, Run Picker, Speed 1x/2x/4x, Scrubber, Loop & ? Help Bar */}
-        <ReplayControlsBar
-          runs={runs}
-          selectedRunId={selectedRunId}
-          onSelectRun={setSelectedRunId}
-          isPaused={isPaused}
-          onTogglePause={togglePauseReplay}
-          onRestart={restartReplay}
-          speed={speed}
-          onChangeSpeed={changeSpeed}
-          currentSeq={currentFrame?.seq ?? 0}
-          maxSeq={maxSeq}
-          onSeek={seekToSeq}
-          loopEnabled={loopEnabled}
-          onToggleLoop={toggleLoop}
-          onOpenShortcuts={openShortcuts}
-          disabled={isMobileReadOnly}
-        />
+          {/* Playback, Run Picker, Speed 1x/2x/4x, Scrubber, Loop & ? Help Bar inside header landmark */}
+          <ReplayControlsBar
+            runs={runs}
+            selectedRunId={selectedRunId}
+            onSelectRun={setSelectedRunId}
+            isPaused={isPaused}
+            onTogglePause={togglePauseReplay}
+            onRestart={restartReplay}
+            speed={speed}
+            onChangeSpeed={changeSpeed}
+            currentSeq={currentFrame?.seq ?? 0}
+            maxSeq={maxSeq}
+            onSeek={seekToSeq}
+            loopEnabled={loopEnabled}
+            onToggleLoop={toggleLoop}
+            onOpenShortcuts={openShortcuts}
+            disabled={isMobileReadOnly}
+          />
+        </header>
 
         {/* Mobile Read-Only Notice (< 640px viewport) */}
         {isMobileReadOnly && (

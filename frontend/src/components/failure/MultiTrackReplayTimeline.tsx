@@ -96,7 +96,7 @@ export function MultiTrackReplayTimeline({
             <span className="w-2 h-2 rounded-full bg-[#D64545]" />
             Abstained {frame.trust.abstained ? '(Active)' : '(Marker)'}
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D7F2EA] text-[#0E7C7B] border border-[#0E7C7B]/30">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D7F2EA] text-[#0A5C5B] border border-[#0E7C7B]/30">
             <span className="w-2 h-2 rounded-full bg-[#0E7C7B]" />
             Restoring {isRecovering ? '(Active)' : '(Ramp)'}
           </span>

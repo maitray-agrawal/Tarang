@@ -85,6 +85,7 @@ export function useStream({
   )
 
   const currentFrameRef = useRef<StreamFrame | null>(currentFrame)
+  const recoverySupportedRef = useRef<boolean>(true)
   useEffect(() => {
     currentFrameRef.current = currentFrame
   }, [currentFrame])
@@ -168,7 +169,12 @@ export function useStream({
       getTrustLatest(),
       getSensorsHealth(),
       getEvents(50).catch(() => [] as SystemEvent[]),
-      getRecoveryStatus().catch(() => [] as RecoveryStatusItem[]),
+      recoverySupportedRef.current
+        ? getRecoveryStatus().catch(() => {
+            recoverySupportedRef.current = false
+            return [] as RecoveryStatusItem[]
+          })
+        : Promise.resolve([] as RecoveryStatusItem[]),
     ])
     const prev = currentFrameRef.current
     const safeSensors = Array.isArray(sensors) ? sensors : (prev?.modalities ?? [])
@@ -207,21 +213,34 @@ export function useStream({
     try {
       const sensors = await getSensorsHealth()
       const safeSensors = Array.isArray(sensors) ? sensors : null
-      if (safeSensors && safeSensors.length > 0) {
-        setCurrentFrame((prev) => {
-          if (!prev) return prev
-          const updated: StreamFrame = { ...prev, modalities: safeSensors }
-          return updated
-        })
-      }
       const [trust, eventList, recovery] = await Promise.all([
         getTrustLatest().catch(() => null),
         getEvents(50).catch(() => null),
-        getRecoveryStatus().catch(() => null),
+        recoverySupportedRef.current
+          ? getRecoveryStatus().catch(() => {
+              recoverySupportedRef.current = false
+              return null
+            })
+          : Promise.resolve(null),
       ])
-      if (trust && typeof trust.abstained === 'boolean') {
-        setCurrentFrame((prev) => (prev ? { ...prev, trust } : prev))
-      }
+      setCurrentFrame((prev) => {
+        if (!prev) return prev
+        const nextModalities =
+          safeSensors && safeSensors.length > 0 ? safeSensors : prev.modalities
+        const physicalObs = nextModalities.filter(
+          (m) => m.modality !== 'mtconnect' && m.availability !== 'missing',
+        ).length
+        const baseTrust = trust && typeof trust.abstained === 'boolean' ? trust : prev.trust
+        return {
+          ...prev,
+          modalities: nextModalities,
+          trust: {
+            ...baseTrust,
+            observed_count:
+              safeSensors && safeSensors.length > 0 ? physicalObs : baseTrust.observed_count,
+          },
+        }
+      })
       if (Array.isArray(eventList) && eventList.length > 0) setEvents(eventList)
       if (Array.isArray(recovery) && recovery.length > 0) setRecoveryStatus(recovery)
       return safeSensors
@@ -338,6 +357,7 @@ export function useStream({
           setApiError(null)
           setConnectionMode('ws_connected')
           setCurrentFrame(frame)
+          setSelectedRunId((cur) => (cur ? cur : frame.run_id))
           setFrameHistory((h) => [...h.slice(-29), frame])
           if (frame.events?.length) setEvents(frame.events)
         } catch {
@@ -409,7 +429,9 @@ export function useStream({
         setMachines(machineList)
         setRuns(runList)
         if (runList.length > 0) {
-          setSelectedRunId((cur) => cur || runList[0].run_id)
+          const preferredRun =
+            runList.find((r) => r.run_id === 'dataset16') ?? runList[0]
+          setSelectedRunId((cur) => cur || preferredRun.run_id)
         } else {
           try {
             await pollSnapshot()

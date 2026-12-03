@@ -84,6 +84,7 @@ export interface TarangContextValue {
   guidedStep: GuidedStepNumber
   guidedDismissed: boolean
   guidedBusy: boolean
+  guidedAction: 'inject' | 'reconnect' | null
   setGuidedStep: (step: GuidedStepNumber) => void
   dismissGuidedDemo: () => void
   restartGuidedDemo: () => void
@@ -147,8 +148,9 @@ export function TarangProvider({
   const [isAboutOpen, setIsAboutOpen] = useState<boolean>(false)
   const [guidedStep, setGuidedStep] = useState<GuidedStepNumber>(1)
   const [guidedDismissed, setGuidedDismissed] = useState<boolean>(false)
-  const [guidedBusy, setGuidedBusy] = useState<boolean>(false)
+  const [guidedAction, setGuidedAction] = useState<'inject' | 'reconnect' | null>(null)
   const [guidedFaultId, setGuidedFaultId] = useState<string | null>(null)
+  const guidedBusy = guidedAction !== null
   const [isMobileReadOnly, setIsMobileReadOnly] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false,
   )
@@ -269,7 +271,7 @@ export function TarangProvider({
   )
 
   const injectGuidedVibrationFailure = useCallback(async () => {
-    setGuidedBusy(true)
+    setGuidedAction('inject')
     try {
       if (stream.isSyntheticDev) {
         stream.setSyntheticScenario('failed')
@@ -288,12 +290,12 @@ export function TarangProvider({
       await stream.refreshTelemetry()
       setGuidedStep(3)
     } finally {
-      setGuidedBusy(false)
+      setGuidedAction(null)
     }
   }, [stream])
 
   const reconnectAndRecoverGuided = useCallback(async () => {
-    setGuidedBusy(true)
+    setGuidedAction('reconnect')
     try {
       if (stream.isSyntheticDev) {
         stream.setSyntheticScenario('recovering')
@@ -308,7 +310,7 @@ export function TarangProvider({
       await stream.refreshTelemetry()
       setGuidedStep(1)
     } finally {
-      setGuidedBusy(false)
+      setGuidedAction(null)
     }
   }, [guidedFaultId, stream])
 
@@ -437,6 +439,7 @@ export function TarangProvider({
         guidedStep,
         guidedDismissed,
         guidedBusy,
+        guidedAction,
         setGuidedStep,
         dismissGuidedDemo,
         restartGuidedDemo,

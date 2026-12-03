@@ -80,8 +80,8 @@ export function RecoveryHandshakeStepper({
                   active
                     ? 'bg-[#0E7C7B] text-white'
                     : completed
-                      ? 'bg-[#D7F2EA] text-[#0E7C7B]'
-                      : 'bg-[#E2E8F0] text-[#5B6B75]'
+                      ? 'bg-[#D7F2EA] text-[#0A5C5B]'
+                      : 'bg-[#E2E8F0] text-[#475569]'
                 }`}
               >
                 {active ? 'ACTIVE' : completed ? 'DONE' : 'PENDING'}
@@ -102,8 +102,8 @@ export function RecoveryHandshakeStepper({
             <span
               className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                 row.pass
-                  ? 'bg-[#D7F2EA] text-[#0E7C7B]'
-                  : 'bg-[#FEF2F2] text-[#D64545]'
+                  ? 'bg-[#D7F2EA] text-[#0A5C5B]'
+                  : 'bg-[#FEF2F2] text-[#991B1B]'
               }`}
             >
               {row.pass ? 'PASS' : 'FAIL'}

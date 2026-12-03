@@ -170,7 +170,7 @@ export function SensorHealthList({
                       Ghost Inferred
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#D7F2EA] text-[#0E7C7B] text-[11px] font-mono font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#D7F2EA] text-[#0A5C5B] text-[11px] font-mono font-semibold">
                       <CheckCircleIcon className="w-3.5 h-3.5" />
                       Observed
                     </span>

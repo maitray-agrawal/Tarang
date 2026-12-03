@@ -35,6 +35,7 @@ export interface GuidedDemoPanelProps {
   currentStep: GuidedStepNumber
   dismissed: boolean
   busy?: boolean
+  activeAction?: 'inject' | 'reconnect' | null
   readOnlyMobile?: boolean
   onSelectStep: (step: GuidedStepNumber) => void
   onInjectVibrationFailure: () => Promise<void> | void
@@ -47,6 +48,7 @@ export function GuidedDemoPanel({
   currentStep,
   dismissed,
   busy = false,
+  activeAction = null,
   readOnlyMobile = false,
   onSelectStep,
   onInjectVibrationFailure,
@@ -93,11 +95,10 @@ export function GuidedDemoPanel({
           <button
             type="button"
             onClick={onDismiss}
-            aria-label="Skip guided demo"
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E6E9EC] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F1B22] text-xs font-medium"
           >
             <CloseIcon className="w-3 h-3" />
-            <span>Skip / Exit</span>
+            <span>Skip guided demo</span>
           </button>
         </div>
       </div>
@@ -163,7 +164,7 @@ export function GuidedDemoPanel({
                     onClick={() => void onInjectVibrationFailure()}
                     className="px-2.5 py-1 rounded-md bg-[#0E7C7B] hover:bg-[#0A5C5B] text-white text-[11px] font-semibold disabled:opacity-50"
                   >
-                    {busy ? 'Injecting...' : 'Inject Vibration Failure'}
+                    {activeAction === 'inject' ? 'Injecting...' : 'Inject Vibration Failure'}
                   </button>
                 ) : null}
 
@@ -185,7 +186,7 @@ export function GuidedDemoPanel({
                     onClick={() => void onReconnectAndRecover()}
                     className="px-2.5 py-1 rounded-md bg-[#0E7C7B] hover:bg-[#0A5C5B] text-white text-[11px] font-semibold disabled:opacity-50"
                   >
-                    {busy ? 'Reconnecting...' : 'Reconnect & Recover'}
+                    {activeAction === 'reconnect' ? 'Reconnecting...' : 'Reconnect & Recover'}
                   </button>
                 ) : null}
               </div>

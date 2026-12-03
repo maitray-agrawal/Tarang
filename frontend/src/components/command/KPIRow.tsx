@@ -134,10 +134,10 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
                 key={mod}
                 className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border ${
                   ok
-                    ? 'bg-[#D7F2EA] text-[#0E7C7B] border-[#0E7C7B]/30'
+                    ? 'bg-[#D7F2EA] text-[#0A5C5B] border-[#0E7C7B]/30'
                     : restoring
-                      ? 'bg-[#F0FDFA] text-[#0E7C7B] border-[#0E7C7B]'
-                      : 'bg-[#FEF2F2] text-[#D64545] border-[#D64545]/40'
+                      ? 'bg-[#F0FDFA] text-[#0A5C5B] border-[#0E7C7B]'
+                      : 'bg-[#FEF2F2] text-[#991B1B] border-[#D64545]/40'
                 }`}
               >
                 {mod === 'vibration' ? 'VIB' : mod === 'acoustic' ? 'AE' : 'PWR'}

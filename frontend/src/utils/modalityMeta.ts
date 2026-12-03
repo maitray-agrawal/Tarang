@@ -182,18 +182,18 @@ export function getHealthChipLabel(m: ModalityStatus): string {
 export function getHealthChipClasses(label: string): string {
   switch (label) {
     case 'OK':
-      return 'bg-[#D7F2EA] text-[#0E7C7B] border border-[#0E7C7B]/30'
+      return 'bg-[#D7F2EA] text-[#0A5C5B] border border-[#0E7C7B]/30'
     case 'DEGRADED':
     case 'PROBATION':
-      return 'bg-[#FFF7ED] text-[#B45309] border border-[#F5921E]/40'
+      return 'bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40'
     case 'RECOVERING':
-      return 'bg-[#F0FDFA] text-[#0E7C7B] border border-[#0E7C7B]'
+      return 'bg-[#F0FDFA] text-[#0A5C5B] border border-[#0E7C7B]'
     case 'FAILED':
-      return 'bg-[#FEF2F2] text-[#D64545] border border-[#D64545]/40'
+      return 'bg-[#FEF2F2] text-[#991B1B] border border-[#D64545]/40'
     case 'CONTEXT':
-      return 'bg-[#F1F5F9] text-[#5B6B75] border border-dashed border-[#7A8791]/60'
+      return 'bg-[#F1F5F9] text-[#475569] border border-dashed border-[#7A8791]/60'
     default:
-      return 'bg-[#F1F5F9] text-[#5B6B75] border border-[#E6E9EC]'
+      return 'bg-[#F1F5F9] text-[#475569] border border-[#E6E9EC]'
   }
 }
 
@@ -202,12 +202,12 @@ export function getUncertaintyBand(uncertainty: number): {
   toneClass: string
 } {
   if (uncertainty <= 0.3) {
-    return { label: 'Low (Safe ≤ 0.50)', toneClass: 'text-[#0E7C7B] bg-[#D7F2EA]' }
+    return { label: 'Low (Safe ≤ 0.50)', toneClass: 'text-[#0A5C5B] bg-[#D7F2EA]' }
   }
   if (uncertainty <= 0.5) {
-    return { label: 'Moderate (≤ 0.50)', toneClass: 'text-[#B45309] bg-[#FFF7ED]' }
+    return { label: 'Moderate (≤ 0.50)', toneClass: 'text-[#9A3412] bg-[#FFF7ED]' }
   }
-  return { label: 'High (> 0.50 Gate)', toneClass: 'text-[#D64545] bg-[#FEF2F2]' }
+  return { label: 'High (> 0.50 Gate)', toneClass: 'text-[#991B1B] bg-[#FEF2F2]' }
 }
 
 export function formatFailureType(failureType: FailureType): string {

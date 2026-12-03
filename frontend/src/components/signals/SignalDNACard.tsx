@@ -58,12 +58,12 @@ export function SignalDNACard({ status, samples }: SignalDNACardProps) {
             Context
           </span>
         ) : status.provenance === 'inferred' ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFF7ED] text-[#B45309] border border-[#F5921E]/40 font-mono text-[10px] font-semibold">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-mono text-[10px] font-semibold">
             <DiamondIcon className="w-2.5 h-2.5" />
             Inferred
           </span>
         ) : (
-          <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0E7C7B] font-mono text-[10px] font-semibold">
+          <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0A5C5B] font-mono text-[10px] font-semibold">
             {formatFailureType(status.failure_type)}
           </span>
         )}

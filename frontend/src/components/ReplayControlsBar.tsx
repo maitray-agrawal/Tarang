@@ -48,17 +48,19 @@ export function ReplayControlsBar({
       className="bg-white border-b border-[#E6E9EC] px-4 md:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs"
     >
       <div className="flex flex-wrap items-center gap-2 min-w-0">
-        {runs.length > 0 && (
-          <label className="inline-flex items-center gap-1.5 text-[#475569] font-mono">
-            <span className="text-[11px] uppercase">Run</span>
-            <select
-              aria-label="Replay run picker"
-              value={selectedRunId}
-              disabled={disabled}
-              onChange={(e) => onSelectRun(e.target.value)}
-              className="h-8 max-w-[230px] rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] px-2 text-xs font-mono text-[#0F1B22] disabled:opacity-60"
-            >
-              {runs.map((run) => {
+        <label className="inline-flex items-center gap-1.5 text-[#475569] font-mono">
+          <span className="text-[11px] uppercase">Run</span>
+          <select
+            aria-label="Replay run picker"
+            value={selectedRunId}
+            disabled={disabled || runs.length === 0}
+            onChange={(e) => onSelectRun(e.target.value)}
+            className="h-8 w-[220px] max-w-[230px] rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] px-2 text-xs font-mono text-[#0F1B22] disabled:opacity-60"
+          >
+            {runs.length === 0 ? (
+              <option value={selectedRunId || ''}>{selectedRunId || 'Loading runs...'}</option>
+            ) : (
+              runs.map((run) => {
                 const truth = formatGroundTruthLabel(run)
                 const optionLabel = truth
                   ? `${run.run_id} (${truth})`
@@ -68,10 +70,10 @@ export function ReplayControlsBar({
                     {optionLabel}
                   </option>
                 )
-              })}
-            </select>
-          </label>
-        )}
+              })
+            )}
+          </select>
+        </label>
 
         <button
           type="button"

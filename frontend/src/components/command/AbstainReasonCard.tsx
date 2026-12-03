@@ -49,15 +49,6 @@ export function AbstainReasonCard({
       isPhysicalModality(m.modality) &&
       (m.availability === 'missing' || m.availability === 'degraded' || m.recovery_phase === 'failed'),
   )
-  for (const mod of impaired) {
-    const meta = MODALITY_META[mod.modality]
-    reasons.push({
-      id: `mod-${mod.modality}`,
-      icon: mod.provenance === 'inferred' ? 'diamond' : 'alert',
-      title: `${meta.shortLabel} sensor ${mod.availability}`,
-      detail: `Fault: ${mod.failure_type} · Signal DNA health ${mod.reliability.toFixed(2)} · Phase ${mod.recovery_phase}.`,
-    })
-  }
 
   if (!availabilityOnly && trust.confidence < 0.65) {
     reasons.push({
@@ -86,8 +77,19 @@ export function AbstainReasonCard({
     })
   }
 
+  for (const mod of impaired) {
+    const meta = MODALITY_META[mod.modality]
+    reasons.push({
+      id: `mod-${mod.modality}`,
+      icon: mod.provenance === 'inferred' ? 'diamond' : 'alert',
+      title: `${meta.shortLabel} sensor ${mod.availability}`,
+      detail: `Fault: ${mod.failure_type} · Signal DNA health ${mod.reliability.toFixed(2)} · Phase ${mod.recovery_phase}.`,
+    })
+  }
+
   return (
     <section
+      role="alert"
       aria-label="Insufficient evidence, here is why"
       data-testid="abstain-reason-card"
       className="rounded-xl border-2 border-slate-700 bg-abstained-hatch text-white p-4 space-y-3"
@@ -98,6 +100,11 @@ export function AbstainReasonCard({
             <ShieldIcon className="w-4 h-4 text-[#98F2F0]" />
           </div>
           <div>
+            <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#FCA5A5] mb-0.5">
+              {availabilityOnly
+                ? 'ABSTAINED — Insufficient evidence: no calibrated model yet'
+                : 'ABSTAINED — Insufficient Evidence'}
+            </div>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold text-white">
                 Insufficient evidence, here is why
@@ -119,11 +126,11 @@ export function AbstainReasonCard({
         </button>
       </div>
 
-      <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 md:auto-rows-[minmax(69px,auto)]">
         {reasons.map((reason) => (
           <li
             key={reason.id}
-            className="rounded-lg bg-slate-900/75 border border-white/15 px-3 py-2 flex items-start gap-2"
+            className="rounded-lg bg-slate-900/75 border border-white/15 px-3 py-2 flex items-start gap-2 md:min-h-[69px]"
           >
             {reason.icon === 'diamond' ? (
               <DiamondIcon className="w-3.5 h-3.5 text-[#FDBA74] mt-0.5 shrink-0" />

@@ -61,20 +61,20 @@ export function ContextRow({
       className="tarang-card px-4 py-3 flex flex-wrap items-center justify-between gap-4 border-dashed border-[#7A8791]/45"
     >
       <div className="flex flex-wrap items-center gap-6 text-xs">
-        <div>
+        <div className="min-w-[110px]">
           <span className="text-[10px] font-mono uppercase tracking-wider text-[#5B6B75] block">
             Spindle Speed (Context)
           </span>
-          <span className="font-mono font-bold text-sm text-[#0F1B22]">
+          <span className="font-mono font-bold text-sm text-[#0F1B22] tabular-nums">
             {machine.spindle_rpm.toLocaleString()} RPM
           </span>
         </div>
         <div className="h-7 w-px bg-[#E6E9EC]" aria-hidden="true" />
-        <div>
+        <div className="min-w-[125px]">
           <span className="text-[10px] font-mono uppercase tracking-wider text-[#5B6B75] block">
             Feed Rate (Context)
           </span>
-          <span className="font-mono font-bold text-sm text-[#0F1B22]">
+          <span className="font-mono font-bold text-sm text-[#0F1B22] tabular-nums">
             {machine.feed_mm_min.toLocaleString()} mm/min
           </span>
         </div>
