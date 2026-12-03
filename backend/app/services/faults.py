@@ -6,6 +6,7 @@ import importlib
 import logging
 import sys
 import uuid
+from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -30,16 +31,30 @@ def _resolve_default_injector() -> Callable[..., Any] | None:
 
 
 class FaultService:
-    """Tracks active FaultSpecs, persists scenarios, and hooks into ml.fault_injector."""
+    """Tracks per-session FaultSpecs, persists scenarios, and hooks into ml.fault_injector."""
 
     def __init__(
         self,
         repository: TarangRepository | None = None,
         injector_hook: Callable[..., Any] | None = None,
+        *,
+        session_id: str = "default",
+        max_active_faults: int = 32,
     ) -> None:
         self._repository = repository
         self._injector_hook = injector_hook
-        self._active: dict[str, tuple[str, FaultSpec]] = {}
+        self._session_id = session_id
+        self._max_active_faults = max(1, int(max_active_faults))
+        self._active: OrderedDict[str, tuple[str, FaultSpec]] = OrderedDict()
+
+    def clone_for_session(self, session_id: str) -> FaultService:
+        """Create an isolated FaultService sharing repository & injector hook cleanly."""
+        return FaultService(
+            repository=self._repository,
+            injector_hook=self._injector_hook,
+            session_id=session_id,
+            max_active_faults=self._max_active_faults,
+        )
 
     @property
     def injector_available(self) -> bool:
@@ -53,10 +68,17 @@ class FaultService:
 
     def register_fault(self, spec: FaultSpec, *, run_id: str = "global") -> str:
         """Register a seeded FaultSpec and persist it when a repository is configured."""
+        if len(self._active) >= self._max_active_faults:
+            self._active.popitem(last=False)
         fault_id = f"flt-{spec.modality.value}-{spec.type.value}-{uuid.uuid4().hex[:8]}"
         self._active[fault_id] = (run_id, spec)
         if self._repository is not None:
-            self._repository.save_failure_scenario(fault_id=fault_id, run_id=run_id, spec=spec)
+            self._repository.save_failure_scenario(
+                fault_id=fault_id,
+                run_id=run_id,
+                spec=spec,
+                session_id=self._session_id,
+            )
         logger.info(
             "Registered fault %s: modality=%s type=%s severity=%.2f start=%.2f",
             fault_id,

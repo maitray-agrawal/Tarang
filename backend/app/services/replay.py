@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import math
+import threading
+from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Any
 
+from app.core.security import RUN_ID_REGEX
 from app.repositories.models import TarangRepository
 from app.schemas import (
     Availability,
@@ -163,7 +166,9 @@ class DevFrameSource(FrameSource):
         return frame
 
     def seek(self, seq: int) -> StreamFrame:
-        self._seq = max(0, seq)
+        if seq < 0 or seq >= 120:
+            raise ValueError(f"Seek seq={seq} is out of bounds [0, 119].")
+        self._seq = seq
         return self._build_frame(self._seq)
 
     def reset(self) -> StreamFrame:
@@ -181,26 +186,40 @@ class ReplayService:
         health_provider: HealthProvider | None = None,
         fault_service: FaultService | None = None,
         base_interval_s: float = 0.05,
+        *,
+        session_id: str = "default",
+        seed_on_init: bool = True,
     ) -> None:
         self._source = source
         self._repository = repository
         self._health_provider = health_provider or build_default_health_provider()
-        self._fault_service = fault_service or FaultService(repository=repository)
+        self._fault_service = fault_service or FaultService(
+            repository=repository, session_id=session_id
+        )
         self._base_interval_s = max(0.01, base_interval_s)
+        self._session_id = session_id
         self._speed = 1.0
         self._running = True
         self._current: StreamFrame | None = None
         self._weight_history: list[dict[str, Any]] = []
 
         if self._source is not None:
-            if self._repository is not None and isinstance(self._source, DevFrameSource):
+            if (
+                seed_on_init
+                and self._repository is not None
+                and isinstance(self._source, DevFrameSource)
+            ):
                 self._repository.seed_dev_defaults(
                     machine=DevFrameSource.MACHINE,
                     run_id=DevFrameSource.RUN_ID,
                     run_label="VM20i Run r07 — synthetic_dev stub",
                     model_version=DevFrameSource.MODEL_VERSION,
                 )
-            elif self._repository is not None and isinstance(self._source, DatasetFrameSource):
+            elif (
+                seed_on_init
+                and self._repository is not None
+                and isinstance(self._source, DatasetFrameSource)
+            ):
                 self._repository.seed_dataset_runs(
                     machine=self._source.machine_info,
                     runs=self._source.list_runs(),
@@ -224,6 +243,11 @@ class ReplayService:
             )
         return self._source
 
+    @property
+    def fault_service(self) -> FaultService:
+        """Return the isolated FaultService bound to this session."""
+        return self._fault_service
+
     def _record(self, frame: StreamFrame) -> StreamFrame:
         self._current = frame
         weights = {m.modality.value: m.weight for m in frame.modalities}
@@ -236,16 +260,21 @@ class ReplayService:
         )
         self._weight_history = self._weight_history[-60:]
         if self._repository is not None:
-            self._repository.record_frame(frame)
+            self._repository.record_frame(frame, session_id=self._session_id)
         return frame
 
     def start(self, run_id: str | None = None, speed: float = 1.0) -> StreamFrame:
         source = self._require_source()
-        if run_id and isinstance(source, DevFrameSource):
-            source.run_id = run_id
-        elif run_id and isinstance(source, DatasetFrameSource):
-            source.select_run(run_id)
-        self._speed = max(0.1, speed)
+        if run_id is not None:
+            if not RUN_ID_REGEX.fullmatch(run_id):
+                raise ValueError("Invalid run_id format.")
+            if isinstance(source, DevFrameSource):
+                if run_id != source.RUN_ID:
+                    raise KeyError("Requested run_id was not found.")
+                source.run_id = run_id
+            elif isinstance(source, DatasetFrameSource):
+                source.select_run(run_id)
+        self._speed = max(0.25, min(8.0, float(speed)))
         self._running = True
         return self._record(source.reset())
 
@@ -366,7 +395,66 @@ class ReplayService:
     def get_events(self, limit: int = 50) -> list[SystemEvent]:
         self._require_source()
         if self._repository is not None:
-            rows = self._repository.list_events(limit=limit)
+            rows = self._repository.list_events(limit=limit, session_id=self._session_id)
             if rows:
                 return rows
         return self.current_frame().events[:limit]
+
+
+class SessionReplayManager:
+    """Bounded per-session replay & fault state isolation manager (LRU cap=64)."""
+
+    def __init__(
+        self,
+        *,
+        default_replay: ReplayService,
+        tarang_env: str,
+        max_sessions: int = 64,
+    ) -> None:
+        self._default_replay = default_replay
+        self._tarang_env = tarang_env
+        self._max_sessions = max(2, int(max_sessions))
+        self._sessions: OrderedDict[str, ReplayService] = OrderedDict()
+        self._sessions["default"] = default_replay
+        self._lock = threading.Lock()
+
+    def get_session(self, session_id: str) -> ReplayService:
+        """Return isolated ReplayService for `session_id`, cloning read-only source."""
+        sid = session_id.strip() or "default"
+        with self._lock:
+            existing = self._sessions.get(sid)
+            if existing is not None:
+                self._sessions.move_to_end(sid)
+                return existing
+
+            if len(self._sessions) >= self._max_sessions:
+                for evict_key in list(self._sessions.keys()):
+                    if evict_key != "default":
+                        self._sessions.pop(evict_key, None)
+                        break
+
+            tmpl_src = self._default_replay._source
+            tmpl_faults = self._default_replay._fault_service
+            sess_faults = tmpl_faults.clone_for_session(sid)
+            sess_src: FrameSource | None = None
+            if isinstance(tmpl_src, DatasetFrameSource):
+                sess_src = tmpl_src.clone_for_session(fault_service=sess_faults)
+            elif isinstance(tmpl_src, DevFrameSource):
+                sess_src = DevFrameSource(self._tarang_env)
+
+            replay = ReplayService(
+                source=sess_src,
+                repository=self._default_replay._repository,
+                health_provider=self._default_replay._health_provider,
+                fault_service=sess_faults,
+                base_interval_s=self._default_replay._base_interval_s,
+                session_id=sid,
+                seed_on_init=False,
+            )
+            self._sessions[sid] = replay
+            return replay
+
+    def session_count(self) -> int:
+        """Return number of tracked replay sessions (for cap tests)."""
+        with self._lock:
+            return len(self._sessions)

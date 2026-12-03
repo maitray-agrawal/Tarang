@@ -11,6 +11,7 @@ from typing import Any
 
 import pandas as pd
 
+from app.core.security import RUN_ID_REGEX
 from app.schemas import (
     Availability,
     EventKind,
@@ -238,10 +239,28 @@ class DatasetFrameSource(FrameSource):
         """Return ordered catalog of real DEV runs with ground-truth label summaries."""
         return list(self._run_catalog)
 
+    def clone_for_session(self, *, fault_service: FaultService | None = None) -> DatasetFrameSource:
+        """Create a per-session cursor sharing read-only preloaded datasets without disk I/O."""
+        clone = object.__new__(DatasetFrameSource)
+        clone._dir = self._dir
+        clone._config = self._config
+        clone._allowed_splits = self._allowed_splits
+        clone._health_provider = self._health_provider
+        clone._fault_service = fault_service
+        clone._runs = self._runs
+        clone._run_catalog = self._run_catalog
+        clone._active_run_id = (
+            "dataset16" if "dataset16" in self._runs else str(self._run_catalog[0]["run_id"])
+        )
+        clone._seq = 0
+        return clone
+
     def select_run(self, run_id: str) -> None:
         """Switch replay pointer to another run_id and reset cursor to seq=0."""
+        if not RUN_ID_REGEX.fullmatch(run_id):
+            raise ValueError("Invalid run_id format.")
         if run_id not in self._runs:
-            raise KeyError(f"Unknown dataset run_id={run_id!r}; available={sorted(self._runs)}")
+            raise KeyError("Requested run_id was not found.")
         self._active_run_id = run_id
         self._seq = 0
 
@@ -373,7 +392,9 @@ class DatasetFrameSource(FrameSource):
 
     def seek(self, seq: int) -> StreamFrame:
         n = len(self._runs[self._active_run_id])
-        self._seq = max(0, min(seq, n - 1))
+        if seq < 0 or seq >= n:
+            raise ValueError(f"Seek seq={seq} is out of bounds [0, {n - 1}].")
+        self._seq = seq
         return self._build_frame(self._seq)
 
     def reset(self) -> StreamFrame:

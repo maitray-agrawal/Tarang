@@ -693,10 +693,14 @@ class SignalDNAModel:
 
 
 def resolve_signal_dna_model_path(model_dir: str | Path | None = None) -> Path | None:
-    """Resolve `signal_dna.joblib` without relying on gitignored artifacts/ by default."""
+    """Resolve fixed `signal_dna.joblib` safely without traversal or arbitrary paths."""
     candidates: list[Path] = []
     if model_dir is not None and str(model_dir).strip():
-        raw = Path(model_dir)
+        raw_str = str(model_dir).strip()
+        raw = Path(raw_str)
+        if ".." in raw.parts:
+            logger.warning("Rejected path traversal in MODEL_DIR=%r", raw_str)
+            return None
         if raw.is_absolute():
             candidates.append(raw / "signal_dna.joblib")
         else:
@@ -716,8 +720,9 @@ def resolve_signal_dna_model_path(model_dir: str | Path | None = None) -> Path |
         )
 
     for cand in candidates:
-        if cand.is_file():
-            return cand
+        resolved = cand.resolve()
+        if resolved.name == "signal_dna.joblib" and resolved.is_file():
+            return resolved
     return None
 
 

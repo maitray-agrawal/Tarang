@@ -3,10 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from app.api.deps import get_ws_replay_service
+from app.core.security import WebSocketConnectionManager, get_client_ip
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["stream"])
@@ -14,37 +16,69 @@ router = APIRouter(tags=["stream"])
 
 @router.websocket("/ws/stream")
 async def stream_frames(websocket: WebSocket) -> None:
-    """Push serialized StreamFrames at replay rate and accept ping heartbeats."""
-    replay = get_ws_replay_service(websocket)
-    try:
-        initial = replay.current_frame()
-    except RuntimeError as exc:
+    """Push serialized StreamFrames with connection caps, 1 KB limit, idle timeout, and drop."""
+    settings = websocket.app.state.settings
+    ws_mgr: WebSocketConnectionManager = websocket.app.state.ws_manager
+    client_ip = get_client_ip(websocket)
+
+    allowed, reject_reason = ws_mgr.try_acquire(client_ip)
+    if not allowed:
         await websocket.accept()
-        await websocket.close(code=1011, reason=str(exc)[:120])
+        await websocket.close(code=1008, reason=reject_reason[:120])
         return
 
-    await websocket.accept()
     try:
-        await websocket.send_text(initial.model_dump_json())
-        while True:
+        try:
+            replay = get_ws_replay_service(websocket)
+            initial = replay.current_frame()
+        except (HTTPException, RuntimeError) as exc:
+            await websocket.accept()
+            reason = exc.detail if isinstance(exc, HTTPException) else "Replay unavailable"
+            close_code = 1008 if isinstance(exc, HTTPException) else 1011
+            await websocket.close(code=close_code, reason=str(reason)[:120])
+            return
+
+        await websocket.accept()
+        last_activity = time.monotonic()
+        max_msg_bytes = int(settings.WS_MAX_MESSAGE_BYTES)
+        idle_timeout_s = float(settings.WS_IDLE_TIMEOUT_S)
+        send_timeout_s = float(settings.WS_SEND_TIMEOUT_S)
+
+        async def _send_drop_on_slow(payload: str) -> None:
             try:
-                raw_msg = await asyncio.wait_for(
-                    websocket.receive_text(),
-                    timeout=replay.interval_seconds,
-                )
+                await asyncio.wait_for(websocket.send_text(payload), timeout=send_timeout_s)
+            except TimeoutError:
+                # Slow client: drop frame instead of queuing/growing buffers
+                logger.warning("Dropped WS frame for slow client ip=%s", client_ip)
+
+        await _send_drop_on_slow(initial.model_dump_json())
+
+        while True:
+            wait_s = replay.interval_seconds if replay.is_running else min(0.25, idle_timeout_s)
+            try:
+                raw_msg = await asyncio.wait_for(websocket.receive_text(), timeout=wait_s)
+                if len(raw_msg.encode("utf-8")) > max_msg_bytes:
+                    await websocket.close(code=1009, reason="Inbound message exceeds 1 KB limit.")
+                    return
+                last_activity = time.monotonic()
                 try:
                     parsed = json.loads(raw_msg)
                     if isinstance(parsed, dict) and parsed.get("op") == "ping":
-                        logger.debug("Received WS ping heartbeat")
+                        if parsed.get("reply") is True:
+                            await _send_drop_on_slow('{"op":"pong"}')
                 except json.JSONDecodeError:
-                    logger.debug("Ignored non-JSON WS client frame")
+                    logger.debug("Ignored malformed JSON WS frame")
             except TimeoutError:
                 pass
 
+            if time.monotonic() - last_activity > idle_timeout_s and not replay.is_running:
+                await websocket.close(code=1000, reason="WebSocket idle timeout reached.")
+                return
+
             if replay.is_running:
                 frame = replay.step_frame()
-                await websocket.send_text(frame.model_dump_json())
-            else:
-                await asyncio.sleep(0.05)
+                await _send_drop_on_slow(frame.model_dump_json())
     except WebSocketDisconnect:
         logger.info("WebSocket client disconnected from /ws/stream")
+    finally:
+        ws_mgr.release(client_ip)

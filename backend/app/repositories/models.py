@@ -84,6 +84,9 @@ class PredictionORM(Base):
     __tablename__ = "predictions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(
+        String(64), default="default", nullable=False, index=True
+    )
     window_id: Mapped[str] = mapped_column(
         String(128), ForeignKey("signal_windows.window_id", ondelete="CASCADE"), nullable=False
     )
@@ -124,6 +127,9 @@ class SystemEventORM(Base):
     __tablename__ = "system_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(
+        String(64), default="default", nullable=False, index=True
+    )
     run_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     window_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -139,6 +145,9 @@ class FailureScenarioORM(Base):
     __tablename__ = "failure_scenarios"
 
     fault_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        String(64), default="default", nullable=False, index=True
+    )
     run_id: Mapped[str] = mapped_column(String(128), nullable=False)
     modality: Mapped[str] = mapped_column(String(32), nullable=False)
     fault_type: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -176,10 +185,16 @@ class ModelVersionORM(Base):
 
 
 class TarangRepository:
-    """Typed repository encapsulating all SQLAlchemy 2 read/write operations."""
+    """Typed repository encapsulating all SQLAlchemy 2 parameterized read/write operations."""
 
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        *,
+        max_rows_per_session: int = 250,
+    ) -> None:
         self._session_factory = session_factory
+        self._max_rows_per_session = max(10, int(max_rows_per_session))
 
     def seed_dev_defaults(
         self,
@@ -266,13 +281,21 @@ class TarangRepository:
                     )
                 )
 
-    def save_failure_scenario(self, *, fault_id: str, run_id: str, spec: Any) -> None:
-        """Persist a registered FaultSpec scenario."""
+    def save_failure_scenario(
+        self,
+        *,
+        fault_id: str,
+        run_id: str,
+        spec: Any,
+        session_id: str = "default",
+    ) -> None:
+        """Persist a registered FaultSpec scenario with bounded per-session growth."""
         with session_scope(self._session_factory) as session:
             if session.get(FailureScenarioORM, fault_id) is None:
                 session.add(
                     FailureScenarioORM(
                         fault_id=fault_id,
+                        session_id=session_id,
                         run_id=run_id,
                         modality=spec.modality.value,
                         fault_type=spec.type.value,
@@ -283,6 +306,68 @@ class TarangRepository:
                         active=True,
                     )
                 )
+                session.flush()
+            self._prune_session_failures(session, session_id)
+
+    def _prune_session_failures(self, session: Session, session_id: str) -> None:
+        """Keep at most `max_rows_per_session` failure rows per session."""
+        rows = (
+            session.query(FailureScenarioORM)
+            .filter(FailureScenarioORM.session_id == session_id)
+            .order_by(FailureScenarioORM.created_at.desc())
+            .all()
+        )
+        if len(rows) > self._max_rows_per_session:
+            for stale in rows[self._max_rows_per_session :]:
+                session.delete(stale)
+
+    def _prune_session_streams(self, session: Session, session_id: str) -> None:
+        """Bound PredictionORM & SystemEventORM rows per session (SQLAlchemy ORM only)."""
+        pred_ids = [
+            row_id
+            for (row_id,) in session.query(PredictionORM.id)
+            .filter(PredictionORM.session_id == session_id)
+            .order_by(PredictionORM.id.desc())
+            .offset(self._max_rows_per_session)
+            .all()
+        ]
+        if pred_ids:
+            session.query(PredictionORM).filter(PredictionORM.id.in_(pred_ids)).delete(
+                synchronize_session=False
+            )
+
+        ev_ids = [
+            row_id
+            for (row_id,) in session.query(SystemEventORM.id)
+            .filter(SystemEventORM.session_id == session_id)
+            .order_by(SystemEventORM.id.desc())
+            .offset(self._max_rows_per_session)
+            .all()
+        ]
+        if ev_ids:
+            session.query(SystemEventORM).filter(SystemEventORM.id.in_(ev_ids)).delete(
+                synchronize_session=False
+            )
+
+        # Bound total EvidenceItemORM / SignalWindowORM across long-running containers
+        max_windows = max(self._max_rows_per_session, 1000)
+        old_wids = [
+            wid
+            for (wid,) in session.query(SignalWindowORM.window_id)
+            .order_by(SignalWindowORM.ts.desc(), SignalWindowORM.seq.desc())
+            .offset(max_windows)
+            .all()
+        ]
+        if old_wids:
+            session.query(EvidenceItemORM).filter(
+                EvidenceItemORM.window_id.in_(old_wids)
+            ).delete(synchronize_session=False)
+            session.query(PredictionORM).filter(
+                PredictionORM.window_id.in_(old_wids)
+            ).delete(synchronize_session=False)
+            session.query(SignalWindowORM).filter(
+                SignalWindowORM.window_id.in_(old_wids)
+            ).delete(synchronize_session=False)
 
     def deactivate_failure_scenario(self, fault_id: str) -> bool:
         """Mark a FailureScenarioORM inactive and return whether it existed."""
@@ -325,8 +410,8 @@ class TarangRepository:
                 for row in rows
             ]
 
-    def record_frame(self, frame: StreamFrame) -> None:
-        """Persist signal window metadata, prediction, evidence, and events."""
+    def record_frame(self, frame: StreamFrame, *, session_id: str = "default") -> None:
+        """Persist bounded signal window metadata, prediction, evidence, and events."""
         with session_scope(self._session_factory) as session:
             if session.get(MachineORM, frame.machine.id) is None:
                 session.add(
@@ -366,23 +451,6 @@ class TarangRepository:
                         feed_mm_min=frame.machine.feed_mm_min,
                     )
                 )
-                session.add(
-                    PredictionORM(
-                        window_id=frame.window_id,
-                        state=frame.trust.state.value,
-                        probs_json=json.dumps(
-                            {k.value: v for k, v in frame.trust.probs.items()}
-                        ),
-                        confidence=frame.trust.confidence,
-                        uncertainty=frame.trust.uncertainty,
-                        abstained=frame.trust.abstained,
-                        abstain_reason=frame.trust.abstain_reason,
-                        observed_count=frame.trust.observed_count,
-                        inferred_count=frame.trust.inferred_count,
-                        model_version=frame.trust.model_version,
-                        data_origin=frame.trust.data_origin.value,
-                    )
-                )
                 for item in frame.modalities:
                     session.add(
                         EvidenceItemORM(
@@ -396,23 +464,45 @@ class TarangRepository:
                             weight=item.weight,
                         )
                     )
-                for ev in frame.events:
-                    session.add(
-                        SystemEventORM(
-                            run_id=frame.run_id,
-                            window_id=frame.window_id,
-                            ts=ev.ts,
-                            level=ev.level.value,
-                            modality=ev.modality.value if ev.modality else None,
-                            message=ev.message,
-                            kind=ev.kind.value,
-                        )
+            session.add(
+                PredictionORM(
+                    session_id=session_id,
+                    window_id=frame.window_id,
+                    state=frame.trust.state.value,
+                    probs_json=json.dumps({k.value: v for k, v in frame.trust.probs.items()}),
+                    confidence=frame.trust.confidence,
+                    uncertainty=frame.trust.uncertainty,
+                    abstained=frame.trust.abstained,
+                    abstain_reason=frame.trust.abstain_reason,
+                    observed_count=frame.trust.observed_count,
+                    inferred_count=frame.trust.inferred_count,
+                    model_version=frame.trust.model_version,
+                    data_origin=frame.trust.data_origin.value,
+                )
+            )
+            for ev in frame.events:
+                session.add(
+                    SystemEventORM(
+                        session_id=session_id,
+                        run_id=frame.run_id,
+                        window_id=frame.window_id,
+                        ts=ev.ts,
+                        level=ev.level.value,
+                        modality=ev.modality.value if ev.modality else None,
+                        message=ev.message,
+                        kind=ev.kind.value,
                     )
+                )
+            session.flush()
+            self._prune_session_streams(session, session_id)
 
-    def get_latest_trust(self) -> TrustEnvelope | None:
+    def get_latest_trust(self, *, session_id: str | None = None) -> TrustEnvelope | None:
         """Return the most recently recorded TrustEnvelope from persistence."""
         with session_scope(self._session_factory) as session:
-            row = session.query(PredictionORM).order_by(PredictionORM.id.desc()).first()
+            q = session.query(PredictionORM)
+            if session_id is not None:
+                q = q.filter(PredictionORM.session_id == session_id)
+            row = q.order_by(PredictionORM.id.desc()).first()
             if row is None:
                 return None
             raw_probs: dict[str, float] = json.loads(row.probs_json)
@@ -455,15 +545,13 @@ class TarangRepository:
                 for row in items
             ]
 
-    def list_events(self, limit: int = 50) -> list[SystemEvent]:
+    def list_events(self, limit: int = 50, *, session_id: str | None = None) -> list[SystemEvent]:
         """Return recent system events ordered newest-first."""
         with session_scope(self._session_factory) as session:
-            rows = (
-                session.query(SystemEventORM)
-                .order_by(SystemEventORM.id.desc())
-                .limit(limit)
-                .all()
-            )
+            q = session.query(SystemEventORM)
+            if session_id is not None:
+                q = q.filter(SystemEventORM.session_id == session_id)
+            rows = q.order_by(SystemEventORM.id.desc()).limit(limit).all()
             return [
                 SystemEvent(
                     ts=row.ts,
