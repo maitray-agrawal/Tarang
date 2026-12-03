@@ -78,6 +78,11 @@ export function useStream({
   const [syntheticScenario, setSyntheticScenarioState] =
     useState<CommandScenario>('normal')
   const [connectAttempt, setConnectAttempt] = useState<number>(0)
+  const [isWakingUp, setIsWakingUp] = useState<boolean>(false)
+  const [wsReconnectAttempt, setWsReconnectAttempt] = useState<number>(0)
+  const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+  )
 
   const currentFrameRef = useRef<StreamFrame | null>(currentFrame)
   useEffect(() => {
@@ -226,6 +231,18 @@ export function useStream({
   }, [])
 
   useEffect(() => {
+    if (typeof window === 'undefined') return
+    const handleOnline = () => setIsBrowserOnline(true)
+    const handleOffline = () => setIsBrowserOnline(false)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
+  useEffect(() => {
     if (disableNetworkEffects) return
 
     let disposed = false
@@ -233,6 +250,7 @@ export function useStream({
     let pingTimer: number | null = null
     let pollTimer: number | null = null
     let reconnectTimer: number | null = null
+    let wakeUpTimer: number | null = null
     let reconnectDelayMs = 2000
 
     const clearTimers = () => {
@@ -247,6 +265,10 @@ export function useStream({
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer)
         reconnectTimer = null
+      }
+      if (wakeUpTimer !== null) {
+        window.clearTimeout(wakeUpTimer)
+        wakeUpTimer = null
       }
     }
 
@@ -291,6 +313,7 @@ export function useStream({
       ws.onopen = () => {
         if (disposed) return
         reconnectDelayMs = 2000
+        setWsReconnectAttempt(0)
         if (pollTimer !== null) {
           window.clearInterval(pollTimer)
           pollTimer = null
@@ -335,6 +358,7 @@ export function useStream({
         }
         startPollingFallback('WebSocket closed — polling /api/trust/latest every 2s')
         if (!disposed) {
+          setWsReconnectAttempt((n) => n + 1)
           const wait = reconnectDelayMs
           reconnectDelayMs = Math.min(reconnectDelayMs * 2, 15000)
           reconnectTimer = window.setTimeout(openWebSocket, wait)
@@ -343,6 +367,10 @@ export function useStream({
     }
 
     const bootstrap = async () => {
+      wakeUpTimer = window.setTimeout(() => {
+        if (!disposed) setIsWakingUp(true)
+      }, 1800)
+
       if ((import.meta.env.DEV || import.meta.env.VITE_USE_FIXTURES === '1') && import.meta.env.VITE_USE_FIXTURES === '1') {
         try {
           const healthRes = await getHealth()
@@ -350,6 +378,11 @@ export function useStream({
           setHealth(healthRes)
         } catch (err) {
           if (disposed) return
+          if (wakeUpTimer !== null) {
+            window.clearTimeout(wakeUpTimer)
+            wakeUpTimer = null
+          }
+          setIsWakingUp(false)
           const msg =
             err instanceof Error
               ? err.message
@@ -367,6 +400,11 @@ export function useStream({
           getRuns().catch(() => [] as ReplayRunSummary[]),
         ])
         if (disposed) return
+        if (wakeUpTimer !== null) {
+          window.clearTimeout(wakeUpTimer)
+          wakeUpTimer = null
+        }
+        setIsWakingUp(false)
         setHealth(healthRes)
         setMachines(machineList)
         setRuns(runList)
@@ -384,6 +422,11 @@ export function useStream({
         openWebSocket()
       } catch (err) {
         if (disposed) return
+        if (wakeUpTimer !== null) {
+          window.clearTimeout(wakeUpTimer)
+          wakeUpTimer = null
+        }
+        setIsWakingUp(false)
         const msg =
           err instanceof Error ? err.message : 'Unable to reach TARANG backend API'
         loadFallbackScenario(syntheticScenario, msg)
@@ -413,6 +456,9 @@ export function useStream({
   return {
     connectionMode,
     isLoading: connectionMode === 'loading',
+    isWakingUp,
+    isBrowserOnline,
+    wsReconnectAttempt,
     isSyntheticDev,
     dataOrigin,
     apiError,

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import type { TarangTermKey } from '../../utils/termDefinitions'
 import { InfoIcon } from '../Icons'
 import { StatusChip, type UiVariant } from '../StatusChip'
+import { TermTooltip } from '../TermTooltip'
 
 export interface KpiCardProps {
   title: string
@@ -8,6 +10,7 @@ export interface KpiCardProps {
   subtitle?: ReactNode
   badgeText?: string
   tooltip?: string
+  termKey?: TarangTermKey
   variant?: UiVariant
   errorMessage?: string | null
   children?: ReactNode
@@ -19,6 +22,7 @@ export function KpiCard({
   subtitle,
   badgeText,
   tooltip,
+  termKey,
   variant = 'healthy',
   errorMessage,
   children,
@@ -102,11 +106,13 @@ export function KpiCard({
         </span>
 
         <div className="flex items-center gap-1.5">
-          {tooltip ? (
+          {termKey ? (
+            <TermTooltip term={termKey} light={isAbstained} />
+          ) : tooltip ? (
             <span
               title={tooltip}
               aria-label={`${title} definition: ${tooltip}`}
-              className={`cursor-help ${isAbstained ? 'text-slate-300' : 'text-[#5B6B75]'}`}
+              className={`cursor-help ${isAbstained ? 'text-slate-300' : 'text-[#475569]'}`}
             >
               <InfoIcon className="w-3.5 h-3.5" />
             </span>

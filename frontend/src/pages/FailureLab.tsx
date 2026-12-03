@@ -16,8 +16,8 @@ import { useTarang } from '../context/TarangContext'
 const DEFAULT_FAULT_SPEC: FaultSpec = {
   modality: 'vibration',
   type: 'dropout',
-  severity: 0.85,
-  start_s: 120,
+  severity: 1.0,
+  start_s: 0,
   duration_s: 30,
   seed: 42,
 }

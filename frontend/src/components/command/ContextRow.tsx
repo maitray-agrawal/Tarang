@@ -5,6 +5,7 @@ export interface ContextRowProps {
   machine: MachineInfo | null
   runId?: string
   windowId?: string
+  recordedLabel?: string | null
   variant?: UiVariant
   errorMessage?: string | null
 }
@@ -13,6 +14,7 @@ export function ContextRow({
   machine,
   runId,
   windowId,
+  recordedLabel,
   variant = 'healthy',
   errorMessage,
 }: ContextRowProps) {
@@ -87,8 +89,16 @@ export function ContextRow({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#5B6B75]">
+      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#475569]">
         <StatusChip variant="context" label="MTConnect Context" />
+        {recordedLabel ? (
+          <span
+            data-testid="recorded-ground-truth-chip"
+            className="px-2.5 py-1 rounded-md bg-[#F0FDFA] border border-[#0E7C7B]/35 text-[#0A5C5B] font-semibold"
+          >
+            Recorded label (hidden from the model): {recordedLabel}
+          </span>
+        ) : null}
         {runId ? (
           <span className="px-2 py-1 rounded-md bg-[#F8FAFC] border border-[#E6E9EC]">
             Run: <strong className="text-[#0F1B22]">{runId}</strong>

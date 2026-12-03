@@ -1,6 +1,13 @@
+import { useEffect, useState } from 'react'
+import { getExperiments } from '../api/client'
+import {
+  AbstainReasonCard,
+  type RiskCoverageContextSummary,
+} from '../components/command/AbstainReasonCard'
 import { ContextRow } from '../components/command/ContextRow'
 import { EventsList } from '../components/command/EventsList'
 import { FusionDonut } from '../components/command/FusionDonut'
+import { GuidedDemoPanel } from '../components/command/GuidedDemoPanel'
 import { KPIRow } from '../components/command/KPIRow'
 import { SensorHealthList } from '../components/command/SensorHealthList'
 import { SignalChart } from '../components/command/SignalChart'
@@ -13,7 +20,12 @@ import type { CommandScenario } from '../fixtures/syntheticDev'
 import { useEvents } from '../hooks/useEvents'
 import { useSensorsHealth } from '../hooks/useSensorsHealth'
 import { useTrustLatest } from '../hooks/useTrustLatest'
-import { isAvailabilityOnlyModel, isPhysicalModality } from '../utils/modalityMeta'
+import {
+  formatGroundTruthLabel,
+  isAvailabilityOnlyModel,
+  isPhysicalModality,
+} from '../utils/modalityMeta'
+import { generatePlainStatusSentence } from '../utils/statusSentence'
 
 const SCENARIO_PILLS: Array<{ id: CommandScenario; label: string }> = [
   { id: 'normal', label: 'Normal Operation' },
@@ -27,7 +39,10 @@ export function CommandCenter() {
     connectionMode,
     isLoading,
     isSyntheticDev,
+    isMobileReadOnly,
+    isPaused,
     apiError,
+    runs,
     currentFrame,
     events: streamEvents,
     recoveryStatus,
@@ -37,7 +52,50 @@ export function CommandCenter() {
     restartReplay,
     retryConnection,
     openDrawer,
+    guidedStep,
+    guidedDismissed,
+    guidedBusy,
+    setGuidedStep,
+    dismissGuidedDemo,
+    restartGuidedDemo,
+    injectGuidedVibrationFailure,
+    reconnectAndRecoverGuided,
   } = useTarang()
+
+  // Fetch stored /api/experiments once when available to populate honest risk-coverage context
+  const [riskCoverageContext, setRiskCoverageContext] =
+    useState<RiskCoverageContextSummary | null>(null)
+
+  useEffect(() => {
+    if (isSyntheticDev || connectionMode === 'loading' || connectionMode === 'disconnected') {
+      return
+    }
+    let cancelled = false
+    getExperiments()
+      .then((list) => {
+        if (cancelled || !Array.isArray(list) || list.length === 0) return
+        const exp = list[0]
+        const proposedRow =
+          exp.rows.find(
+            (r) =>
+              r.method.toLowerCase().includes('proposed') ||
+              r.method.toLowerCase().includes('tarang'),
+          ) ?? exp.rows[0]
+        if (proposedRow) {
+          setRiskCoverageContext({
+            experimentId: exp.id,
+            coverage: proposedRow.coverage.mean,
+            selectiveRisk: proposedRow.selective_risk.mean,
+          })
+        }
+      })
+      .catch(() => {
+        // Keep null cleanly when /api/experiments is 404/501 or empty — never fabricate values
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [connectionMode, isSyntheticDev])
 
   // Dedicated REST hooks synchronize when polling fallback is active without duplicating WS loads
   const restHooksEnabled = connectionMode === 'polling_fallback'
@@ -69,15 +127,16 @@ export function CommandCenter() {
         <h2 className="text-base font-bold text-[#0F1B22]">
           {isEmpty ? 'No Active Replay Window' : 'Telemetry Unavailable'}
         </h2>
-        <p className="text-xs font-mono text-[#5B6B75]">
+        <p className="text-xs font-mono text-[#475569]">
           {apiError ??
             'Backend API returned no active replay frames. Start a replay run from the header or retry connection.'}
         </p>
         <div className="flex items-center justify-center gap-2 pt-2">
           <button
             type="button"
+            disabled={isMobileReadOnly}
             onClick={() => void restartReplay()}
-            className="px-3.5 py-2 rounded-lg bg-[#0E7C7B] text-white text-xs font-semibold hover:bg-[#0A5C5B]"
+            className="px-3.5 py-2 rounded-lg bg-[#0E7C7B] text-white text-xs font-semibold hover:bg-[#0A5C5B] disabled:opacity-50"
           >
             Start Replay
           </button>
@@ -124,8 +183,59 @@ export function CommandCenter() {
           ? 'degraded'
           : 'healthy'
 
+  const effectiveFrame = { ...currentFrame, modalities, trust }
+  const plainStatusSentence = generatePlainStatusSentence(
+    effectiveFrame,
+    recoveryStatus,
+    isPaused,
+  )
+  const activeRunMeta = runs.find((r) => r.run_id === currentFrame.run_id)
+  const recordedLabel = formatGroundTruthLabel(activeRunMeta)
+
   return (
     <div className="space-y-5">
+      {/* Live Plain-Language Frame Summary */}
+      <section
+        aria-label="Live operational status summary"
+        aria-live="polite"
+        data-testid="live-status-sentence"
+        className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          trust.abstained || isAvailabilityOnlyModel(trust.model_version)
+            ? 'bg-[#0B2A33] text-white border-[#081F26]'
+            : failedModality
+              ? 'bg-[#FFF7ED] text-[#7C2D12] border-[#F5921E]/45'
+              : recoveringModality
+                ? 'bg-[#F0FDFA] text-[#0B2A33] border-[#0E7C7B]/40'
+                : 'bg-white text-[#0F1B22] border-[#E6E9EC]'
+        }`}
+      >
+        <p className="text-sm font-medium leading-snug">{plainStatusSentence}</p>
+        {recordedLabel ? (
+          <span
+            className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold shrink-0 border ${
+              trust.abstained || isAvailabilityOnlyModel(trust.model_version)
+                ? 'bg-white/10 text-[#98F2F0] border-white/20'
+                : 'bg-[#F0FDFA] text-[#0A5C5B] border-[#0E7C7B]/35'
+            }`}
+          >
+            Recorded label (hidden from the model): {recordedLabel}
+          </span>
+        ) : null}
+      </section>
+
+      {/* Guided 4-step interactive demo walkthrough */}
+      <GuidedDemoPanel
+        currentStep={guidedStep}
+        dismissed={guidedDismissed}
+        busy={guidedBusy}
+        readOnlyMobile={isMobileReadOnly}
+        onSelectStep={setGuidedStep}
+        onInjectVibrationFailure={injectGuidedVibrationFailure}
+        onReconnectAndRecover={reconnectAndRecoverGuided}
+        onDismiss={dismissGuidedDemo}
+        onRestartGuide={restartGuidedDemo}
+      />
+
       {/* Offline synthetic_dev State Switcher (only visible when API is offline) */}
       {isSyntheticDev && (
         <div className="tarang-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC]">
@@ -133,7 +243,7 @@ export function CommandCenter() {
             <span className="font-mono font-bold text-[#0F1B22]">
               synthetic_dev Scenario Preview:
             </span>
-            <span className="ml-2 text-[#5B6B75]">
+            <span className="ml-2 text-[#475569]">
               Inspect all 4 required operational states while backend is offline.
             </span>
           </div>
@@ -156,30 +266,38 @@ export function CommandCenter() {
         </div>
       )}
 
-      {/* Operational State Alert Strip */}
-      {trust.abstained ? (
-        <div
-          role="alert"
-          className="rounded-xl p-4 bg-abstained-hatch text-white border border-slate-700 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div>
-            <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#FCA5A5]">
-              {isAvailabilityOnlyModel(trust.model_version)
-                ? 'ABSTAINED — Insufficient evidence: no calibrated model yet'
-                : 'ABSTAINED — Insufficient Evidence'}
-            </div>
-            <p className="text-xs text-slate-200 mt-0.5">
-              {trust.abstain_reason ??
-                'Uncertainty exceeded threshold or calibrated confidence collapsed.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="px-3 py-1.5 rounded-lg bg-white text-[#0B2A33] text-xs font-semibold hover:bg-slate-100"
+      {/* Operational State Alert Strip + Intentional Abstention Explanation */}
+      {trust.abstained || isAvailabilityOnlyModel(trust.model_version) ? (
+        <div className="space-y-3">
+          <div
+            role="alert"
+            className="rounded-xl p-4 bg-abstained-hatch text-white border border-slate-700 flex flex-wrap items-center justify-between gap-3"
           >
-            Inspect Decision Boundary
-          </button>
+            <div>
+              <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#FCA5A5]">
+                {isAvailabilityOnlyModel(trust.model_version)
+                  ? 'ABSTAINED — Insufficient evidence: no calibrated model yet'
+                  : 'ABSTAINED — Insufficient Evidence'}
+              </div>
+              <p className="text-xs text-slate-200 mt-0.5">
+                {trust.abstain_reason ??
+                  'Uncertainty exceeded threshold or calibrated confidence collapsed.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="px-3 py-1.5 rounded-lg bg-white text-[#0B2A33] text-xs font-semibold hover:bg-slate-100"
+            >
+              Inspect Decision Boundary
+            </button>
+          </div>
+          <AbstainReasonCard
+            trust={trust}
+            modalities={modalities}
+            riskCoverageContext={riskCoverageContext}
+            onInspect={openDrawer}
+          />
         </div>
       ) : recoveringModality ? (
         <div
@@ -187,7 +305,7 @@ export function CommandCenter() {
           className="rounded-xl p-4 bg-[#F0FDFA] border border-[#0E7C7B] text-[#0B2A33] flex flex-wrap items-center justify-between gap-3"
         >
           <div>
-            <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#0E7C7B]">
+            <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#0A5C5B]">
               RECOVERY HANDSHAKE ACTIVE — {recoveringModality.modality.toUpperCase()} (
               {recoveringModality.recovery_phase.toUpperCase()})
             </div>
@@ -199,7 +317,7 @@ export function CommandCenter() {
               . Fusion weight ramp active.
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#D7F2EA] text-[#0E7C7B] font-mono text-xs font-semibold">
+          <span className="px-2.5 py-1 rounded-full bg-[#D7F2EA] text-[#0A5C5B] font-mono text-xs font-semibold">
             Phase: {recoveringModality.recovery_phase}
           </span>
         </div>
@@ -209,7 +327,7 @@ export function CommandCenter() {
           className="rounded-xl p-4 bg-[#FFF7ED] border border-[#F5921E]/50 text-[#7C2D12] flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-start gap-2.5">
-            <DiamondIcon className="w-4 h-4 text-[#F5921E] mt-0.5 shrink-0" />
+            <DiamondIcon className="w-4 h-4 text-[#B45309] mt-0.5 shrink-0" />
             <div>
               <div className="text-xs font-mono font-bold uppercase tracking-wider">
                 ONE MODALITY FAILED — Ghost Channel Inferred ({failedModality.modality})
@@ -220,13 +338,15 @@ export function CommandCenter() {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void triggerReconnect(failedModality.modality)}
-            className="px-3 py-1.5 rounded-lg bg-[#0E7C7B] text-white text-xs font-semibold hover:bg-[#0A5C5B]"
-          >
-            Start Reconnect Handshake
-          </button>
+          {!isMobileReadOnly && (
+            <button
+              type="button"
+              onClick={() => void triggerReconnect(failedModality.modality)}
+              className="px-3 py-1.5 rounded-lg bg-[#0E7C7B] text-white text-xs font-semibold hover:bg-[#0A5C5B]"
+            >
+              Start Reconnect Handshake
+            </button>
+          )}
         </div>
       ) : null}
 
@@ -234,6 +354,7 @@ export function CommandCenter() {
         machine={machine}
         runId={currentFrame.run_id}
         windowId={currentFrame.window_id}
+        recordedLabel={recordedLabel}
         variant={panelVariant}
       />
 
@@ -245,7 +366,7 @@ export function CommandCenter() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8 space-y-5">
+        <div className="lg:col-span-8 space-y-5 min-w-0">
           <SignalChart
             signals={signals}
             modalities={modalities}
@@ -255,12 +376,12 @@ export function CommandCenter() {
           />
           <SensorHealthList
             modalities={modalities}
-            onReconnect={(m) => void triggerReconnect(m)}
+            onReconnect={isMobileReadOnly ? undefined : (m) => void triggerReconnect(m)}
             variant={panelVariant}
           />
         </div>
 
-        <div className="lg:col-span-4 space-y-5">
+        <div className="lg:col-span-4 space-y-5 min-w-0">
           <FusionDonut modalities={modalities} variant={panelVariant} />
           <TrustEnvelopeCard
             trust={trust}
@@ -272,7 +393,7 @@ export function CommandCenter() {
         </div>
       </div>
 
-      <footer className="pt-2 pb-4 text-center text-[11px] font-mono text-[#5B6B75]">
+      <footer className="pt-2 pb-4 text-center text-[11px] font-mono text-[#475569]">
         {isSyntheticDev
           ? 'synthetic_dev fixture active for layout preview — runtime/replay metrics bind to TARANG API.'
           : 'TARANG Replay Telemetry · Values bound directly to StreamFrame & TrustEnvelope API contracts.'}

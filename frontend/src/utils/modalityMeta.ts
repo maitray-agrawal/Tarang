@@ -118,6 +118,33 @@ export function isAvailabilityOnlyModel(
   return modelVersion === AVAILABILITY_ONLY_MODEL_VERSION
 }
 
+export function formatGroundTruthLabel(
+  run?: { ground_truth_label?: string; label?: string } | null,
+): string | null {
+  if (!run) return null
+  const rawTruth = run.ground_truth_label?.trim().toLowerCase()
+  const inferredFromLabel =
+    rawTruth ||
+    (() => {
+      const lbl = run.label?.toLowerCase() ?? ''
+      if (lbl.includes('defective_tool')) return 'defective_tool'
+      if (lbl.includes('abnormal')) return 'abnormal'
+      if (lbl.includes('normal')) return 'normal'
+      return ''
+    })()
+
+  switch (inferredFromLabel) {
+    case 'normal':
+      return 'normal cutting'
+    case 'abnormal':
+      return 'abnormal cutting'
+    case 'defective_tool':
+      return 'defective tool'
+    default:
+      return null
+  }
+}
+
 export function isPhysicalModality(modality: Modality): boolean {
   return modality !== 'mtconnect'
 }

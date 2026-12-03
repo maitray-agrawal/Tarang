@@ -6,8 +6,9 @@ import {
   isPhysicalModality,
   MODALITY_META,
 } from '../../utils/modalityMeta'
-import { CheckCircleIcon, DiamondIcon, InfoIcon } from '../Icons'
+import { CheckCircleIcon, DiamondIcon } from '../Icons'
 import { StatusChip, type UiVariant } from '../StatusChip'
+import { TermTooltip } from '../TermTooltip'
 
 export interface SensorHealthListProps {
   modalities: ModalityStatus[]
@@ -141,7 +142,7 @@ export function SensorHealthList({
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: meta.color }}
                   />
-                  <span className="font-semibold text-sm text-[#0F1B22]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-sm text-[#0F1B22]">
                     {meta.label}
                   </span>
                   <span
@@ -152,9 +153,12 @@ export function SensorHealthList({
                     {chipLabel}
                   </span>
                 </div>
-                <div className="mt-1 text-[11px] font-mono text-[#5B6B75]">
-                  {meta.sensorTag} · Fault: {formatFailureType(item.failure_type)} · Phase:{' '}
-                  {item.recovery_phase}
+                <div className="mt-1 text-[11px] font-mono text-[#475569] inline-flex flex-wrap items-center gap-1">
+                  <span>
+                    {meta.sensorTag} · Fault: {formatFailureType(item.failure_type)} · Phase:{' '}
+                    {item.recovery_phase}
+                  </span>
+                  <TermTooltip term="recoveryPhases" />
                 </div>
               </div>
 
@@ -179,16 +183,13 @@ export function SensorHealthList({
 
                 <div className="w-36">
                   <div className="flex items-center justify-between text-[11px] font-mono mb-1">
-                    <span className="inline-flex items-center gap-1 text-[#5B6B75]">
+                    <span className="inline-flex items-center gap-1 text-[#475569]">
                       <span>{physical ? 'Sensor health' : 'Context sync'}</span>
                       {physical && (
-                        <span
-                          title="Health score from the Signal DNA fault detector (0.00-1.00), not the probability that the machine state prediction is correct."
-                          aria-label="Sensor health tooltip"
-                          className="cursor-help text-[#5B6B75]"
-                        >
-                          <InfoIcon className="w-3 h-3" />
-                        </span>
+                        <TermTooltip
+                          term="sensorHealth"
+                          ariaLabel="Sensor health tooltip"
+                        />
                       )}
                     </span>
                     <span className="font-semibold text-[#0F1B22]">

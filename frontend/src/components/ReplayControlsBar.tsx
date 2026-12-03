@@ -1,0 +1,160 @@
+import type { ReplayRunSummary } from '../api/client'
+import { formatGroundTruthLabel } from '../utils/modalityMeta'
+
+const REPLAY_SPEEDS = [1, 2, 4] as const
+export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number]
+
+export interface ReplayControlsBarProps {
+  runs: ReplayRunSummary[]
+  selectedRunId: string
+  onSelectRun: (runId: string) => void
+  isPaused: boolean
+  onTogglePause: () => Promise<void> | void
+  onRestart: () => Promise<void> | void
+  speed: ReplaySpeed
+  onChangeSpeed: (speed: ReplaySpeed) => Promise<void> | void
+  currentSeq: number
+  maxSeq: number
+  onSeek: (seq: number) => Promise<void> | void
+  loopEnabled: boolean
+  onToggleLoop: () => void
+  onOpenShortcuts: () => void
+  disabled?: boolean
+}
+
+export function ReplayControlsBar({
+  runs,
+  selectedRunId,
+  onSelectRun,
+  isPaused,
+  onTogglePause,
+  onRestart,
+  speed,
+  onChangeSpeed,
+  currentSeq,
+  maxSeq,
+  onSeek,
+  loopEnabled,
+  onToggleLoop,
+  onOpenShortcuts,
+  disabled = false,
+}: ReplayControlsBarProps) {
+  const safeMax = Math.max(1, maxSeq)
+  const clampedSeq = Math.min(safeMax, Math.max(0, currentSeq))
+
+  return (
+    <div
+      aria-label="Replay playback controls"
+      className="bg-white border-b border-[#E6E9EC] px-4 md:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs"
+    >
+      <div className="flex flex-wrap items-center gap-2 min-w-0">
+        {runs.length > 0 && (
+          <label className="inline-flex items-center gap-1.5 text-[#475569] font-mono">
+            <span className="text-[11px] uppercase">Run</span>
+            <select
+              aria-label="Replay run picker"
+              value={selectedRunId}
+              disabled={disabled}
+              onChange={(e) => onSelectRun(e.target.value)}
+              className="h-8 max-w-[230px] rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] px-2 text-xs font-mono text-[#0F1B22] disabled:opacity-60"
+            >
+              {runs.map((run) => {
+                const truth = formatGroundTruthLabel(run)
+                const optionLabel = truth
+                  ? `${run.run_id} (${truth})`
+                  : (run.label ?? run.run_id)
+                return (
+                  <option key={run.run_id} value={run.run_id}>
+                    {optionLabel}
+                  </option>
+                )
+              })}
+            </select>
+          </label>
+        )}
+
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => void onTogglePause()}
+          className="h-8 px-3 rounded-lg border border-[#E6E9EC] bg-white hover:bg-[#F8FAFC] font-semibold text-[#0F1B22] disabled:opacity-60"
+        >
+          {isPaused ? 'Play' : 'Pause'}
+        </button>
+
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => void onRestart()}
+          className="h-8 px-2.5 rounded-lg border border-[#E6E9EC] bg-white hover:bg-[#F8FAFC] font-medium text-[#0F1B22] disabled:opacity-60"
+        >
+          Restart
+        </button>
+
+        <div
+          role="group"
+          aria-label="Replay speed"
+          className="inline-flex rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] p-0.5"
+        >
+          {REPLAY_SPEEDS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              disabled={disabled}
+              aria-pressed={speed === s}
+              onClick={() => void onChangeSpeed(s)}
+              className={`px-2 py-1 rounded-md font-mono text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                speed === s
+                  ? 'bg-[#0E7C7B] text-white'
+                  : 'text-[#475569] hover:text-[#0F1B22]'
+              }`}
+            >
+              {s}x
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={loopEnabled}
+          disabled={disabled}
+          onClick={onToggleLoop}
+          className={`h-8 px-2.5 rounded-lg border font-mono text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+            loopEnabled
+              ? 'bg-[#D7F2EA] text-[#0A5C5B] border-[#0E7C7B]/35'
+              : 'bg-white text-[#475569] border-[#E6E9EC] hover:bg-[#F8FAFC]'
+          }`}
+        >
+          Loop: {loopEnabled ? 'On' : 'Off'}
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 min-w-[200px] flex-1 justify-end">
+        <label className="flex items-center gap-2 min-w-[180px] max-w-xs flex-1">
+          <span className="text-[11px] font-mono text-[#475569] shrink-0">
+            Frame {clampedSeq}/{safeMax}
+          </span>
+          <input
+            type="range"
+            aria-label="Replay frame scrubber"
+            min={0}
+            max={safeMax}
+            value={clampedSeq}
+            disabled={disabled}
+            onChange={(e) => void onSeek(Number(e.target.value))}
+            className="w-full accent-[#0E7C7B] disabled:opacity-60"
+          />
+        </label>
+
+        <button
+          type="button"
+          aria-label="Keyboard shortcuts help"
+          onClick={onOpenShortcuts}
+          className="h-8 px-2.5 rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] hover:bg-[#F1F5F9] font-mono font-bold text-[#0F1B22]"
+        >
+          ? Shortcuts
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -106,23 +106,43 @@ export function FaultInjectionBuilder({
         </div>
       </div>
 
-      {/* Severity Slider */}
+      {/* Severity Discrete Selector ({0.5, 1.0}) matching hardened backend schema */}
       <div>
-        <div className="flex items-center justify-between text-xs font-mono mb-1">
-          <label htmlFor="fault-severity" className="text-[#5B6B75]">
+        <div className="flex items-center justify-between text-xs font-mono mb-1.5">
+          <label htmlFor="fault-severity" className="text-[#475569]">
             Severity
           </label>
-          <strong className="text-[#0F1B22]">{spec.severity.toFixed(2)}</strong>
+          <strong className="text-[#0F1B22]">{spec.severity.toFixed(1)}</strong>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {[0.5, 1.0].map((val) => {
+            const active = Math.abs(spec.severity - val) < 0.01
+            return (
+              <button
+                key={val}
+                type="button"
+                onClick={() => onChange({ ...spec, severity: val })}
+                className={`py-1.5 rounded-md text-xs font-mono font-semibold border transition-colors ${
+                  active
+                    ? 'bg-[#0E7C7B] text-white border-[#0E7C7B]'
+                    : 'bg-white text-[#0F1B22] border-[#E6E9EC] hover:bg-[#F8FAFC]'
+                }`}
+              >
+                {val === 0.5 ? '0.5 (Medium)' : '1.0 (Full)'}
+              </button>
+            )
+          })}
         </div>
         <input
           id="fault-severity"
           type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={spec.severity}
+          min={0.5}
+          max={1.0}
+          step={0.5}
+          value={spec.severity >= 0.75 ? 1.0 : 0.5}
           onChange={(e) => onChange({ ...spec, severity: Number(e.target.value) })}
-          className="w-full accent-[#0E7C7B]"
+          className="sr-only"
+          aria-label="Fault severity selector"
         />
       </div>
 

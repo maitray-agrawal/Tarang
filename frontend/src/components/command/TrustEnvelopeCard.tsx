@@ -4,8 +4,9 @@ import {
   getUncertaintyBand,
   isAvailabilityOnlyModel,
 } from '../../utils/modalityMeta'
-import { CheckCircleIcon, DiamondIcon, InfoIcon, ShieldIcon } from '../Icons'
+import { CheckCircleIcon, DiamondIcon, ShieldIcon } from '../Icons'
 import { StatusChip, type UiVariant } from '../StatusChip'
+import { TermTooltip } from '../TermTooltip'
 
 export interface TrustEnvelopeCardProps {
   trust: TrustEnvelope | null
@@ -134,48 +135,37 @@ export function TrustEnvelopeCard({
       {/* Confidence and Ensemble Uncertainty rendered as strictly separate quantities with tooltips */}
       <div className="grid grid-cols-2 gap-3 text-xs font-mono">
         <div className="rounded-xl border border-[#E6E9EC] p-3">
-          <div className="flex items-center justify-between text-[10px] text-[#5B6B75] uppercase">
+          <div className="flex items-center justify-between text-[10px] text-[#475569] uppercase">
             <span>Calibrated Conf.</span>
-            <span
-              title="Calibrated max class probability after temperature scaling (separate from ensemble uncertainty)."
-              aria-label="Calibrated Confidence tooltip"
-              className="cursor-help"
-            >
-              <InfoIcon className="w-3 h-3" />
-            </span>
+            <TermTooltip term="confidence" ariaLabel="Calibrated Confidence tooltip" />
           </div>
           <div className="text-lg font-bold text-[#0F1B22] mt-0.5">
             {availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
           </div>
-          <div className="text-[10px] text-[#5B6B75]">
+          <div className="text-[10px] text-[#475569]">
             {availabilityOnly ? 'No calibrated model yet' : 'Max class probability'}
           </div>
         </div>
 
         <div className="rounded-xl border border-[#E6E9EC] p-3">
-          <div className="flex items-center justify-between text-[10px] text-[#5B6B75] uppercase">
+          <div className="flex items-center justify-between text-[10px] text-[#475569] uppercase">
             <span>Uncertainty</span>
-            <span
-              title="Normalized ensemble predictive entropy (0.00-1.00), independent of confidence."
-              aria-label="Ensemble Uncertainty tooltip"
-              className="cursor-help"
-            >
-              <InfoIcon className="w-3 h-3" />
-            </span>
+            <TermTooltip term="uncertainty" ariaLabel="Ensemble Uncertainty tooltip" />
           </div>
           <div className="text-lg font-bold text-[#0F1B22] mt-0.5">
             {trust.uncertainty.toFixed(2)}
           </div>
-          <div className="text-[10px] text-[#5B6B75]">{uncertaintyBand.label}</div>
+          <div className="text-[10px] text-[#475569]">{uncertaintyBand.label}</div>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <span className="inline-flex items-center gap-1 text-[#0E7C7B]">
+        <span className="inline-flex items-center gap-1 text-[#0A5C5B]">
           <CheckCircleIcon className="w-3.5 h-3.5" />
           {trust.observed_count} Observed
+          <TermTooltip term="observedVsInferred" />
         </span>
-        <span className="inline-flex items-center gap-1 text-[#B45309]">
+        <span className="inline-flex items-center gap-1 text-[#9A3412]">
           <DiamondIcon className="w-3 h-3" />
           {trust.inferred_count} Inferred
           {trust.inferred_count > 0 ? ' (Ghost Channel)' : ''}
@@ -189,8 +179,9 @@ export function TrustEnvelopeCard({
             : 'bg-[#D7F2EA]/35 text-[#0B2A33] border-[#0E7C7B]/25'
         }`}
       >
-        <div className="font-bold">
-          Abstention Status: {trust.abstained ? 'ABSTAINED' : 'No Abstention'}
+        <div className="font-bold flex items-center gap-1.5">
+          <span>Abstention Status: {trust.abstained ? 'ABSTAINED' : 'No Abstention'}</span>
+          <TermTooltip term="abstain" light={trust.abstained} />
         </div>
         <div className="text-[11px] mt-0.5 opacity-90">
           {trust.abstained

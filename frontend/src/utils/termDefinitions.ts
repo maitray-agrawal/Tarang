@@ -1,0 +1,51 @@
+export type TarangTermKey =
+  | 'confidence'
+  | 'uncertainty'
+  | 'sensorHealth'
+  | 'fusionWeight'
+  | 'observedVsInferred'
+  | 'abstain'
+  | 'recoveryPhases'
+
+export interface TermDefinition {
+  label: string
+  shortText: string
+}
+
+export const TERM_DEFINITIONS: Record<TarangTermKey, TermDefinition> = {
+  confidence: {
+    label: 'Calibrated Confidence',
+    shortText:
+      'Calibrated maximum class probability after temperature scaling (0–100%), kept strictly separate from ensemble uncertainty.',
+  },
+  uncertainty: {
+    label: 'Ensemble Uncertainty',
+    shortText:
+      'Normalized ensemble predictive entropy (0.00–1.00) capturing model disagreement across surviving channels.',
+  },
+  sensorHealth: {
+    label: 'Sensor health',
+    shortText:
+      'Health score P(healthy) from the Signal DNA fault detector (0.00–1.00), not the probability that a machine-state prediction is right.',
+  },
+  fusionWeight: {
+    label: 'Fusion weight',
+    shortText:
+      'Dynamic modality share assigned by reliability-conditioned fusion; degraded or failed channels shift toward 0% across physical sensors.',
+  },
+  observedVsInferred: {
+    label: 'Observed vs Inferred',
+    shortText:
+      'Observed telemetry arrives directly from a physical sensor; Inferred telemetry is estimated by the cross-modal Ghost Channel during sensor loss.',
+  },
+  abstain: {
+    label: 'Abstain',
+    shortText:
+      'Intentional refusal to emit a class label when calibrated confidence, ensemble uncertainty, or active model evidence is insufficient.',
+  },
+  recoveryPhases: {
+    label: 'Recovery phases',
+    shortText:
+      'Reconnection lifecycle: Failed -> Probation (shadow check) -> Restoring (gradual fusion weight ramp) -> Healthy.',
+  },
+}

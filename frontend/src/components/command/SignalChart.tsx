@@ -2,9 +2,14 @@ import { Component, useEffect, useState, type ComponentType, type ReactNode } fr
 import type * as PlotlyTypes from 'plotly.js'
 import type { PlotParams } from 'react-plotly.js'
 import type { GhostStatus, ModalityStatus } from '../../api/types'
+import { useThrottledValue } from '../../hooks/useThrottledValue'
 import { ALL_MODALITIES, MODALITY_META } from '../../utils/modalityMeta'
 import { DiamondIcon } from '../Icons'
 import { StatusChip, type UiVariant } from '../StatusChip'
+import { TermTooltip } from '../TermTooltip'
+
+export const MAX_CHART_POINTS = 64
+export const CHART_THROTTLE_MS = 250
 
 export interface SignalChartProps {
   signals: Record<string, number[]>
@@ -70,6 +75,8 @@ export function SignalChart({
   const [PlotComponent, setPlotComponent] = useState<ComponentType<PlotParams> | null>(
     null,
   )
+  const [showDataTable, setShowDataTable] = useState<boolean>(false)
+  const throttledSignals = useThrottledValue(signals, CHART_THROTTLE_MS)
 
   useEffect(() => {
     if (isJsdomEnvironment()) return
@@ -114,7 +121,7 @@ export function SignalChart({
     )
   }
 
-  const hasAnySignal = ALL_MODALITIES.some((m) => (signals[m] ?? []).length > 0)
+  const hasAnySignal = ALL_MODALITIES.some((m) => (throttledSignals[m] ?? []).length > 0)
   if (variant === 'empty' || (!hasAnySignal && modalities.length === 0)) {
     return (
       <section data-variant="empty" className="tarang-card p-5 bg-[#F8FAFC] space-y-2">
@@ -142,7 +149,7 @@ export function SignalChart({
     const meta = MODALITY_META[modKey]
     const status = modalities.find((m) => m.modality === modKey)
     const isInferred = status?.provenance === 'inferred'
-    const raw = signals[modKey] ?? []
+    const raw = (throttledSignals[modKey] ?? []).slice(-MAX_CHART_POINTS)
     const xVals = raw.map((_, i) => i)
     const axisSuffix = idx === 0 ? '' : String(idx + 1)
     return {
@@ -163,7 +170,7 @@ export function SignalChart({
 
   const maxLen = Math.max(
     10,
-    ...ALL_MODALITIES.map((m) => (signals[m] ?? []).length),
+    ...ALL_MODALITIES.map((m) => (throttledSignals[m] ?? []).slice(-MAX_CHART_POINTS).length),
   )
 
   const shapes: Array<Partial<PlotlyTypes.Shape>> = faultyTracks.map((m) => {
@@ -211,7 +218,7 @@ export function SignalChart({
       {ALL_MODALITIES.map((modKey) => {
         const meta = MODALITY_META[modKey]
         const status = modalities.find((m) => m.modality === modKey)
-        const rawSamples = signals[modKey] ?? []
+        const rawSamples = (throttledSignals[modKey] ?? []).slice(-MAX_CHART_POINTS)
         const isMissingOrFailed =
           meta.isPhysical &&
           (status?.availability === 'missing' || status?.recovery_phase === 'failed')
@@ -308,33 +315,97 @@ export function SignalChart({
     <section data-variant={variant} className="tarang-card p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-[#0F1B22]">
-            Multi-Modal Signal Stream
-          </h2>
-          <p className="text-xs text-[#5B6B75]">
-            100 Hz synchronized replay buffer · 3 physical sensors + MTConnect controller context
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-base font-bold text-[#0F1B22]">
+              Multi-Modal Signal Stream
+            </h2>
+            <TermTooltip term="observedVsInferred" />
+          </div>
+          <p className="text-xs text-[#475569]">
+            100 Hz synchronized replay buffer (4 fps throttled, ≤{MAX_CHART_POINTS} pts) · 3 physical sensors + MTConnect context
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+          <button
+            type="button"
+            aria-expanded={showDataTable}
+            onClick={() => setShowDataTable((s) => !s)}
+            className="px-2.5 py-1 rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F1B22] font-semibold"
+          >
+            {showDataTable ? 'Show Chart View' : 'View Data Table'}
+          </button>
           {abstained ? (
             <span className="px-2.5 py-1 rounded-full bg-abstained-hatch text-white font-semibold">
               WINDOW STATE: ABSTAINED
             </span>
           ) : anyInferred || ghost?.inferred ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFF7ED] text-[#B45309] border border-[#F5921E]/40 font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-semibold">
               <DiamondIcon className="w-3 h-3" />
               Ghost Channel Active ({ghost?.modality ?? 'inferred'})
             </span>
           ) : (
-            <span className="px-2.5 py-1 rounded-full bg-[#D7F2EA] text-[#0E7C7B] font-semibold">
+            <span className="px-2.5 py-1 rounded-full bg-[#D7F2EA] text-[#0A5C5B] font-semibold">
               All Physical Channels Observed
             </span>
           )}
         </div>
       </div>
 
-      {PlotComponent ? (
+      {showDataTable ? (
+        <div className="overflow-x-auto rounded-xl border border-[#E6E9EC]">
+          <table className="w-full text-left border-collapse text-xs font-mono">
+            <caption className="sr-only">
+              Multi-modal signal channel statistics and latest samples
+            </caption>
+            <thead className="bg-[#F8FAFC] border-b border-[#E6E9EC] text-[#475569]">
+              <tr>
+                <th scope="col" className="px-3 py-2 font-semibold">Channel</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Provenance</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Health</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Samples</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Min / Mean / Max</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Latest Value</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E6E9EC] bg-white">
+              {ALL_MODALITIES.map((modKey) => {
+                const meta = MODALITY_META[modKey]
+                const status = modalities.find((m) => m.modality === modKey)
+                const arr = (throttledSignals[modKey] ?? []).slice(-MAX_CHART_POINTS)
+                const minV = arr.length ? Math.min(...arr) : 0
+                const maxV = arr.length ? Math.max(...arr) : 0
+                const meanV = arr.length
+                  ? arr.reduce((a, b) => a + b, 0) / arr.length
+                  : 0
+                const latestV = arr.length ? arr[arr.length - 1] : 0
+                return (
+                  <tr key={modKey}>
+                    <th scope="row" className="px-3 py-2 font-semibold text-[#0F1B22]">
+                      {meta.shortLabel} ({meta.unit})
+                    </th>
+                    <td className="px-3 py-2 text-[#475569]">
+                      {status?.provenance ?? (meta.isPhysical ? 'observed' : 'context')}
+                    </td>
+                    <td className="px-3 py-2 text-[#0F1B22]">
+                      {status ? status.reliability.toFixed(2) : '—'}
+                    </td>
+                    <td className="px-3 py-2 text-[#475569]">{arr.length}</td>
+                    <td className="px-3 py-2 text-[#475569]">
+                      {arr.length
+                        ? `${minV.toFixed(2)} / ${meanV.toFixed(2)} / ${maxV.toFixed(2)}`
+                        : '—'}
+                    </td>
+                    <td className="px-3 py-2 font-semibold text-[#0F1B22]">
+                      {arr.length ? latestV.toFixed(3) : '—'}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : PlotComponent ? (
         <PlotlyErrorBoundary fallback={svgFallback}>
           <div
             data-testid="signal-chart-plotly"

@@ -19,6 +19,8 @@ const BASE_URL = (
 export interface ReplayRunSummary {
   run_id: string
   label?: string
+  ground_truth_label?: string
+  class_counts?: Record<string, number>
   machine_id?: string
   split?: string
   duration_s?: number

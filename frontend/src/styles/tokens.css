@@ -66,6 +66,23 @@ body {
   );
 }
 
+/* Visible keyboard focus ring & reduced motion compliance */
+:focus-visible {
+  outline: 2px solid #0E7C7B;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Custom subtle scrollbars matching Screen 08 */
 ::-webkit-scrollbar {
   width: 6px;

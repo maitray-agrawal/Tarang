@@ -30,23 +30,23 @@ const VARIANT_CONFIG: Record<
   },
   error: {
     defaultLabel: 'ERROR',
-    classes: 'bg-[#FEF2F2] text-[#D64545] border-[#D64545]/40',
+    classes: 'bg-[#FEF2F2] text-[#991B1B] border-[#D64545]/40',
   },
   healthy: {
     defaultLabel: 'HEALTHY',
-    classes: 'bg-[#D7F2EA] text-[#0E7C7B] border-[#0E7C7B]/30',
+    classes: 'bg-[#D7F2EA] text-[#0A5C5B] border-[#0E7C7B]/30',
   },
   degraded: {
     defaultLabel: 'DEGRADED',
-    classes: 'bg-[#FFF7ED] text-[#B45309] border-[#F5921E]/45',
+    classes: 'bg-[#FFF7ED] text-[#9A3412] border-[#F5921E]/45',
   },
   failed: {
     defaultLabel: 'FAILED',
-    classes: 'bg-[#FEF2F2] text-[#D64545] border-[#D64545]/45',
+    classes: 'bg-[#FEF2F2] text-[#991B1B] border-[#D64545]/45',
   },
   recovering: {
     defaultLabel: 'RECOVERING',
-    classes: 'bg-[#F0FDFA] text-[#0E7C7B] border-[#0E7C7B]',
+    classes: 'bg-[#F0FDFA] text-[#0A5C5B] border-[#0E7C7B]',
   },
   abstained: {
     defaultLabel: 'ABSTAINED',
@@ -54,7 +54,7 @@ const VARIANT_CONFIG: Record<
   },
   observed: {
     defaultLabel: 'Observed',
-    classes: 'bg-[#D7F2EA] text-[#0E7C7B] border-[#0E7C7B]/30',
+    classes: 'bg-[#D7F2EA] text-[#0A5C5B] border-[#0E7C7B]/30',
   },
   inferred: {
     defaultLabel: 'Inferred',

@@ -1,6 +1,7 @@
 import type { ModalityStatus } from '../../api/types'
 import { isPhysicalModality, MODALITY_META } from '../../utils/modalityMeta'
 import { StatusChip, type UiVariant } from '../StatusChip'
+import { TermTooltip } from '../TermTooltip'
 
 export interface FusionDonutProps {
   modalities: ModalityStatus[]
@@ -85,10 +86,13 @@ export function FusionDonut({
     <section data-variant={variant} className="tarang-card p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-bold text-[#0F1B22]">
-            Fusion Contribution
-          </h3>
-          <p className="text-xs text-[#5B6B75]">
+          <div className="flex items-center gap-1.5">
+            <h3 className="text-sm font-bold text-[#0F1B22]">
+              Fusion Contribution
+            </h3>
+            <TermTooltip term="fusionWeight" />
+          </div>
+          <p className="text-xs text-[#475569]">
             Reliability-conditioned physical modality weights
           </p>
         </div>

@@ -50,6 +50,7 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
       <KpiCard
         title="Machine State"
         value={formatMachineState(trust.state, trust.abstained, trust.model_version)}
+        termKey={effectiveAbstained ? 'abstain' : undefined}
         badgeText={
           effectiveAbstained
             ? 'GUARD ACTIVE'
@@ -71,6 +72,7 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
       <KpiCard
         title="Calibrated Confidence"
         value={availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
+        termKey="confidence"
         tooltip="Calibrated maximum class probability after temperature scaling (independent of ensemble uncertainty)."
         variant={effectiveAbstained ? 'failed' : 'healthy'}
         subtitle={
@@ -97,6 +99,7 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
         title="Ensemble Uncertainty"
         value={trust.uncertainty.toFixed(2)}
         badgeText={uncertaintyBand.label}
+        termKey="uncertainty"
         tooltip="Normalized ensemble predictive entropy (0.00-1.00), independent of calibrated confidence."
         variant={
           trust.uncertainty > 0.5
@@ -147,13 +150,14 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
       {/* 5. Data Status & Last Event */}
       <KpiCard
         title="Data Status"
+        termKey="observedVsInferred"
         value={
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#D7F2EA] text-[#0E7C7B] font-semibold">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#D7F2EA] text-[#0A5C5B] font-semibold">
               <CheckCircleIcon className="w-3.5 h-3.5" />
               Observed: {trust.observed_count}
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#FFF7ED] text-[#B45309] border border-[#F5921E]/40 font-semibold">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-semibold">
               <DiamondIcon className="w-3 h-3" />
               Inferred: {trust.inferred_count}
             </span>
