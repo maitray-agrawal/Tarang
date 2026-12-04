@@ -1,0 +1,380 @@
+{
+  "generated_at_utc": "2026-12-04T12:35:16.863805+00:00",
+  "dev_runs_only": true,
+  "excluded_test_runs": [
+    "dataset4",
+    "dataset5"
+  ],
+  "selection_criterion": "DEV-fold highest mean absolute balanced accuracy over E1-E4, tie-break E1 balanced accuracy",
+  "winning_trial_id": 13,
+  "winning_config_hash": "681844e57e2bbae0",
+  "winning_config": {
+    "dropout_p": 0.35,
+    "emb_dim": 32,
+    "weight_decay": 0.0001,
+    "lr": 0.0003,
+    "ridge_alpha": 10.0
+  },
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "nested_fold_temperatures": {
+    "0": 7.440914,
+    "1": 7.868465,
+    "2": 5.004368,
+    "3": 9.999995,
+    "4": 9.999994
+  },
+  "deploy_temperature": 9.999995,
+  "metrics_summary": {
+    "E1_clean": {
+      "n_samples": 799,
+      "uncalibrated_ece": 0.303628,
+      "calibrated_ece": 0.059353,
+      "uncalibrated_brier": 0.814077,
+      "calibrated_brier": 0.673322,
+      "balanced_accuracy": 0.384699,
+      "macro_f1": 0.339799,
+      "confidence_error_auroc": {
+        "point_auroc": 0.541819,
+        "ci95_low": 0.381068,
+        "ci95_high": 0.764787,
+        "valid_replicates": 1000,
+        "excludes_0_5": false
+      },
+      "mahalanobis_ood_error_auroc": {
+        "point_auroc": 0.42567,
+        "ci95_low": 0.22239,
+        "ci95_high": 0.743226,
+        "valid_replicates": 1000,
+        "excludes_0_5": false
+      }
+    },
+    "E1_E4_pooled": {
+      "n_samples": 3196,
+      "uncalibrated_ece": 0.302386,
+      "calibrated_ece": 0.089849,
+      "uncalibrated_brier": 0.819424,
+      "calibrated_brier": 0.673564,
+      "balanced_accuracy": 0.388077,
+      "macro_f1": 0.367179,
+      "confidence_error_auroc": {
+        "point_auroc": 0.507541,
+        "ci95_low": 0.359973,
+        "ci95_high": 0.712961,
+        "valid_replicates": 1000,
+        "excludes_0_5": false
+      },
+      "mahalanobis_ood_error_auroc": {
+        "point_auroc": 0.594259,
+        "ci95_low": 0.484389,
+        "ci95_high": 0.744825,
+        "valid_replicates": 1000,
+        "excludes_0_5": false
+      }
+    }
+  },
+  "abstention_policy": {
+    "target_coverage": 0.75,
+    "mode": "sensor_health_only",
+    "adopted_rules": [
+      "sensor_health"
+    ],
+    "adopt_confidence": false,
+    "adopt_mahalanobis_ood": false,
+    "thresholds": {
+      "sensor_health_min": 0.55,
+      "confidence_tau_for_target_cov": 0.361656,
+      "mahalanobis_ood_max_for_target_cov": 1354.845798
+    },
+    "e1_e4_adopted_coverage": 0.178661,
+    "e1_e4_adopted_selective_risk": 0.65324,
+    "negative_results": [
+      "NEGATIVE RESULT: Calibrated confidence error-prediction AUROC 95% run-cluster CI [0.359973, 0.712961] overlaps 0.5 (E1-E4) -> NOT adopted for abstention.",
+      "NEGATIVE RESULT: Mahalanobis OOD error-prediction AUROC 95% run-cluster CI [0.484389, 0.744825] overlaps 0.5 (E1-E4) -> NOT adopted for abstention."
+    ]
+  },
+  "risk_coverage_e1_e4": {
+    "confidence_curve": [
+      {
+        "coverage": 0.1001,
+        "selective_risk": 0.828125
+      },
+      {
+        "coverage": 0.1999,
+        "selective_risk": 0.788732
+      },
+      {
+        "coverage": 0.3001,
+        "selective_risk": 0.635036
+      },
+      {
+        "coverage": 0.3999,
+        "selective_risk": 0.62989
+      },
+      {
+        "coverage": 0.5,
+        "selective_risk": 0.588235
+      },
+      {
+        "coverage": 0.6001,
+        "selective_risk": 0.596976
+      },
+      {
+        "coverage": 0.6999,
+        "selective_risk": 0.607957
+      },
+      {
+        "coverage": 0.75,
+        "selective_risk": 0.614518
+      },
+      {
+        "coverage": 0.8001,
+        "selective_risk": 0.616347
+      },
+      {
+        "coverage": 0.8999,
+        "selective_risk": 0.616134
+      },
+      {
+        "coverage": 1.0,
+        "selective_risk": 0.627347
+      }
+    ],
+    "mahalanobis_ood_curve": [
+      {
+        "coverage": 0.1001,
+        "selective_risk": 0.478125
+      },
+      {
+        "coverage": 0.1999,
+        "selective_risk": 0.550861
+      },
+      {
+        "coverage": 0.3001,
+        "selective_risk": 0.570386
+      },
+      {
+        "coverage": 0.3999,
+        "selective_risk": 0.573552
+      },
+      {
+        "coverage": 0.5,
+        "selective_risk": 0.548811
+      },
+      {
+        "coverage": 0.6001,
+        "selective_risk": 0.561522
+      },
+      {
+        "coverage": 0.6999,
+        "selective_risk": 0.594099
+      },
+      {
+        "coverage": 0.75,
+        "selective_risk": 0.579474
+      },
+      {
+        "coverage": 0.8001,
+        "selective_risk": 0.588971
+      },
+      {
+        "coverage": 0.8999,
+        "selective_risk": 0.608484
+      },
+      {
+        "coverage": 1.0,
+        "selective_risk": 0.627347
+      }
+    ],
+    "sensor_health_curve": [
+      {
+        "coverage": 0.1001,
+        "selective_risk": 0.671875
+      },
+      {
+        "coverage": 0.1999,
+        "selective_risk": 0.755869
+      },
+      {
+        "coverage": 0.3001,
+        "selective_risk": 0.688217
+      },
+      {
+        "coverage": 0.3999,
+        "selective_risk": 0.646322
+      },
+      {
+        "coverage": 0.5,
+        "selective_risk": 0.628285
+      },
+      {
+        "coverage": 0.6001,
+        "selective_risk": 0.601668
+      },
+      {
+        "coverage": 0.6999,
+        "selective_risk": 0.589629
+      },
+      {
+        "coverage": 0.75,
+        "selective_risk": 0.579474
+      },
+      {
+        "coverage": 0.8001,
+        "selective_risk": 0.588189
+      },
+      {
+        "coverage": 0.8999,
+        "selective_risk": 0.615438
+      },
+      {
+        "coverage": 1.0,
+        "selective_risk": 0.627347
+      }
+    ],
+    "random_1000_draws": {
+      "0.1": {
+        "mean": 0.626912,
+        "ci95_low": 0.575,
+        "ci95_high": 0.678125
+      },
+      "0.2": {
+        "mean": 0.628228,
+        "ci95_low": 0.594679,
+        "ci95_high": 0.663576
+      },
+      "0.3": {
+        "mean": 0.62786,
+        "ci95_low": 0.602711,
+        "ci95_high": 0.652789
+      },
+      "0.4": {
+        "mean": 0.627621,
+        "ci95_low": 0.607981,
+        "ci95_high": 0.646322
+      },
+      "0.5": {
+        "mean": 0.627415,
+        "ci95_low": 0.610763,
+        "ci95_high": 0.64393
+      },
+      "0.6": {
+        "mean": 0.627455,
+        "ci95_low": 0.614168,
+        "ci95_high": 0.640772
+      },
+      "0.7": {
+        "mean": 0.627168,
+        "ci95_low": 0.616451,
+        "ci95_high": 0.637908
+      },
+      "0.75": {
+        "mean": 0.627403,
+        "ci95_low": 0.617856,
+        "ci95_high": 0.63664
+      },
+      "0.8": {
+        "mean": 0.627335,
+        "ci95_low": 0.619867,
+        "ci95_high": 0.63551
+      },
+      "0.9": {
+        "mean": 0.62725,
+        "ci95_low": 0.621697,
+        "ci95_high": 0.632823
+      },
+      "1.0": {
+        "mean": 0.627347,
+        "ci95_low": 0.627347,
+        "ci95_high": 0.627347
+      }
+    },
+    "raw_confidence_points": [
+      [
+        0.000313,
+        0.0
+      ],
+      [
+        0.053191,
+        0.823529
+      ],
+      [
+        0.105757,
+        0.828402
+      ],
+      [
+        0.158323,
+        0.841897
+      ],
+      [
+        0.210576,
+        0.753343
+      ],
+      [
+        0.263767,
+        0.660735
+      ],
+      [
+        0.316646,
+        0.632411
+      ],
+      [
+        0.368899,
+        0.625954
+      ],
+      [
+        0.421777,
+        0.614243
+      ],
+      [
+        0.474343,
+        0.58905
+      ],
+      [
+        0.526909,
+        0.584323
+      ],
+      [
+        0.579474,
+        0.597192
+      ],
+      [
+        0.63204,
+        0.603465
+      ],
+      [
+        0.684293,
+        0.60631
+      ],
+      [
+        0.736859,
+        0.614013
+      ],
+      [
+        0.789424,
+        0.617122
+      ],
+      [
+        0.841677,
+        0.616357
+      ],
+      [
+        0.894556,
+        0.61525
+      ],
+      [
+        0.947434,
+        0.620211
+      ],
+      [
+        1.0,
+        0.627347
+      ]
+    ]
+  }
+}

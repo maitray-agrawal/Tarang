@@ -27,10 +27,10 @@ for _p in (REPO_ROOT, BACKEND_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from app.models.preprocessing import PHYSICAL_MODALITIES  # noqa: E402
+from app.models.preprocessing import PHYSICAL_MODALITIES
 
-from ml.baselines import _predict_probs_for_fold, load_dev_inputs  # noqa: E402
-from ml.diagnostics.core import (  # noqa: E402
+from ml.baselines import _predict_probs_for_fold, load_dev_inputs
+from ml.diagnostics.core import (
     _safe_balanced_accuracy,
     majority_baseline_oof,
     paired_comparison_against_ref,
@@ -38,8 +38,8 @@ from ml.diagnostics.core import (  # noqa: E402
     summarize_predictions,
     uniform_random_baseline_oof,
 )
-from ml.metrics import DEFAULT_LABELS, macro_f1  # noqa: E402
-from ml.tarang_trainer import (  # noqa: E402
+from ml.metrics import DEFAULT_LABELS, macro_f1
+from ml.tarang_trainer import (
     TarangTrainConfig,
     _eval_tarang_cv,
     prepare_dev_cached_corruptions,
@@ -161,8 +161,9 @@ def run_bounded_search(
     ranked = sorted(
         records,
         key=lambda r: (
-            float(r["fold_mean_bal_acc_retention_e1_e4"]),
             float(r["mean_e1_e4_bal_acc"]),
+            float(r["e1_bal_acc"]),
+            -int(r["trial_id"]),
         ),
         reverse=True,
     )
@@ -170,7 +171,8 @@ def run_bounded_search(
     summary = {
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "selection_criterion": (
-            "DEV-fold mean balanced accuracy retention under E1-E4, tie-break mean_e1_e4_bal_acc"
+            "DEV-fold highest mean absolute balanced accuracy over E1-E4, "
+            "tie-break E1 balanced accuracy"
         ),
         "n_trials": len(records),
         "trials_csv": "artifacts/trials.csv",
@@ -456,7 +458,7 @@ def run_e1_e4_comparison(
         b4 = by_scenario[sc]["B4_mask_aware"]
         b4_fold_map = {str(r["fold"]): r for r in b4["per_fold"]}
         b4_run_map = {str(r["run_id"]): r for r in b4["per_run"]}
-        for _m, entry in by_scenario[sc].items():
+        for entry in by_scenario[sc].values():
             entry["paired_vs_B4"] = paired_comparison_against_ref(
                 entry, b4_fold_map, b4_run_map, ref_name="B4_mask_aware"
             )
