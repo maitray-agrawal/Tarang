@@ -29,7 +29,18 @@ def test_numpy_runtime_module_imports_without_torch() -> None:
     assert proc.returncode == 0, proc.stderr
 
 
-def test_promote_dry_run_export_and_torch_parity_within_1e_5() -> None:
+def test_promote_dry_run_export_and_torch_parity_within_1e_5(tmp_path: Path) -> None:
+    # Exercise both local DEV cache and CI-compatible clean-clone demo fallback (missing data_dir)
+    summary_ci = promote_model_bundle(
+        version="v0.1.0",
+        dry_run=True,
+        data_dir=tmp_path / "nonexistent_data_dir",
+    )
+    assert summary_ci["input_source"] == "demo_fallback"
+    assert summary_ci["parity_max_abs_diff"]["raw_probs"] <= 1e-5
+    assert summary_ci["parity_max_abs_diff"]["weights"] <= 1e-5
+    assert summary_ci["parity_max_abs_diff"]["preprocessor"] <= 1e-5
+
     summary = promote_model_bundle(version="v0.1.0", dry_run=True)
     assert summary["dry_run"] is True
     assert summary["total_bytes"] < 25 * 1024 * 1024

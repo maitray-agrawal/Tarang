@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import torch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -32,11 +33,70 @@ from app.models.preprocessing import PHYSICAL_MODALITIES, FoldResidualizedPrepro
 from ml.baselines import load_dev_inputs
 from ml.calibration_trust import MahalanobisOODDetector
 from ml.tarang_trainer import (
+    DEFAULT_NOISE_CACHE,
     TarangTrainConfig,
     _prepare_noisy_tensors,
     _train_tarang_fold,
     prepare_dev_cached_corruptions,
 )
+
+
+def _load_promote_training_inputs(
+    data_dir: Path,
+) -> tuple[pd.DataFrame, dict[str, list[str]], list[str], pd.DataFrame, str]:
+    """Load full DEV inputs locally, or fall back to committed demo_data on clean CI clones."""
+    feat_full = data_dir / "features_imi_vm20i.parquet"
+    if feat_full.exists() and DEFAULT_NOISE_CACHE.exists():
+        dev_df, _splits, fg = load_dev_inputs(data_dir)
+        noise_df = prepare_dev_cached_corruptions(data_dir=data_dir)
+        return (
+            dev_df,
+            fg["groups"],
+            list(fg["power_linked_context_columns"]),
+            noise_df,
+            "full_dev",
+        )
+
+    demo_dir = BACKEND_DIR / "demo_data"
+    demo_df = pd.read_parquet(demo_dir / "features_imi_vm20i.parquet")
+    fg = json.loads((demo_dir / "feature_groups.json").read_text(encoding="utf-8"))
+    groups = fg["groups"]
+    power_linked = list(fg["power_linked_context_columns"])
+
+    bank = pd.read_parquet(demo_dir / "fault_bank.parquet")
+    b_aco = bank[(bank["preset"] == "noise_acoustic") & (bank["severity"] == 1.0)].set_index(
+        "window_id"
+    )
+    b_vib = bank[(bank["preset"] == "drift_vibration") & (bank["severity"] == 1.0)].set_index(
+        "window_id"
+    )
+    b_pwr = bank[(bank["preset"] == "intermittent_power") & (bank["severity"] == 1.0)].set_index(
+        "window_id"
+    )
+
+    noise_rows: list[dict[str, Any]] = []
+    for wid in demo_df["window_id"].astype(str):
+        row_a = b_aco.loc[wid]
+        row_v = b_vib.loc[wid]
+        row_p = b_pwr.loc[wid]
+        rec: dict[str, Any] = {
+            "window_id": wid,
+            "s_vib_clean": float(row_v["clean_target_reliability"]),
+            "s_aco_clean": float(row_a["clean_target_reliability"]),
+            "s_pwr_clean": float(row_p["clean_target_reliability"]),
+            "s_vib_noise": float(row_v["sdna_vib_reliability"]),
+            "s_aco_noise": float(row_a["sdna_aco_reliability"]),
+            "s_pwr_noise": float(row_p["sdna_pwr_reliability"]),
+        }
+        for col in groups["vibration"]:
+            rec[f"noise__{col}"] = float(row_v[col])
+        for col in groups["acoustic"]:
+            rec[f"noise__{col}"] = float(row_a[col])
+        for col in groups["power"]:
+            rec[f"noise__{col}"] = float(row_p[col])
+        noise_rows.append(rec)
+
+    return demo_df, groups, power_linked, pd.DataFrame(noise_rows), "demo_fallback"
 
 
 def promote_model_bundle(
@@ -61,14 +121,10 @@ def promote_model_bundle(
     )
     seeds = [int(s) for s in trust_doc["seeds"]]
 
-    dev_df, _splits, fg = load_dev_inputs(data_dir)
+    dev_df, groups, power_linked, noise_df, input_source = _load_promote_training_inputs(data_dir)
     bad_runs = set(dev_df["run_id"].astype(str)) & {"dataset4", "dataset5"}
     if bad_runs:
         raise ValueError(f"Refusing non-DEV runs in promote export: {bad_runs}")
-
-    groups = fg["groups"]
-    power_linked = fg["power_linked_context_columns"]
-    noise_df = prepare_dev_cached_corruptions(data_dir=data_dir)
 
     # Fit preprocessor + OOD + 5-seed ensemble strictly on DEV (train+val runs)
     prep = FoldResidualizedPreprocessor.fit(
@@ -214,6 +270,7 @@ def promote_model_bundle(
     summary = {
         "version": version,
         "dry_run": bool(dry_run),
+        "input_source": input_source,
         "bundle_dir": str(bundle_dir.relative_to(REPO_ROOT)).replace("\\", "/"),
         "total_bytes": int(total_bytes),
         "total_mb": round(total_bytes / (1024 * 1024), 4),
