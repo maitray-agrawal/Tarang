@@ -1,0 +1,90 @@
+{
+  "demo_runs": [
+    "dataset16",
+    "dataset17",
+    "dataset3"
+  ],
+  "window_count_per_preset_sev": 181,
+  "total_rows": 2896,
+  "model_feature_count": 147,
+  "parquet_path": "backend/demo_data/fault_bank.parquet",
+  "file_size_bytes": 793090,
+  "file_size_mb": 0.7563,
+  "sha256": "c18eab23054a95570ae44b30eee79b0c437e9610e5997d60a6066b604e9d16a8",
+  "all_presets_monotone_fall": true,
+  "wall_seconds": 63.035,
+  "presets": [
+    {
+      "preset": "noise_acoustic",
+      "modality": "acoustic",
+      "fault_type": "noise",
+      "clean_mean_reliability": 0.997571,
+      "sev_0_5_mean_reliability": 0.461272,
+      "sev_1_0_mean_reliability": 0.137913,
+      "monotone_fall": true
+    },
+    {
+      "preset": "drop_vibration",
+      "modality": "vibration",
+      "fault_type": "dropout",
+      "clean_mean_reliability": 0.889585,
+      "sev_0_5_mean_reliability": 0.0,
+      "sev_1_0_mean_reliability": 0.0,
+      "monotone_fall": true
+    },
+    {
+      "preset": "drop_acoustic",
+      "modality": "acoustic",
+      "fault_type": "dropout",
+      "clean_mean_reliability": 0.997571,
+      "sev_0_5_mean_reliability": 0.0,
+      "sev_1_0_mean_reliability": 0.0,
+      "monotone_fall": true
+    },
+    {
+      "preset": "drop_power",
+      "modality": "power",
+      "fault_type": "dropout",
+      "clean_mean_reliability": 0.845797,
+      "sev_0_5_mean_reliability": 0.0,
+      "sev_1_0_mean_reliability": 0.0,
+      "monotone_fall": true
+    },
+    {
+      "preset": "drift_vibration",
+      "modality": "vibration",
+      "fault_type": "drift",
+      "clean_mean_reliability": 0.889585,
+      "sev_0_5_mean_reliability": 0.004128,
+      "sev_1_0_mean_reliability": 0.00318,
+      "monotone_fall": true
+    },
+    {
+      "preset": "saturation_vibration",
+      "modality": "vibration",
+      "fault_type": "saturation",
+      "clean_mean_reliability": 0.889585,
+      "sev_0_5_mean_reliability": 0.001127,
+      "sev_1_0_mean_reliability": 0.000634,
+      "monotone_fall": true
+    },
+    {
+      "preset": "intermittent_power",
+      "modality": "power",
+      "fault_type": "intermittent",
+      "clean_mean_reliability": 0.845797,
+      "sev_0_5_mean_reliability": 8.3e-05,
+      "sev_1_0_mean_reliability": 0.0,
+      "monotone_fall": true
+    },
+    {
+      "preset": "stale_power",
+      "modality": "power",
+      "fault_type": "stale",
+      "clean_mean_reliability": 0.845797,
+      "sev_0_5_mean_reliability": 0.00031,
+      "sev_1_0_mean_reliability": 0.0,
+      "monotone_fall": true
+    }
+  ]
+}
