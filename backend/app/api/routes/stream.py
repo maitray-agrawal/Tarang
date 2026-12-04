@@ -30,7 +30,7 @@ async def stream_frames(websocket: WebSocket) -> None:
     try:
         try:
             replay = get_ws_replay_service(websocket)
-            initial = replay.current_frame()
+            initial = replay.refresh_current_frame()
         except (HTTPException, RuntimeError) as exc:
             await websocket.accept()
             reason = exc.detail if isinstance(exc, HTTPException) else "Replay unavailable"

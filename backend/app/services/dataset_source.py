@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from abc import ABC, abstractmethod
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -16,17 +17,20 @@ from app.schemas import (
     Availability,
     EventKind,
     EventLevel,
+    FailureType,
     MachineInfo,
-    MachineState,
-    Modality,
     Source,
     StreamFrame,
     SystemEvent,
-    TrustEnvelope,
 )
-from app.sensor_intelligence.signal_dna import build_default_health_provider
+from app.sensor_intelligence.signal_dna import (
+    SignalDNAHealthProvider,
+    build_default_health_provider,
+)
 from app.services.faults import FaultService
 from app.services.health import HealthProvider, invoke_health_provider
+from app.services.inference import InferenceService
+from app.services.recovery import RecoveryService
 
 BASE_REPLAY_TS = datetime(2026, 12, 2, 0, 0, 0, tzinfo=timezone.utc)
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -93,12 +97,17 @@ class DatasetFrameSource(FrameSource):
         default_run_id: str | None = None,
         health_provider: HealthProvider | None = None,
         fault_service: FaultService | None = None,
+        inference_service: InferenceService | None = None,
+        recovery_service: RecoveryService | None = None,
     ) -> None:
         self._dir = resolve_dataset_dir(data_dir, config=config)
         self._config = config
         self._allowed_splits = tuple(allowed_splits)
         self._health_provider = health_provider or build_default_health_provider()
         self._fault_service = fault_service
+        self._inference_service = inference_service or InferenceService()
+        self._recovery_service = recovery_service or RecoveryService()
+        self._lock = threading.RLock()
 
         feat_df = pd.read_parquet(self._dir / f"features_{config}.parquet")
         sig_df = pd.read_parquet(self._dir / f"signal_store_{config}.parquet")
@@ -166,20 +175,23 @@ class DatasetFrameSource(FrameSource):
 
     @property
     def run_id(self) -> str:
-        return self._active_run_id
+        with self._lock:
+            return self._active_run_id
 
     def current_window_bounds(self) -> tuple[float, float]:
         """Return (t_start_s, t_end_s) for the current frame cursor."""
-        run_records = self._runs[self._active_run_id]
-        rec = run_records[self._seq % len(run_records)]
-        return float(rec["sig"]["t_start_s"]), float(rec["sig"]["t_end_s"])
+        with self._lock:
+            run_records = self._runs[self._active_run_id]
+            rec = run_records[self._seq % len(run_records)]
+            return float(rec["sig"]["t_start_s"]), float(rec["sig"]["t_end_s"])
 
     def current_window_meta(self) -> dict[str, Any]:
         """Return availability metadata for the current frame cursor."""
-        run_records = self._runs[self._active_run_id]
-        rec = run_records[self._seq % len(run_records)]
-        feat = rec["features"]
-        sig = rec["sig"]
+        with self._lock:
+            run_records = self._runs[self._active_run_id]
+            rec = run_records[self._seq % len(run_records)]
+            feat = rec["features"]
+            sig = rec["sig"]
         return {
             "has_vibration": bool(feat.get("has_vibration", True)),
             "has_acoustic": bool(feat.get("has_acoustic", True)),
@@ -190,8 +202,10 @@ class DatasetFrameSource(FrameSource):
 
     def current_window_signals(self) -> dict[str, list[float]]:
         """Return active 32-pt signals (with any injected faults applied) for current window."""
-        run_records = self._runs[self._active_run_id]
-        rec = run_records[self._seq % len(run_records)]
+        with self._lock:
+            active_run_id = self._active_run_id
+            run_records = self._runs[active_run_id]
+            rec = run_records[self._seq % len(run_records)]
         sig = rec["sig"]
         feat = rec["features"]
         t_start = float(sig["t_start_s"])
@@ -207,13 +221,13 @@ class DatasetFrameSource(FrameSource):
         }
         if self._fault_service is not None:
             faults = self._fault_service.active_faults_for_window(
-                run_id=self._active_run_id,
+                run_id=active_run_id,
                 t_start_s=t_start,
                 t_end_s=t_end,
             )
             if faults:
                 payload = self._fault_service.apply_to_window_payload(
-                    run_id=self._active_run_id,
+                    run_id=active_run_id,
                     window_id=wid,
                     t_start_s=t_start,
                     t_end_s=t_end,
@@ -239,7 +253,12 @@ class DatasetFrameSource(FrameSource):
         """Return ordered catalog of real DEV runs with ground-truth label summaries."""
         return list(self._run_catalog)
 
-    def clone_for_session(self, *, fault_service: FaultService | None = None) -> DatasetFrameSource:
+    def clone_for_session(
+        self,
+        *,
+        fault_service: FaultService | None = None,
+        recovery_service: RecoveryService | None = None,
+    ) -> DatasetFrameSource:
         """Create a per-session cursor sharing read-only preloaded datasets without disk I/O."""
         clone = object.__new__(DatasetFrameSource)
         clone._dir = self._dir
@@ -247,6 +266,9 @@ class DatasetFrameSource(FrameSource):
         clone._allowed_splits = self._allowed_splits
         clone._health_provider = self._health_provider
         clone._fault_service = fault_service
+        clone._inference_service = self._inference_service
+        clone._recovery_service = recovery_service or RecoveryService()
+        clone._lock = threading.RLock()
         clone._runs = self._runs
         clone._run_catalog = self._run_catalog
         clone._active_run_id = (
@@ -259,15 +281,18 @@ class DatasetFrameSource(FrameSource):
         """Switch replay pointer to another run_id and reset cursor to seq=0."""
         if not RUN_ID_REGEX.fullmatch(run_id):
             raise ValueError("Invalid run_id format.")
-        if run_id not in self._runs:
-            raise KeyError("Requested run_id was not found.")
-        self._active_run_id = run_id
-        self._seq = 0
+        with self._lock:
+            if run_id not in self._runs:
+                raise KeyError("Requested run_id was not found.")
+            self._active_run_id = run_id
+            self._seq = 0
 
-    def _build_frame(self, seq: int) -> StreamFrame:
-        run_records = self._runs[self._active_run_id]
-        idx = max(0, seq) % len(run_records)
-        rec = run_records[idx]
+    def _build_frame(self, seq: int, *, advance_recovery: bool = True) -> StreamFrame:
+        with self._lock:
+            active_run_id = self._active_run_id
+            run_records = self._runs[active_run_id]
+            idx = max(0, seq) % len(run_records)
+            rec = run_records[idx]
         sig = rec["sig"]
         feat = rec["features"]
 
@@ -277,7 +302,7 @@ class DatasetFrameSource(FrameSource):
 
         active_faults = (
             self._fault_service.active_faults_for_window(
-                run_id=self._active_run_id,
+                run_id=active_run_id,
                 t_start_s=t_start,
                 t_end_s=t_end,
             )
@@ -292,7 +317,7 @@ class DatasetFrameSource(FrameSource):
             "has_mtconnect": bool(feat.get("has_mtconnect", True)),
             "natural_mtc_gap": bool(sig.get("natural_mtc_gap", False)),
         }
-        payload = {
+        payload: dict[str, Any] = {
             "vibration": json.loads(sig["vibration_json"]),
             "acoustic": json.loads(sig["acoustic_json"]),
             "power": json.loads(sig["power_json"]),
@@ -302,17 +327,19 @@ class DatasetFrameSource(FrameSource):
         }
         if self._fault_service is not None and active_faults:
             payload = self._fault_service.apply_to_window_payload(
-                run_id=self._active_run_id,
+                run_id=active_run_id,
                 window_id=wid,
                 t_start_s=t_start,
                 t_end_s=t_end,
                 payload=payload,
             )
 
+        eval_meta = payload.get("meta", window_meta)
+        eval_features = payload.get("features", feat)
         modalities = invoke_health_provider(
             self._health_provider,
-            window_meta=payload.get("meta", window_meta),
-            features=payload.get("features", feat),
+            window_meta=eval_meta,
+            features=eval_features,
             active_faults=active_faults,
             signals={
                 "vibration": list(payload["vibration"]),
@@ -320,28 +347,57 @@ class DatasetFrameSource(FrameSource):
                 "power": list(payload["power"]),
             },
         )
-        observed_cnt = sum(
-            1
-            for m in modalities
-            if m.modality != Modality.MTCONNECT and m.availability != Availability.MISSING
+
+        bank_sdna = payload.get("sdna")
+        if isinstance(bank_sdna, dict) and isinstance(
+            self._health_provider, SignalDNAHealthProvider
+        ):
+            reconciled = []
+            for st in modalities:
+                sdna_mod = bank_sdna.get(st.modality.value)
+                if not isinstance(sdna_mod, dict):
+                    reconciled.append(st)
+                    continue
+                rel = float(sdna_mod["reliability"])
+                ft = FailureType(sdna_mod["failure_type"])
+                flt = active_faults.get(st.modality)
+                if flt is not None and flt.type == FailureType.DROPOUT:
+                    ft = FailureType.DROPOUT
+                    rel = 0.0
+                is_missing = (
+                    (not bool(eval_meta.get(f"has_{st.modality.value}", True)))
+                    or (ft == FailureType.DROPOUT)
+                    or (rel <= 0.01)
+                )
+                avail = (
+                    Availability.MISSING
+                    if is_missing
+                    else Availability.DEGRADED
+                    if (ft != FailureType.NONE or flt is not None)
+                    else Availability.OBSERVED
+                )
+                reconciled.append(
+                    st.model_copy(
+                        update={
+                            "reliability": round(rel, 4),
+                            "failure_type": ft,
+                            "availability": avail,
+                        }
+                    )
+                )
+            modalities = reconciled
+
+        modalities, rec_multipliers, rec_events = self._recovery_service.step_modalities(
+            modalities,
+            faulted_modalities=set(active_faults.keys()),
+            bank_sdna=bank_sdna if isinstance(bank_sdna, dict) else None,
+            advance_handshake=advance_recovery,
         )
-        # Honest availability-only TrustEnvelope until trained ML fusion is loaded:
-        # abstain with uniform prior rather than echoing ground truth or faking confidence.
-        uniform_prob = round(1.0 / 3.0, 4)
-        trust = TrustEnvelope(
-            state=MachineState.NORMAL,
-            probs={
-                MachineState.NORMAL: round(1.0 - 2.0 * uniform_prob, 4),
-                MachineState.ABNORMAL: uniform_prob,
-                MachineState.DEFECTIVE_TOOL: uniform_prob,
-            },
-            confidence=round(1.0 - 2.0 * uniform_prob, 4),
-            uncertainty=1.0,
-            abstained=True,
-            abstain_reason="Availability-only dataset replay (no fusion model loaded yet)",
-            observed_count=observed_cnt,
-            inferred_count=0,
-            model_version=self.MODEL_VERSION,
+        inference = self._inference_service.infer_window(
+            features=eval_features,
+            modalities=modalities,
+            recovery_multipliers=rec_multipliers,
+            source=Source.REPLAY,
             data_origin=Source.REPLAY,
         )
 
@@ -353,17 +409,28 @@ class DatasetFrameSource(FrameSource):
                 level=EventLevel.INFO,
                 modality=None,
                 message=(
-                    f"[dataset] {self._active_run_id} seq={idx} "
+                    f"[dataset] {active_run_id} seq={idx} "
                     f"gt={sig['label']} t={t_start:.1f}-{t_end:.1f}s{gap_note}"
                 ),
                 kind=EventKind.INFO,
-            )
+            ),
+            *rec_events,
         ]
+        if inference.trust.abstained and inference.trust.abstain_reason and active_faults:
+            events.append(
+                SystemEvent(
+                    ts=ts,
+                    level=EventLevel.WARN,
+                    modality=None,
+                    message=f"Abstained: {inference.trust.abstain_reason}",
+                    kind=EventKind.ABSTAIN,
+                )
+            )
 
         return StreamFrame(
             seq=idx,
             ts=ts,
-            run_id=self._active_run_id,
+            run_id=active_run_id,
             window_id=wid,
             source=Source.REPLAY,
             data_origin=Source.REPLAY,
@@ -373,8 +440,8 @@ class DatasetFrameSource(FrameSource):
                 feed_mm_min=float(sig.get("feed_mm_min", 0.0)),
                 tool=str(sig.get("tool", "unknown")),
             ),
-            modalities=modalities,
-            trust=trust,
+            modalities=inference.modalities,
+            trust=inference.trust,
             signals={
                 "vibration": list(payload["vibration"]),
                 "acoustic": list(payload["acoustic"]),
@@ -383,20 +450,29 @@ class DatasetFrameSource(FrameSource):
             },
             ghost=None,
             events=events,
+            latency_ms=inference.latency_ms,
         )
 
+    def refresh_frame(self, seq: int) -> StreamFrame:
+        """Recompute frame `seq` in-place under lock without advancing playback cursor."""
+        with self._lock:
+            return self._build_frame(seq, advance_recovery=False)
+
     def next_frame(self) -> StreamFrame:
-        frame = self._build_frame(self._seq)
-        self._seq = (self._seq + 1) % len(self._runs[self._active_run_id])
-        return frame
+        with self._lock:
+            frame = self._build_frame(self._seq, advance_recovery=True)
+            self._seq = (self._seq + 1) % len(self._runs[self._active_run_id])
+            return frame
 
     def seek(self, seq: int) -> StreamFrame:
-        n = len(self._runs[self._active_run_id])
-        if seq < 0 or seq >= n:
-            raise ValueError(f"Seek seq={seq} is out of bounds [0, {n - 1}].")
-        self._seq = seq
-        return self._build_frame(self._seq)
+        with self._lock:
+            n = len(self._runs[self._active_run_id])
+            if seq < 0 or seq >= n:
+                raise ValueError(f"Seek seq={seq} is out of bounds [0, {n - 1}].")
+            self._seq = seq
+            return self._build_frame(self._seq, advance_recovery=True)
 
     def reset(self) -> StreamFrame:
-        self._seq = 0
-        return self._build_frame(0)
+        with self._lock:
+            self._seq = 0
+            return self._build_frame(0, advance_recovery=True)

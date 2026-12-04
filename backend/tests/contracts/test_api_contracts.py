@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.schemas import (
+    ExperimentResult,
     HealthResponse,
     MachineInfo,
     Modality,
@@ -59,14 +60,19 @@ def test_rest_contract_endpoints_and_error_envelopes(tmp_path: Path) -> None:
         events = [SystemEvent.model_validate(e) for e in client.get("/api/events").json()]
         assert len(events) >= 1
 
-        # Error envelope parity on 422 and 501
+        # Error envelope parity on 422 and 404 + validated /api/experiments payloads
         bad_seek = client.post("/api/replay/seek", json={"seq": -5})
         assert bad_seek.status_code == 422
         assert set(bad_seek.json().get("error", {}).keys()) == {"code", "message"}
 
-        stub_exp = client.get("/api/experiments")
-        assert stub_exp.status_code == 501
-        assert stub_exp.json()["error"]["code"] == "not_implemented"
+        exps_resp = client.get("/api/experiments")
+        assert exps_resp.status_code == 200
+        parsed_exps = [ExperimentResult.model_validate(item) for item in exps_resp.json()]
+        assert len(parsed_exps) >= 1
+
+        missing_exp = client.get("/api/experiments/does_not_exist")
+        assert missing_exp.status_code == 404
+        assert set(missing_exp.json().get("error", {}).keys()) == {"code", "message"}
 
 
 def test_ws_stream_contract_and_ping_parity(tmp_path: Path) -> None:

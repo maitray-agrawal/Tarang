@@ -49,14 +49,26 @@ class FailureCreateBody(BaseModel):
     dependencies=[Depends(no_extra_query)],
 )
 def create_failure(body: FailureCreateBody, request: Request) -> FaultCreatedResponse:
-    """Register a validated FaultSpec against the visitor's active replay session."""
+    """Register a validated precomputed FaultSpec against the visitor's replay session."""
     replay = get_replay_service(request)
     fault_service = get_fault_service(request)
     try:
-        run_id = replay.current_frame().run_id
+        current = replay.current_frame()
+        run_id = current.run_id
+        window_id: str | None = current.window_id
     except RuntimeError:
         run_id = "global"
-    fault_id = fault_service.register_fault(body.to_fault_spec(), run_id=run_id)
+        window_id = None
+    try:
+        fault_id = fault_service.register_fault(
+            body.to_fault_spec(),
+            run_id=run_id,
+            require_preset=True,
+            window_id=window_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    replay.refresh_current_frame()
     return FaultCreatedResponse(fault_id=fault_id)
 
 
@@ -64,8 +76,15 @@ def create_failure(body: FailureCreateBody, request: Request) -> FaultCreatedRes
 def delete_failure(fault_id: str, request: Request) -> dict[str, object]:
     """Clear/deactivate a registered fault injection within this session."""
     clean_id = validate_slug_id(fault_id, field_name="fault_id")
+    replay = get_replay_service(request)
     fault_service = get_fault_service(request)
+    removed_mod = fault_service.peek_fault_modality(clean_id)
     cleared = fault_service.clear_fault(clean_id)
     if not cleared:
         raise HTTPException(status_code=404, detail="Fault injection was not found.")
+    if removed_mod is not None and not fault_service.has_active_fault_for_modality(
+        removed_mod
+    ):
+        replay.recovery_service.reset_modality(removed_mod)
+    replay.refresh_current_frame()
     return {"cleared": True, "fault_id": clean_id}

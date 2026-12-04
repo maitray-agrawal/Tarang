@@ -42,3 +42,4 @@ class StreamFrame(BaseModel):
     signals: dict[str, list[float]]
     ghost: GhostStatus | None = None
     events: list[SystemEvent] = Field(default_factory=list)
+    latency_ms: float | None = Field(default=None, ge=0.0)

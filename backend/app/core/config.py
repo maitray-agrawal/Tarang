@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     # Security & abuse-protection defaults (D4-BACKEND hardening)
     ENABLE_DOCS_IN_PROD: bool = False
     MAX_REQUEST_BODY_BYTES: int = 16384
-    MUTATION_RATE_LIMIT_PER_MIN: int = 30
+    MUTATION_RATE_LIMIT_PER_MIN: int = 120
     WS_MAX_TOTAL: int = 20
     WS_MAX_PER_IP: int = 3
     WS_MAX_MESSAGE_BYTES: int = 1024

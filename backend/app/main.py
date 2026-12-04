@@ -16,9 +16,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.deps import no_extra_query
 from app.api.routes import (
     events,
+    experiments,
     failures,
     fusion,
     machines,
+    recovery,
     replay,
     runs,
     sensors,
@@ -45,6 +47,8 @@ from app.sensor_intelligence.signal_dna import (
 from app.services.dataset_source import DatasetFrameSource, FrameSource
 from app.services.faults import FaultService
 from app.services.health import HealthProvider
+from app.services.inference import InferenceService
+from app.services.recovery import RecoveryService
 from app.services.replay import (
     DEV_ALLOWED_ENVS,
     PROD_ENVS,
@@ -105,6 +109,8 @@ def _select_replay_source(
     *,
     health_provider: HealthProvider,
     fault_service: FaultService,
+    inference_service: InferenceService,
+    recovery_service: RecoveryService,
 ) -> FrameSource | None:
     """Select Replay FrameSource by REPLAY_SOURCE and TARANG_ENV settings."""
     env_norm = settings.TARANG_ENV.strip().lower()
@@ -117,6 +123,8 @@ def _select_replay_source(
                 data_dir=data_dir,
                 health_provider=health_provider,
                 fault_service=fault_service,
+                inference_service=inference_service,
+                recovery_service=recovery_service,
             )
         except FileNotFoundError:
             logger.error(
@@ -130,6 +138,8 @@ def _select_replay_source(
                 data_dir=data_dir,
                 health_provider=health_provider,
                 fault_service=fault_service,
+                inference_service=inference_service,
+                recovery_service=recovery_service,
             )
         except FileNotFoundError:
             logger.warning("REPLAY_SOURCE=auto dataset files missing; falling back by TARANG_ENV")
@@ -169,16 +179,21 @@ def create_app(
 
     active_health_provider = health_provider or build_default_health_provider(settings.MODEL_DIR)
     active_fault_service = fault_service or FaultService(repository=repository)
+    inference_service = InferenceService.from_model_dir(settings.MODEL_DIR)
+    recovery_service = RecoveryService()
     source = _select_replay_source(
         settings,
         health_provider=active_health_provider,
         fault_service=active_fault_service,
+        inference_service=inference_service,
+        recovery_service=recovery_service,
     )
     replay_service = ReplayService(
         source=source,
         repository=repository,
         health_provider=active_health_provider,
         fault_service=active_fault_service,
+        recovery_service=recovery_service,
     )
     session_manager = SessionReplayManager(
         default_replay=replay_service,
@@ -287,14 +302,19 @@ def create_app(
                 _apply_security_headers(resp, request_id=request_id)
                 return resp
 
-        # Per-IP rate limit on mutating endpoints (30/min)
+        # Session + IP rate limit on mutating endpoints (default 120/min; DEFECT-08)
         if request.method in _MUTATING_METHODS:
             client_ip = get_client_ip(request)
-            allowed, retry_after = rate_limiter.allow(client_ip)
+            rate_key = f"{sid}:{client_ip}"
+            allowed, retry_after = rate_limiter.allow(rate_key)
+            if allowed and minted_cookie is not None:
+                anon_allowed, anon_retry = rate_limiter.allow(f"anon:{client_ip}")
+                if not anon_allowed:
+                    allowed, retry_after = False, anon_retry
             if not allowed:
                 logger.warning(
-                    "Rate limit exceeded ip=%s path=%s request_id=%s",
-                    client_ip,
+                    "Rate limit exceeded key=%s path=%s request_id=%s",
+                    rate_key,
                     request.url.path,
                     request_id,
                 )
@@ -442,7 +462,10 @@ def create_app(
         return {
             "status": "ok",
             "version": APP_VERSION,
-            "model_loaded": isinstance(active_health_provider, SignalDNAHealthProvider),
+            "model_loaded": (
+                isinstance(active_health_provider, SignalDNAHealthProvider)
+                or inference_service.model_loaded
+            ),
         }
 
     application.include_router(machines.router)
@@ -452,6 +475,8 @@ def create_app(
     application.include_router(failures.router)
     application.include_router(fusion.router)
     application.include_router(trust.router)
+    application.include_router(experiments.router)
+    application.include_router(recovery.router)
     application.include_router(events.router)
     application.include_router(stubs.router)
     application.include_router(stream.router)

@@ -7,6 +7,7 @@ from fastapi import HTTPException, Request, WebSocket
 from app.core.security import SESSION_COOKIE_NAME, SESSION_ID_REGEX, forbid_unknown_query_params
 from app.services.faults import FaultService
 from app.services.health import HealthProvider
+from app.services.recovery import RecoveryService
 from app.services.replay import ReplayService, SessionReplayManager
 
 
@@ -46,6 +47,11 @@ def get_health_provider(request: Request) -> HealthProvider:
 def get_fault_service(request: Request) -> FaultService:
     """Retrieve the session-isolated FaultService."""
     return get_replay_service(request).fault_service
+
+
+def get_recovery_service(request: Request) -> RecoveryService:
+    """Retrieve the session-isolated RecoveryService."""
+    return get_replay_service(request).recovery_service
 
 
 def get_ws_replay_service(websocket: WebSocket) -> ReplayService:

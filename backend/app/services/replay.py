@@ -29,6 +29,8 @@ from app.sensor_intelligence.signal_dna import build_default_health_provider
 from app.services.dataset_source import DatasetFrameSource, FrameSource
 from app.services.faults import FaultService
 from app.services.health import HealthProvider, invoke_health_provider
+from app.services.inference import _normalize_weights
+from app.services.recovery import RecoveryService
 
 DEV_ALLOWED_ENVS = {"dev", "development", "test"}
 PROD_ENVS = {"prod", "production"}
@@ -58,16 +60,19 @@ class DevFrameSource(FrameSource):
                 f"DevFrameSource is disabled when TARANG_ENV={tarang_env!r}; "
                 "requires explicit dev/development/test environment."
             )
+        self._lock = threading.RLock()
         self._seq = 0
         self._run_id = self.RUN_ID
 
     @property
     def run_id(self) -> str:
-        return self._run_id
+        with self._lock:
+            return self._run_id
 
     @run_id.setter
     def run_id(self, value: str) -> None:
-        self._run_id = value
+        with self._lock:
+            self._run_id = value
 
     def _wave(self, offset: int, amp: float, freq: float, bias: float = 0.0) -> list[float]:
         return [
@@ -160,20 +165,27 @@ class DevFrameSource(FrameSource):
             events=events,
         )
 
+    def refresh_frame(self, seq: int) -> StreamFrame:
+        with self._lock:
+            return self._build_frame(seq)
+
     def next_frame(self) -> StreamFrame:
-        frame = self._build_frame(self._seq)
-        self._seq += 1
-        return frame
+        with self._lock:
+            frame = self._build_frame(self._seq)
+            self._seq += 1
+            return frame
 
     def seek(self, seq: int) -> StreamFrame:
-        if seq < 0 or seq >= 120:
-            raise ValueError(f"Seek seq={seq} is out of bounds [0, 119].")
-        self._seq = seq
-        return self._build_frame(self._seq)
+        with self._lock:
+            if seq < 0 or seq >= 120:
+                raise ValueError(f"Seek seq={seq} is out of bounds [0, 119].")
+            self._seq = seq
+            return self._build_frame(self._seq)
 
     def reset(self) -> StreamFrame:
-        self._seq = 0
-        return self._build_frame(0)
+        with self._lock:
+            self._seq = 0
+            return self._build_frame(0)
 
 
 class ReplayService:
@@ -185,6 +197,7 @@ class ReplayService:
         repository: TarangRepository | None = None,
         health_provider: HealthProvider | None = None,
         fault_service: FaultService | None = None,
+        recovery_service: RecoveryService | None = None,
         base_interval_s: float = 0.05,
         *,
         session_id: str = "default",
@@ -196,6 +209,8 @@ class ReplayService:
         self._fault_service = fault_service or FaultService(
             repository=repository, session_id=session_id
         )
+        self._recovery_service = recovery_service or RecoveryService(session_id=session_id)
+        self._lock = threading.RLock()
         self._base_interval_s = max(0.01, base_interval_s)
         self._session_id = session_id
         self._speed = 1.0
@@ -248,6 +263,80 @@ class ReplayService:
         """Return the isolated FaultService bound to this session."""
         return self._fault_service
 
+    @property
+    def recovery_service(self) -> RecoveryService:
+        """Return the isolated RecoveryService bound to this session."""
+        return self._recovery_service
+
+    def _apply_dev_overlay(
+        self, frame: StreamFrame, *, advance_recovery: bool
+    ) -> StreamFrame:
+        """Apply session faults & recovery state onto synthetic DevFrameSource frames."""
+        t_start = float(frame.seq) * 0.5
+        t_end = t_start + 1.0
+        active_faults = self._fault_service.active_faults_for_window(
+            run_id=frame.run_id,
+            t_start_s=t_start,
+            t_end_s=t_end,
+        )
+        window_meta = {
+            "has_vibration": True,
+            "has_acoustic": True,
+            "has_power": True,
+            "has_mtconnect": True,
+        }
+        modalities = invoke_health_provider(
+            self._health_provider,
+            window_meta=window_meta,
+            features=None,
+            active_faults=active_faults,
+            signals={
+                k: list(frame.signals[k])
+                for k in ("vibration", "acoustic", "power")
+                if k in frame.signals
+            },
+        )
+        modalities, mults, rec_events = self._recovery_service.step_modalities(
+            modalities,
+            faulted_modalities=set(active_faults.keys()),
+            advance_handshake=advance_recovery,
+        )
+        raw_w = {
+            m.modality: (
+                float(m.reliability * mults.get(m.modality, 1.0))
+                if (
+                    m.availability != Availability.MISSING
+                    and mults.get(m.modality, 1.0) > 0.0
+                    and m.recovery_phase not in {RecoveryPhase.FAILED, RecoveryPhase.PROBATION}
+                )
+                else 0.0
+            )
+            for m in modalities
+            if m.modality != Modality.MTCONNECT
+        }
+        norm_w = _normalize_weights(raw_w)
+        weighted = [
+            m.model_copy(update={"weight": norm_w.get(m.modality, 0.0)}) for m in modalities
+        ]
+        observed_cnt = sum(
+            1
+            for m in weighted
+            if m.modality != Modality.MTCONNECT and m.availability != Availability.MISSING
+        )
+        trust = frame.trust.model_copy(
+            update={
+                "observed_count": observed_cnt,
+                "abstained": observed_cnt < 2 or frame.trust.abstained,
+            }
+        )
+        return frame.model_copy(
+            update={
+                "modalities": weighted,
+                "trust": trust,
+                "events": [*frame.events, *rec_events],
+            }
+        )
+
     def _record(self, frame: StreamFrame) -> StreamFrame:
         self._current = frame
         weights = {m.modality.value: m.weight for m in frame.modalities}
@@ -264,43 +353,74 @@ class ReplayService:
         return frame
 
     def start(self, run_id: str | None = None, speed: float = 1.0) -> StreamFrame:
-        source = self._require_source()
-        if run_id is not None:
-            if not RUN_ID_REGEX.fullmatch(run_id):
-                raise ValueError("Invalid run_id format.")
+        with self._lock:
+            source = self._require_source()
+            if run_id is not None:
+                if not RUN_ID_REGEX.fullmatch(run_id):
+                    raise ValueError("Invalid run_id format.")
+                if isinstance(source, DevFrameSource):
+                    if run_id != source.RUN_ID:
+                        raise KeyError("Requested run_id was not found.")
+                    source.run_id = run_id
+                elif isinstance(source, DatasetFrameSource):
+                    source.select_run(run_id)
+            self._speed = max(0.25, min(8.0, float(speed)))
+            self._running = True
+            frame = source.reset()
             if isinstance(source, DevFrameSource):
-                if run_id != source.RUN_ID:
-                    raise KeyError("Requested run_id was not found.")
-                source.run_id = run_id
-            elif isinstance(source, DatasetFrameSource):
-                source.select_run(run_id)
-        self._speed = max(0.25, min(8.0, float(speed)))
-        self._running = True
-        return self._record(source.reset())
+                frame = self._apply_dev_overlay(frame, advance_recovery=True)
+            return self._record(frame)
 
     def pause(self) -> dict[str, Any]:
-        self._require_source()
-        self._running = False
-        return {"paused": True, "seq": self._current.seq if self._current else 0}
+        with self._lock:
+            self._require_source()
+            self._running = False
+            return {"paused": True, "seq": self._current.seq if self._current else 0}
 
     def resume(self) -> dict[str, Any]:
-        self._require_source()
-        self._running = True
-        return {"paused": False, "seq": self._current.seq if self._current else 0}
+        with self._lock:
+            self._require_source()
+            self._running = True
+            return {"paused": False, "seq": self._current.seq if self._current else 0}
 
     def seek(self, seq: int) -> StreamFrame:
-        source = self._require_source()
-        return self._record(source.seek(seq))
+        with self._lock:
+            source = self._require_source()
+            frame = source.seek(seq)
+            if isinstance(source, DevFrameSource):
+                frame = self._apply_dev_overlay(frame, advance_recovery=True)
+            return self._record(frame)
 
     def step_frame(self) -> StreamFrame:
-        source = self._require_source()
-        return self._record(source.next_frame())
+        with self._lock:
+            source = self._require_source()
+            frame = source.next_frame()
+            if isinstance(source, DevFrameSource):
+                frame = self._apply_dev_overlay(frame, advance_recovery=True)
+            return self._record(frame)
+
+    def refresh_current_frame(self) -> StreamFrame:
+        """Recompute current frame in-place so active faults & recovery phase take effect."""
+        with self._lock:
+            source = self._require_source()
+            if self._current is None:
+                return self.step_frame()
+            if isinstance(source, DatasetFrameSource):
+                frame = source.refresh_frame(self._current.seq)
+            elif isinstance(source, DevFrameSource):
+                frame = self._apply_dev_overlay(
+                    source.refresh_frame(self._current.seq), advance_recovery=False
+                )
+            else:
+                frame = self._current
+            return self._record(frame)
 
     def current_frame(self) -> StreamFrame:
-        self._require_source()
-        if self._current is None:
-            return self.step_frame()
-        return self._current
+        with self._lock:
+            self._require_source()
+            if self._current is None:
+                return self.step_frame()
+            return self._current
 
     def get_machines(self) -> list[MachineInfo]:
         if self._repository is not None:
@@ -336,6 +456,8 @@ class ReplayService:
         self, *, provider: HealthProvider | None = None
     ) -> list[ModalityStatus]:
         frame = self.current_frame()
+        if provider is None or provider is self._health_provider:
+            return list(frame.modalities)
         if isinstance(self._source, DatasetFrameSource):
             t_start_s, t_end_s = self._source.current_window_bounds()
             window_meta = self._source.current_window_meta()
@@ -373,9 +495,8 @@ class ReplayService:
             t_start_s=t_start_s,
             t_end_s=t_end_s,
         )
-        hp = provider or self._health_provider
         return invoke_health_provider(
-            hp,
+            provider,
             window_meta=window_meta,
             features=features,
             active_faults=active_faults,
@@ -435,10 +556,15 @@ class SessionReplayManager:
 
             tmpl_src = self._default_replay._source
             tmpl_faults = self._default_replay._fault_service
+            tmpl_recovery = self._default_replay.recovery_service
             sess_faults = tmpl_faults.clone_for_session(sid)
+            sess_recovery = tmpl_recovery.clone_for_session(sid)
             sess_src: FrameSource | None = None
             if isinstance(tmpl_src, DatasetFrameSource):
-                sess_src = tmpl_src.clone_for_session(fault_service=sess_faults)
+                sess_src = tmpl_src.clone_for_session(
+                    fault_service=sess_faults,
+                    recovery_service=sess_recovery,
+                )
             elif isinstance(tmpl_src, DevFrameSource):
                 sess_src = DevFrameSource(self._tarang_env)
 
@@ -447,6 +573,7 @@ class SessionReplayManager:
                 repository=self._default_replay._repository,
                 health_provider=self._default_replay._health_provider,
                 fault_service=sess_faults,
+                recovery_service=sess_recovery,
                 base_interval_s=self._default_replay._base_interval_s,
                 session_id=sid,
                 seed_on_init=False,

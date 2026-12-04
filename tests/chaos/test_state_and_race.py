@@ -94,10 +94,10 @@ def test_backend_restart_mid_stream_and_db_locked_chaos(tmp_path: Path, monkeypa
         assert "Traceback" not in res.text
 
 
-def test_reconnect_during_probation_stub_honest_501_and_utc_timestamps(
+def test_reconnect_enters_probation_and_utc_timestamps(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Check UTC timestamps under non-UTC TZ and confirm recovery stub does not silently fake restoring."""
+    """Check UTC timestamps under non-UTC TZ and confirm recovery enters PROBATION (never HEALTHY)."""
     monkeypatch.setenv("TZ", "America/New_York")
     if hasattr(os, "environ"):
         pass
@@ -112,6 +112,7 @@ def test_reconnect_during_probation_stub_honest_501_and_utc_timestamps(
             assert frame.ts.tzinfo is not None
             assert frame.ts.utcoffset().total_seconds() == 0
 
-        # Current recovery endpoint is Day-4 stub (501) and must never pretend success
+        # Reconnect begins controlled PROBATION handshake (never skips straight to HEALTHY)
         rec = client.post("/api/recovery/reconnect", json={"modality": "vibration"})
-        assert rec.status_code == 501
+        assert rec.status_code == 200
+        assert rec.json() == {"modality": "vibration", "recovery_phase": "probation"}

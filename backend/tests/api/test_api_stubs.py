@@ -128,12 +128,17 @@ def test_sensors_fusion_trust_and_events_validate_schemas(tmp_path: Path) -> Non
         assert len(events) >= 1
 
 
-def test_unimplemented_501_and_422_error_envelopes(tmp_path: Path) -> None:
-    """Verify Day 2-4 stubs return 501 and validation errors return 422 in standard envelope."""
+def test_experiments_and_422_error_envelopes(tmp_path: Path) -> None:
+    """Verify /api/experiments serves ExperimentResult JSONs and 422/404 use standard envelope."""
     with _dev_client(tmp_path) as client:
         exp_resp = client.get("/api/experiments")
-        assert exp_resp.status_code == 501
-        assert exp_resp.json()["error"]["code"] == "not_implemented"
+        assert exp_resp.status_code == 200
+        exps = exp_resp.json()
+        assert len(exps) >= 1
+
+        not_found = client.get("/api/experiments/nonexistent_exp")
+        assert not_found.status_code == 404
+        assert not_found.json()["error"]["code"] == "not_found"
 
         val_resp = client.post("/api/replay/seek", json={"seq": -1})
         assert val_resp.status_code == 422

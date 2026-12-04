@@ -148,7 +148,7 @@ def test_path_traversal_weird_types_nan_unicode_method_confusion_and_body_limits
                 pool.submit(
                     client.post,
                     "/api/failures",
-                    json={"modality": "vibration", "type": "noise", "severity": 0.5},
+                    json={"modality": "acoustic", "type": "noise", "severity": 0.5},
                 )
                 for _ in range(12)
             ]
