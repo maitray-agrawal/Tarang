@@ -112,49 +112,49 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and smoke-check backend Docker image (repo-root context, Render port 10000)
         run: |
-          if [ -f backend/Dockerfile ]; then
-            docker build -t tarang-backend:ci -f backend/Dockerfile .
-            docker run --rm -i tarang-backend:ci python - <<'PY'
-            import json
-            import subprocess
-            import sys
-            import time
-            import urllib.request
-
-            p = subprocess.Popen(["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "10000"])
-            try:
-                health = None
-                for _ in range(30):
-                    try:
-                        health = json.loads(
-                            urllib.request.urlopen("http://127.0.0.1:10000/health", timeout=2).read()
-                        )
-                        break
-                    except Exception:
-                        time.sleep(0.5)
-                assert health and health.get("model_loaded") is True, f"Health check failed: {health}"
-                runs = json.loads(
-                    urllib.request.urlopen("http://127.0.0.1:10000/api/runs", timeout=5).read()
-                )
-                assert len(runs) == 3, f"Expected 3 demo runs, got {len(runs)}"
-                exps = json.loads(
-                    urllib.request.urlopen("http://127.0.0.1:10000/api/experiments", timeout=5).read()
-                )
-                assert len(exps) == 7, f"Expected E1..E7 experiments, got {len(exps)}"
-                rec = json.loads(
-                    urllib.request.urlopen("http://127.0.0.1:10000/api/recovery/status", timeout=5).read()
-                )
-                assert len(rec) == 3, f"Expected 3 physical recovery statuses, got {len(rec)}"
-                for mod in ("torch", "xgboost", "librosa"):
-                    assert mod not in sys.modules, f"Heavy module loaded: {mod}"
-                print("RENDER DOCKER SMOKE PASS", health, len(runs), len(exps))
-            finally:
-                p.terminate()
-                p.wait(timeout=5)
-            PY
-          else
+          if [ ! -f backend/Dockerfile ]; then
             echo "No backend Dockerfile yet - skipping"
+            exit 0
           fi
+          docker build -t tarang-backend:ci -f backend/Dockerfile .
+          docker run --rm -i tarang-backend:ci python - <<'PY'
+          import json
+          import subprocess
+          import sys
+          import time
+          import urllib.request
+
+          p = subprocess.Popen(["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "10000"])
+          try:
+              health = None
+              for _ in range(30):
+                  try:
+                      health = json.loads(
+                          urllib.request.urlopen("http://127.0.0.1:10000/health", timeout=2).read()
+                      )
+                      break
+                  except Exception:
+                      time.sleep(0.5)
+              assert health and health.get("model_loaded") is True, f"Health check failed: {health}"
+              runs = json.loads(
+                  urllib.request.urlopen("http://127.0.0.1:10000/api/runs", timeout=5).read()
+              )
+              assert len(runs) == 3, f"Expected 3 demo runs, got {len(runs)}"
+              exps = json.loads(
+                  urllib.request.urlopen("http://127.0.0.1:10000/api/experiments", timeout=5).read()
+              )
+              assert len(exps) == 7, f"Expected E1..E7 experiments, got {len(exps)}"
+              rec = json.loads(
+                  urllib.request.urlopen("http://127.0.0.1:10000/api/recovery/status", timeout=5).read()
+              )
+              assert len(rec) == 3, f"Expected 3 physical recovery statuses, got {len(rec)}"
+              for mod in ("torch", "xgboost", "librosa"):
+                  assert mod not in sys.modules, f"Heavy module loaded: {mod}"
+              print("RENDER DOCKER SMOKE PASS", health, len(runs), len(exps))
+          finally:
+              p.terminate()
+              p.wait(timeout=5)
+          PY
       - name: Build frontend image
         run: |
           if [ -f frontend/Dockerfile ]; then docker build -t tarang-frontend:ci frontend; else echo "No frontend Dockerfile yet - skipping"; fi
