@@ -11,66 +11,30 @@ permissions:
   contents: read
 
 jobs:
-  deploy-hf:
-    name: deploy backend (Hugging Face Space)
+  deploy-render:
+    name: deploy backend (Render Free Docker)
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     env:
-      HF_TOKEN: ${{ secrets.HF_TOKEN }}
-      HF_SPACE: ${{ vars.HF_SPACE }}
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
       EVENT_NAME: ${{ github.event_name }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Check HF deploy configuration
-        id: hf_check
-        run: |
-          if [ -z "${HF_TOKEN:-}" ] || [ -z "${HF_SPACE:-}" ]; then
-            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-              echo "::error::HF_TOKEN secret or HF_SPACE variable is missing for manual workflow_dispatch."
-              exit 1
-            fi
-            echo "::warning::HF_TOKEN secret or HF_SPACE variable is not set - Hugging Face Space deploy skipped."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-
-      - name: Assemble bundle and push to Hugging Face Space
-        if: steps.hf_check.outputs.skip != 'true'
+      - name: Trigger Render Deploy Hook (or note native GitHub auto-deploy)
         run: |
           set -euo pipefail
-          bash scripts/assemble-hf-space.sh /tmp/hf_bundle
-
-          SPACE_WORK="/tmp/hf_space_repo"
-          rm -rf "$SPACE_WORK"
-          if ! git clone --depth 1 "https://oauth2:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" "$SPACE_WORK" >/dev/null 2>&1; then
-            echo "::error::Failed to clone Hugging Face Space '$HF_SPACE' (check HF_SPACE and HF_TOKEN permissions)."
+          if [ -n "${RENDER_DEPLOY_HOOK_URL:-}" ]; then
+            curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL" >/dev/null
+            echo "Triggered Render Docker Web Service deploy via RENDER_DEPLOY_HOOK_URL."
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -z "${BACKEND_URL:-}" ]; then
+            echo "::error::RENDER_DEPLOY_HOOK_URL or BACKEND_URL must be configured for manual workflow_dispatch."
             exit 1
-          fi
-
-          cd "$SPACE_WORK"
-          find . -mindepth 1 -maxdepth 1 ! -name ".git" ! -name ".gitattributes" -exec rm -rf {} +
-          cp -R /tmp/hf_bundle/. .
-
-          git config user.name "tarang-cd-bot"
-          git config user.email "tarang-cd-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No Space changes to push."
           else
-            git commit -m "cd: deploy ${GITHUB_SHA::7} to TARANG Space"
-            if ! git push >/dev/null 2>&1; then
-              echo "::error::Failed to push Space commit to Hugging Face."
-              exit 1
-            fi
-            echo "Pushed assembled bundle to Hugging Face Space ${HF_SPACE}."
+            echo "::notice::RENDER_DEPLOY_HOOK_URL not set - Render auto-deploys main directly via GitHub integration."
           fi
 
   deploy-frontend:
-    name: deploy frontend (Vercel)
+    name: deploy frontend (Vercel Hobby)
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     env:
@@ -104,10 +68,7 @@ jobs:
           set -euo pipefail
           API_BASE="${BACKEND_URL%/}"
           if [ -n "$API_BASE" ]; then
-            WS_URL="${API_BASE/https:\/\//wss://}"
-            WS_URL="${WS_URL/http:\/\//ws://}/ws/stream"
             export VITE_API_BASE_URL="$API_BASE"
-            export VITE_WS_URL="$WS_URL"
           else
             echo "::warning::BACKEND_URL variable is empty during Vercel build."
           fi
@@ -116,8 +77,7 @@ jobs:
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           if [ -n "${VITE_API_BASE_URL:-}" ]; then
             vercel build --prod --token="$VERCEL_TOKEN" \
-              --build-env VITE_API_BASE_URL="$VITE_API_BASE_URL" \
-              --build-env VITE_WS_URL="$VITE_WS_URL"
+              --build-env VITE_API_BASE_URL="$VITE_API_BASE_URL"
           else
             vercel build --prod --token="$VERCEL_TOKEN"
           fi
@@ -125,7 +85,7 @@ jobs:
 
   smoke:
     name: smoke test
-    needs: [deploy-hf, deploy-frontend]
+    needs: [deploy-render, deploy-frontend]
     runs-on: ubuntu-latest
     env:
       BACKEND_URL: ${{ vars.BACKEND_URL }}
@@ -148,7 +108,7 @@ jobs:
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
-      - name: Wait up to 10m for Space health & run smoke
+      - name: Wait up to 10m for Render health & run smoke
         if: steps.smoke_check.outputs.skip != 'true'
         run: |
           set -euo pipefail
@@ -160,7 +120,7 @@ jobs:
               ready="true"
               break
             fi
-            echo "Waiting for Space cold build/startup ($attempt/40)..."
+            echo "Waiting for Render cold build/startup ($attempt/40)..."
             sleep 15
           done
           if [ "$ready" != "true" ]; then

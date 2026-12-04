@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  ping-space:
-    name: ping Hugging Face Space health
+  ping-backend:
+    name: ping Render backend health
     runs-on: ubuntu-latest
     env:
       BACKEND_URL: ${{ vars.BACKEND_URL }}
@@ -28,4 +28,4 @@ jobs:
             exit 0
           fi
           curl --fail --silent --show-error --retry 3 --retry-delay 10 "${BACKEND_URL%/}/health" | grep -q '"status"'
-          echo "Space keepalive ping succeeded."
+          echo "Render backend health ping succeeded."
