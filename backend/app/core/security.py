@@ -19,6 +19,21 @@ SLUG_ID_REGEX = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 ALLOWED_FAULT_SEVERITIES: tuple[float, ...] = (0.5, 1.0)
 SESSION_COOKIE_NAME = "tarang_session"
 
+BENIGN_TRACKING_QUERY_PARAMS: frozenset[str] = frozenset(
+    {
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_term",
+        "utm_content",
+        "utm_id",
+        "fbclid",
+        "gclid",
+    }
+)
+_SAFE_TRACKING_METHODS = frozenset({"GET", "HEAD"})
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
 _PATH_LEAK_RE = re.compile(
     r"(?:[A-Za-z]:\\[^\s'\"]+)|(?:/(?:app|tmp|usr|etc|var|home|Users|root|opt)/[^\s'\"]*)"
 )
@@ -53,13 +68,28 @@ def forbid_unknown_query_params(
     *,
     allowed: frozenset[str] = frozenset(),
 ) -> None:
-    """Enforce extra=forbid equivalent on HTTP query parameters."""
-    extra = set(request.query_params.keys()) - set(allowed) - {"session_id"}
+    """Enforce extra=forbid on query parameters while permitting safe GET referral tags."""
+    keys = set(request.query_params.keys())
+    allow_tracking = request.method.upper() in _SAFE_TRACKING_METHODS
+    permitted = (
+        set(allowed)
+        | {"session_id"}
+        | (BENIGN_TRACKING_QUERY_PARAMS if allow_tracking else set())
+    )
+    extra = keys - permitted
     if extra:
         raise HTTPException(
             status_code=422,
             detail=f"Unexpected query parameter(s): {', '.join(sorted(extra))}.",
         )
+    if allow_tracking:
+        for key in keys & BENIGN_TRACKING_QUERY_PARAMS:
+            val = request.query_params.get(key, "")
+            if len(val) > 256 or _CONTROL_CHARS_RE.search(val):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Invalid query parameter value for '{key}'.",
+                )
 
 
 def sanitize_error_message(message: str, *, fallback: str = "Invalid request.") -> str:

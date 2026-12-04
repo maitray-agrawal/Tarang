@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import threading
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.core.security import RUN_ID_REGEX
@@ -34,6 +34,8 @@ from app.services.recovery import RecoveryService
 
 DEV_ALLOWED_ENVS = {"dev", "development", "test"}
 PROD_ENVS = {"prod", "production"}
+BASE_DEV_TS = datetime(2026, 12, 2, 0, 0, 0, tzinfo=timezone.utc)
+NOMINAL_HOP_S = 0.5
 
 
 class DevFrameSource(FrameSource):
@@ -62,7 +64,17 @@ class DevFrameSource(FrameSource):
             )
         self._lock = threading.RLock()
         self._seq = 0
+        self._current_seq = 0
+        self._loop = True
         self._run_id = self.RUN_ID
+
+    def set_loop(self, enabled: bool) -> None:
+        with self._lock:
+            self._loop = bool(enabled)
+
+    def at_end(self) -> bool:
+        with self._lock:
+            return (not self._loop) and self._seq >= 120
 
     @property
     def run_id(self) -> str:
@@ -81,7 +93,10 @@ class DevFrameSource(FrameSource):
         ]
 
     def _build_frame(self, seq: int) -> StreamFrame:
-        ts = datetime.now(timezone.utc)
+        t_start = round(float(seq) * NOMINAL_HOP_S, 4)
+        t_end = round(t_start + 1.0, 4)
+        ts = BASE_DEV_TS + timedelta(seconds=t_start)
+        next_hop = NOMINAL_HOP_S if (self._loop or seq < 119) else None
         modalities = [
             ModalityStatus(
                 modality=Modality.VIBRATION,
@@ -163,6 +178,9 @@ class DevFrameSource(FrameSource):
             },
             ghost=GhostStatus(modality=Modality.VIBRATION, inferred=False, uncertainty=0.07),
             events=events,
+            source_t_start_s=t_start,
+            source_t_end_s=t_end,
+            next_hop_s=next_hop,
         )
 
     def refresh_frame(self, seq: int) -> StreamFrame:
@@ -171,20 +189,26 @@ class DevFrameSource(FrameSource):
 
     def next_frame(self) -> StreamFrame:
         with self._lock:
-            frame = self._build_frame(self._seq)
-            self._seq += 1
-            return frame
+            if (not self._loop) and self._seq >= 120:
+                self._current_seq = 119
+                return self._build_frame(119)
+            cur = self._seq % 120
+            self._current_seq = cur
+            self._seq = ((cur + 1) % 120) if self._loop else (cur + 1)
+            return self._build_frame(cur)
 
     def seek(self, seq: int) -> StreamFrame:
         with self._lock:
             if seq < 0 or seq >= 120:
                 raise ValueError(f"Seek seq={seq} is out of bounds [0, 119].")
-            self._seq = seq
-            return self._build_frame(self._seq)
+            self._current_seq = seq
+            self._seq = ((seq + 1) % 120) if self._loop else min(seq + 1, 120)
+            return self._build_frame(seq)
 
     def reset(self) -> StreamFrame:
         with self._lock:
-            self._seq = 0
+            self._current_seq = 0
+            self._seq = 1
             return self._build_frame(0)
 
 
@@ -198,7 +222,7 @@ class ReplayService:
         health_provider: HealthProvider | None = None,
         fault_service: FaultService | None = None,
         recovery_service: RecoveryService | None = None,
-        base_interval_s: float = 0.05,
+        base_interval_s: float = NOMINAL_HOP_S,
         *,
         session_id: str = "default",
         seed_on_init: bool = True,
@@ -214,7 +238,9 @@ class ReplayService:
         self._base_interval_s = max(0.01, base_interval_s)
         self._session_id = session_id
         self._speed = 1.0
+        self._loop = True
         self._running = True
+        self._state_version = 0
         self._current: StreamFrame | None = None
         self._weight_history: list[dict[str, Any]] = []
 
@@ -244,11 +270,34 @@ class ReplayService:
 
     @property
     def is_running(self) -> bool:
-        return self._running
+        with self._lock:
+            return self._running
+
+    @property
+    def speed(self) -> float:
+        with self._lock:
+            return self._speed
+
+    @property
+    def loop(self) -> bool:
+        with self._lock:
+            return self._loop
+
+    @property
+    def state_version(self) -> int:
+        with self._lock:
+            return self._state_version
 
     @property
     def interval_seconds(self) -> float:
-        return max(0.01, self._base_interval_s / max(0.1, self._speed))
+        with self._lock:
+            cur = self._current
+            hop = (
+                float(cur.next_hop_s)
+                if (cur is not None and cur.next_hop_s is not None)
+                else self._base_interval_s
+            )
+            return max(0.01, hop / max(0.1, self._speed))
 
     def _require_source(self) -> FrameSource:
         if self._source is None:
@@ -338,23 +387,40 @@ class ReplayService:
         )
 
     def _record(self, frame: StreamFrame) -> StreamFrame:
-        self._current = frame
-        weights = {m.modality.value: m.weight for m in frame.modalities}
+        synced = frame.model_copy(
+            update={
+                "replay_speed": self._speed,
+                "replay_paused": not self._running,
+                "replay_loop": self._loop,
+            }
+        )
+        self._current = synced
+        self._state_version += 1
+        weights = {m.modality.value: m.weight for m in synced.modalities}
         self._weight_history.append(
             {
-                "seq": frame.seq,
-                "ts": frame.ts.isoformat(),
+                "seq": synced.seq,
+                "ts": synced.ts.isoformat(),
                 "weights": weights,
             }
         )
         self._weight_history = self._weight_history[-60:]
         if self._repository is not None:
-            self._repository.record_frame(frame, session_id=self._session_id)
-        return frame
+            self._repository.record_frame(synced, session_id=self._session_id)
+        return synced
 
-    def start(self, run_id: str | None = None, speed: float = 1.0) -> StreamFrame:
+    def start(
+        self,
+        run_id: str | None = None,
+        speed: float = 1.0,
+        loop: bool | None = None,
+    ) -> StreamFrame:
         with self._lock:
             source = self._require_source()
+            if loop is not None:
+                self._loop = bool(loop)
+                if hasattr(source, "set_loop"):
+                    source.set_loop(self._loop)
             if run_id is not None:
                 if not RUN_ID_REGEX.fullmatch(run_id):
                     raise ValueError("Invalid run_id format.")
@@ -371,17 +437,64 @@ class ReplayService:
                 frame = self._apply_dev_overlay(frame, advance_recovery=True)
             return self._record(frame)
 
+    def set_speed(self, speed: float) -> dict[str, Any]:
+        """Update playback speed multiplier without resetting replay cursor."""
+        with self._lock:
+            self._require_source()
+            self._speed = max(0.25, min(8.0, float(speed)))
+            if self._current is not None:
+                self._current = self._current.model_copy(update={"replay_speed": self._speed})
+            self._state_version += 1
+            return {
+                "speed": self._speed,
+                "seq": self._current.seq if self._current else 0,
+                "interval_seconds": self.interval_seconds,
+            }
+
+    def set_loop(self, loop: bool) -> dict[str, Any]:
+        """Enable or disable wrap-around looping at the final frame."""
+        with self._lock:
+            source = self._require_source()
+            self._loop = bool(loop)
+            if hasattr(source, "set_loop"):
+                source.set_loop(self._loop)
+            if self._current is not None:
+                next_hop = (
+                    source.next_hop_seconds(self._current.seq)
+                    if isinstance(source, DatasetFrameSource)
+                    else (NOMINAL_HOP_S if (self._loop or self._current.seq < 119) else None)
+                )
+                self._current = self._current.model_copy(
+                    update={"replay_loop": self._loop, "next_hop_s": next_hop}
+                )
+            self._state_version += 1
+            return {
+                "loop": self._loop,
+                "seq": self._current.seq if self._current else 0,
+            }
+
     def pause(self) -> dict[str, Any]:
         with self._lock:
             self._require_source()
             self._running = False
+            if self._current is not None:
+                self._current = self._current.model_copy(update={"replay_paused": True})
+            self._state_version += 1
             return {"paused": True, "seq": self._current.seq if self._current else 0}
 
     def resume(self) -> dict[str, Any]:
         with self._lock:
-            self._require_source()
-            self._running = True
-            return {"paused": False, "seq": self._current.seq if self._current else 0}
+            source = self._require_source()
+            if hasattr(source, "at_end") and source.at_end():
+                self._running = False
+            else:
+                self._running = True
+            if self._current is not None:
+                self._current = self._current.model_copy(
+                    update={"replay_paused": not self._running}
+                )
+            self._state_version += 1
+            return {"paused": not self._running, "seq": self._current.seq if self._current else 0}
 
     def seek(self, seq: int) -> StreamFrame:
         with self._lock:
@@ -394,9 +507,16 @@ class ReplayService:
     def step_frame(self) -> StreamFrame:
         with self._lock:
             source = self._require_source()
+            if hasattr(source, "at_end") and source.at_end() and self._current is not None:
+                self._running = False
+                self._current = self._current.model_copy(update={"replay_paused": True})
+                self._state_version += 1
+                return self._current
             frame = source.next_frame()
             if isinstance(source, DevFrameSource):
                 frame = self._apply_dev_overlay(frame, advance_recovery=True)
+            if hasattr(source, "at_end") and source.at_end():
+                self._running = False
             return self._record(frame)
 
     def refresh_current_frame(self) -> StreamFrame:

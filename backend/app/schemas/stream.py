@@ -43,3 +43,9 @@ class StreamFrame(BaseModel):
     ghost: GhostStatus | None = None
     events: list[SystemEvent] = Field(default_factory=list)
     latency_ms: float | None = Field(default=None, ge=0.0)
+    source_t_start_s: float | None = Field(default=None, ge=0.0)
+    source_t_end_s: float | None = Field(default=None, ge=0.0)
+    next_hop_s: float | None = Field(default=None, ge=0.0)
+    replay_speed: float | None = Field(default=None, ge=0.25, le=8.0)
+    replay_paused: bool | None = None
+    replay_loop: bool | None = None

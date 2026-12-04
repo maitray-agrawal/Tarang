@@ -172,24 +172,51 @@ class DatasetFrameSource(FrameSource):
         else:
             self._active_run_id = ordered_ids[0]
         self._seq = 0
+        self._current_seq = 0
+        self._loop = True
 
     @property
     def run_id(self) -> str:
         with self._lock:
             return self._active_run_id
 
+    def set_loop(self, enabled: bool) -> None:
+        """Enable or disable wrap-around at final run frame."""
+        with self._lock:
+            self._loop = bool(enabled)
+
+    def at_end(self) -> bool:
+        """Return whether non-looping playback has reached and emitted the final frame."""
+        with self._lock:
+            n = len(self._runs[self._active_run_id])
+            return (not self._loop) and self._seq >= n
+
+    def next_hop_seconds(self, seq: int) -> float | None:
+        """Return actual recorded timestamp delta (seconds) from `seq` to the next window."""
+        with self._lock:
+            run_records = self._runs[self._active_run_id]
+            n = len(run_records)
+            if n <= 1:
+                return 0.5 if self._loop else None
+            idx = max(0, min(seq, n - 1))
+            if idx + 1 < n:
+                cur_t = float(run_records[idx]["sig"]["t_start_s"])
+                nxt_t = float(run_records[idx + 1]["sig"]["t_start_s"])
+                return round(max(0.05, nxt_t - cur_t), 4)
+            return 0.5 if self._loop else None
+
     def current_window_bounds(self) -> tuple[float, float]:
         """Return (t_start_s, t_end_s) for the current frame cursor."""
         with self._lock:
             run_records = self._runs[self._active_run_id]
-            rec = run_records[self._seq % len(run_records)]
+            rec = run_records[self._current_seq % len(run_records)]
             return float(rec["sig"]["t_start_s"]), float(rec["sig"]["t_end_s"])
 
     def current_window_meta(self) -> dict[str, Any]:
         """Return availability metadata for the current frame cursor."""
         with self._lock:
             run_records = self._runs[self._active_run_id]
-            rec = run_records[self._seq % len(run_records)]
+            rec = run_records[self._current_seq % len(run_records)]
             feat = rec["features"]
             sig = rec["sig"]
         return {
@@ -205,7 +232,7 @@ class DatasetFrameSource(FrameSource):
         with self._lock:
             active_run_id = self._active_run_id
             run_records = self._runs[active_run_id]
-            rec = run_records[self._seq % len(run_records)]
+            rec = run_records[self._current_seq % len(run_records)]
         sig = rec["sig"]
         feat = rec["features"]
         t_start = float(sig["t_start_s"])
@@ -275,6 +302,8 @@ class DatasetFrameSource(FrameSource):
             "dataset16" if "dataset16" in self._runs else str(self._run_catalog[0]["run_id"])
         )
         clone._seq = 0
+        clone._current_seq = 0
+        clone._loop = True
         return clone
 
     def select_run(self, run_id: str) -> None:
@@ -286,6 +315,7 @@ class DatasetFrameSource(FrameSource):
                 raise KeyError("Requested run_id was not found.")
             self._active_run_id = run_id
             self._seq = 0
+            self._current_seq = 0
 
     def _build_frame(self, seq: int, *, advance_recovery: bool = True) -> StreamFrame:
         with self._lock:
@@ -451,6 +481,9 @@ class DatasetFrameSource(FrameSource):
             ghost=None,
             events=events,
             latency_ms=inference.latency_ms,
+            source_t_start_s=t_start,
+            source_t_end_s=t_end,
+            next_hop_s=self.next_hop_seconds(idx),
         )
 
     def refresh_frame(self, seq: int) -> StreamFrame:
@@ -460,19 +493,27 @@ class DatasetFrameSource(FrameSource):
 
     def next_frame(self) -> StreamFrame:
         with self._lock:
-            frame = self._build_frame(self._seq, advance_recovery=True)
-            self._seq = (self._seq + 1) % len(self._runs[self._active_run_id])
-            return frame
+            n = len(self._runs[self._active_run_id])
+            if (not self._loop) and self._seq >= n:
+                self._current_seq = n - 1
+                return self.refresh_frame(n - 1)
+            cur = self._seq % n
+            self._current_seq = cur
+            self._seq = ((cur + 1) % n) if self._loop else (cur + 1)
+            return self._build_frame(cur, advance_recovery=True)
 
     def seek(self, seq: int) -> StreamFrame:
         with self._lock:
             n = len(self._runs[self._active_run_id])
             if seq < 0 or seq >= n:
                 raise ValueError(f"Seek seq={seq} is out of bounds [0, {n - 1}].")
-            self._seq = seq
-            return self._build_frame(self._seq, advance_recovery=True)
+            self._current_seq = seq
+            self._seq = ((seq + 1) % n) if self._loop else min(seq + 1, n)
+            return self._build_frame(seq, advance_recovery=True)
 
     def reset(self) -> StreamFrame:
         with self._lock:
-            self._seq = 0
+            n = len(self._runs[self._active_run_id])
+            self._current_seq = 0
+            self._seq = (1 % n) if self._loop else min(1, n)
             return self._build_frame(0, advance_recovery=True)

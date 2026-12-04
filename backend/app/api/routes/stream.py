@@ -52,9 +52,32 @@ async def stream_frames(websocket: WebSocket) -> None:
                 logger.warning("Dropped WS frame for slow client ip=%s", client_ip)
 
         await _send_drop_on_slow(initial.model_dump_json())
+        last_sent_version = replay.state_version
+        last_emit_mono = time.monotonic()
 
         while True:
-            wait_s = replay.interval_seconds if replay.is_running else min(0.25, idle_timeout_s)
+            cur_ver = replay.state_version
+            if cur_ver != last_sent_version:
+                cur_frame = replay.current_frame()
+                last_sent_version = replay.state_version
+                await _send_drop_on_slow(cur_frame.model_dump_json())
+                last_emit_mono = time.monotonic()
+
+            if replay.is_running:
+                target_wait = replay.interval_seconds
+                remaining = target_wait - (time.monotonic() - last_emit_mono)
+                if remaining <= 0.0:
+                    prev_seq = replay.current_frame().seq
+                    frame = replay.step_frame()
+                    last_sent_version = replay.state_version
+                    last_emit_mono = time.monotonic()
+                    if frame.seq != prev_seq or not replay.is_running:
+                        await _send_drop_on_slow(frame.model_dump_json())
+                    continue
+                wait_s = max(0.005, min(remaining, 0.05))
+            else:
+                wait_s = min(0.25, idle_timeout_s)
+
             try:
                 msg = await asyncio.wait_for(websocket.receive(), timeout=wait_s)
                 if msg.get("type") == "websocket.disconnect":
@@ -81,10 +104,6 @@ async def stream_frames(websocket: WebSocket) -> None:
             if time.monotonic() - last_activity > idle_timeout_s and not replay.is_running:
                 await websocket.close(code=1000, reason="WebSocket idle timeout reached.")
                 return
-
-            if replay.is_running:
-                frame = replay.step_frame()
-                await _send_drop_on_slow(frame.model_dump_json())
     except WebSocketDisconnect:
         logger.info("WebSocket client disconnected from /ws/stream")
     finally:
