@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,13 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
+
+try:
+    from threadpoolctl import threadpool_limits
+except ImportError:  # pragma: no cover
+
+    def threadpool_limits(*_args: Any, **_kwargs: Any) -> Any:
+        return nullcontext()
 
 from app.schemas import (
     Availability,
@@ -580,7 +588,10 @@ class SignalDNAModel:
     ) -> tuple[np.ndarray, np.ndarray, list[str]]:
         """Return (raw_p_none, probs_matrix, class_names) from a modality's classifier."""
         clf = self.clf_by_mod[modality]
-        probs = clf.predict_proba(X_mod)
+        if hasattr(clf, "n_jobs"):
+            clf.n_jobs = 1
+        with threadpool_limits(limits=1):
+            probs = clf.predict_proba(X_mod)
         cls_list = [str(c) for c in clf.classes_]
         if FailureType.NONE.value in cls_list:
             p_none = probs[:, cls_list.index(FailureType.NONE.value)]
@@ -685,10 +696,13 @@ class SignalDNAModel:
 
     @classmethod
     def load(cls, path: Path) -> SignalDNAModel:
-        """Load persisted SignalDNAModel artifact."""
+        """Load persisted SignalDNAModel artifact and enforce single-thread inference."""
         obj = joblib.load(path)
         if not isinstance(obj, cls):
             raise TypeError(f"Expected SignalDNAModel in {path}, got {type(obj)}")
+        for clf in obj.clf_by_mod.values():
+            if hasattr(clf, "n_jobs"):
+                clf.n_jobs = 1
         return obj
 
 
