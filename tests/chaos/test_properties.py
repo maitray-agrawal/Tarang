@@ -181,7 +181,7 @@ def test_property_replay_never_emits_frames_out_of_order() -> None:
     prev = dev.next_frame().seq
     for _ in range(150):
         cur = dev.next_frame().seq
-        assert cur == prev + 1
+        assert cur == (prev + 1) % 120
         prev = cur
 
     ds = DatasetFrameSource()
