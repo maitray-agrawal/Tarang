@@ -65,16 +65,21 @@ async def stream_frames(websocket: WebSocket) -> None:
 
             if replay.is_running:
                 target_wait = replay.interval_seconds
-                remaining = target_wait - (time.monotonic() - last_emit_mono)
+                now_mono = time.monotonic()
+                remaining = target_wait - (now_mono - last_emit_mono)
                 if remaining <= 0.0:
+                    scheduled_mono = last_emit_mono + target_wait
                     prev_seq = replay.current_frame().seq
                     frame = replay.step_frame()
                     last_sent_version = replay.state_version
-                    last_emit_mono = time.monotonic()
+                    after_mono = time.monotonic()
+                    last_emit_mono = max(
+                        scheduled_mono, after_mono - min(0.08, target_wait * 0.2)
+                    )
                     if frame.seq != prev_seq or not replay.is_running:
                         await _send_drop_on_slow(frame.model_dump_json())
                     continue
-                wait_s = max(0.005, min(remaining, 0.05))
+                wait_s = max(0.005, min(remaining, 0.025))
             else:
                 wait_s = min(0.25, idle_timeout_s)
 

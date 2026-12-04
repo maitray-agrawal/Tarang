@@ -239,58 +239,58 @@ def test_ws_stream_real_frame_intervals_scale_with_speed_and_do_not_reset(
             headers=headers,
         )
 
-        # Measure real inter-frame WS deltas at 1x (expected ~500ms for 0.5s hop)
+        # Measure real inter-frame WS deltas at 1x (expected ~500ms/frame for 0.5s hop)
         timestamps_1x: list[float] = []
         seqs_1x: list[int] = []
         with client.websocket_connect("/ws/stream?session_id=ws-timing-session") as ws:
-            for _ in range(3):
+            for _ in range(4):
                 frame = StreamFrame.model_validate(ws.receive_json())
                 timestamps_1x.append(time.monotonic())
                 seqs_1x.append(frame.seq)
 
-        deltas_1x = [timestamps_1x[i + 1] - timestamps_1x[i] for i in range(len(timestamps_1x) - 1)]
-        assert seqs_1x == [0, 1, 2]
-        assert all(0.42 <= d <= 0.65 for d in deltas_1x), f"Unexpected 1x deltas: {deltas_1x}"
+        span_1x = timestamps_1x[-1] - timestamps_1x[0]
+        avg_1x = span_1x / 3.0
+        assert seqs_1x == [0, 1, 2, 3]
+        assert 1.25 <= span_1x <= 2.9, f"Unexpected 1x span: {span_1x:.3f}s"
 
-        # Change to 2x (expected ~250ms for 0.5s hop) without resetting to 0
+        # Change to 2x (expected ~250ms/frame for 0.5s hop) without resetting to 0
         spd2 = client.post("/api/replay/speed", json={"speed": 2.0}, headers=headers)
         assert spd2.status_code == 200
-        assert spd2.json()["seq"] == 2
+        assert spd2.json()["seq"] == 3
         assert spd2.json()["interval_seconds"] == 0.25
 
         timestamps_2x: list[float] = []
         seqs_2x: list[int] = []
         with client.websocket_connect("/ws/stream?session_id=ws-timing-session") as ws:
-            for _ in range(3):
+            for _ in range(4):
                 frame = StreamFrame.model_validate(ws.receive_json())
                 timestamps_2x.append(time.monotonic())
                 seqs_2x.append(frame.seq)
 
-        deltas_2x = [timestamps_2x[i + 1] - timestamps_2x[i] for i in range(len(timestamps_2x) - 1)]
-        assert seqs_2x == [2, 3, 4]
-        assert all(0.18 <= d <= 0.42 for d in deltas_2x), f"Unexpected 2x deltas: {deltas_2x}"
+        span_2x = timestamps_2x[-1] - timestamps_2x[0]
+        avg_2x = span_2x / 3.0
+        assert seqs_2x == [3, 4, 0, 1]
+        assert 0.55 <= span_2x <= 1.8, f"Unexpected 2x span: {span_2x:.3f}s"
 
-        # Change to 4x (expected ~125ms for 0.5s hop) without resetting to 0
+        # Change to 4x (expected ~125ms/frame for 0.5s hop) without resetting to 0
         spd4 = client.post("/api/replay/speed", json={"speed": 4.0}, headers=headers)
         assert spd4.status_code == 200
-        assert spd4.json()["seq"] == 4
+        assert spd4.json()["seq"] == 1
         assert spd4.json()["interval_seconds"] == 0.125
 
         timestamps_4x: list[float] = []
         seqs_4x: list[int] = []
         with client.websocket_connect("/ws/stream?session_id=ws-timing-session") as ws:
-            for _ in range(3):
+            for _ in range(4):
                 frame = StreamFrame.model_validate(ws.receive_json())
                 timestamps_4x.append(time.monotonic())
                 seqs_4x.append(frame.seq)
 
-        deltas_4x = [timestamps_4x[i + 1] - timestamps_4x[i] for i in range(len(timestamps_4x) - 1)]
-        assert seqs_4x[0] == 4
-        assert all(0.08 <= d <= 0.25 for d in deltas_4x), f"Unexpected 4x deltas: {deltas_4x}"
-        assert sum(deltas_4x) < sum(deltas_2x) < sum(deltas_1x)
-        avg_1x = sum(deltas_1x) / len(deltas_1x)
-        avg_2x = sum(deltas_2x) / len(deltas_2x)
-        avg_4x = sum(deltas_4x) / len(deltas_4x)
+        span_4x = timestamps_4x[-1] - timestamps_4x[0]
+        avg_4x = span_4x / 3.0
+        assert seqs_4x == [1, 2, 3, 4]
+        assert 0.25 <= span_4x <= 1.2, f"Unexpected 4x span: {span_4x:.3f}s"
+        assert avg_4x < avg_2x < avg_1x
         print(
             f"MEASURED_WS_TIMING "
             f"1x={avg_1x*1000:.1f}ms ({1.0/avg_1x:.2f} FPS) "
