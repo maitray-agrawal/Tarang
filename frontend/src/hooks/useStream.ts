@@ -12,6 +12,7 @@ import {
   type ReplayRunSummary,
 } from '../api/client'
 import type {
+  ExperimentResult,
   HealthResponse,
   MachineInfo,
   ModalityStatus,
@@ -23,12 +24,33 @@ import type { CommandScenario } from '../fixtures/syntheticDev'
 
 export type StreamFrameWithMeta = StreamFrame & {
   synthetic_dev?: boolean
+  recording?: boolean
+}
+
+export type StoryStage = 'normal' | 'acoustic_noise' | 'abstain_second_fault' | 'recovery'
+
+export interface RecordedDemoFrame extends StreamFrame {
+  recording?: boolean
+  story_stage?: StoryStage
+  recovery_status?: RecoveryStatusItem[]
+}
+
+export interface RecordedDemoBundle {
+  recording: boolean
+  label: string
+  recorded_at: string
+  run_id: string
+  machines: MachineInfo[]
+  runs: ReplayRunSummary[]
+  experiments: ExperimentResult[]
+  frames: RecordedDemoFrame[]
 }
 
 export type StreamConnectionMode =
   | 'loading'
   | 'ws_connected'
   | 'polling_fallback'
+  | 'offline_recording'
   | 'disconnected'
   | 'empty'
 
@@ -41,6 +63,8 @@ export interface UseStreamOptions {
   initialError?: string | null
   disableNetworkEffects?: boolean
 }
+
+const BACKEND_UNREACHABLE_TIMEOUT_MS = 10_000
 
 export function useStream({
   initialFrame,
@@ -56,6 +80,10 @@ export function useStream({
     import.meta.env.VITE_USE_FIXTURES === '1'
   const [connectionMode, setConnectionMode] = useState<StreamConnectionMode>(initialMode)
   const [isSyntheticDev, setIsSyntheticDev] = useState<boolean>(initialSynthetic)
+  const [isOfflineRecording, setIsOfflineRecording] = useState<boolean>(
+    initialMode === 'offline_recording',
+  )
+  const [offlineExperiments, setOfflineExperiments] = useState<ExperimentResult[]>([])
   const [dataOrigin, setDataOrigin] = useState<StreamFrame['data_origin'] | 'synthetic_dev'>(
     initialSynthetic && fixtureEnabled
       ? 'synthetic_dev'
@@ -88,8 +116,16 @@ export function useStream({
 
   const currentFrameRef = useRef<StreamFrame | null>(currentFrame)
   const recoverySupportedRef = useRef<boolean>(true)
+  const recoveryNonHealthyRef = useRef<boolean>(false)
   const pausedGuardRef = useRef<boolean>(false)
+  const speedRef = useRef<number>(1)
+  const loopRef = useRef<boolean>(true)
   const frameArrivalsRef = useRef<Array<{ seq: number; tMs: number }>>([])
+  const offlineFramesRef = useRef<RecordedDemoFrame[]>([])
+  const offlineIdxRef = useRef<number>(0)
+  const offlineTimerRef = useRef<number | null>(null)
+  const scheduleNextOfflineRef = useRef<() => void>(() => {})
+
   useEffect(() => {
     currentFrameRef.current = currentFrame
   }, [currentFrame])
@@ -97,14 +133,6 @@ export function useStream({
   const resetFpsWindow = useCallback(() => {
     frameArrivalsRef.current = []
     setMeasuredFps(0)
-  }, [])
-
-  const setPausedGuard = useCallback((paused: boolean) => {
-    pausedGuardRef.current = paused
-    if (paused) {
-      frameArrivalsRef.current = []
-      setMeasuredFps(0)
-    }
   }, [])
 
   const recordFrameArrival = useCallback((seq: number, isPausedFrame: boolean) => {
@@ -117,7 +145,6 @@ export function useStream({
     const prev = history[history.length - 1]
     if (prev && prev.seq === seq) return
     if (prev && seq < prev.seq) {
-      // Reset measurement window across loop wrap / seek backwards so jump does not skew FPS.
       frameArrivalsRef.current = [{ seq, tMs: now }]
       setMeasuredFps(0)
       return
@@ -131,6 +158,127 @@ export function useStream({
       }
     }
   }, [])
+
+  const clearOfflineTimer = useCallback(() => {
+    if (offlineTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(offlineTimerRef.current)
+      offlineTimerRef.current = null
+    }
+  }, [])
+
+  const emitOfflineIndex = useCallback(
+    (idx: number) => {
+      const list = offlineFramesRef.current
+      if (list.length === 0) return
+      const bounded = Math.max(0, Math.min(list.length - 1, idx))
+      offlineIdxRef.current = bounded
+      const raw = list[bounded]
+      const atFinalNoLoop = !loopRef.current && bounded >= list.length - 1
+      const frame: RecordedDemoFrame = {
+        ...raw,
+        seq: bounded,
+        recording: true,
+        data_origin: 'replay',
+        source: 'replay',
+        replay_speed: speedRef.current,
+        replay_paused: pausedGuardRef.current || atFinalNoLoop,
+        replay_loop: loopRef.current,
+      }
+      recordFrameArrival(bounded, Boolean(frame.replay_paused))
+      setCurrentFrame(frame)
+      setFrameHistory((h) => {
+        const last = h[h.length - 1]
+        if (last && last.seq === frame.seq) {
+          return [...h.slice(0, -1), frame]
+        }
+        return [...h.slice(-29), frame]
+      })
+      if (frame.events?.length) setEvents(frame.events)
+      if (Array.isArray(raw.recovery_status)) {
+        setRecoveryStatus(raw.recovery_status)
+      }
+    },
+    [recordFrameArrival],
+  )
+
+  const scheduleNextOfflineTick = useCallback(() => {
+    clearOfflineTimer()
+    if (typeof window === 'undefined' || pausedGuardRef.current) return
+    const list = offlineFramesRef.current
+    if (list.length === 0) return
+    const curIdx = offlineIdxRef.current
+    if (!loopRef.current && curIdx >= list.length - 1) return
+
+    const curFrame = list[curIdx]
+    const hopS =
+      typeof curFrame?.next_hop_s === 'number' && curFrame.next_hop_s > 0
+        ? Math.min(curFrame.next_hop_s, 1.5)
+        : 0.5
+    const waitMs = Math.max(60, Math.round((hopS / Math.max(0.25, speedRef.current)) * 1000))
+    offlineTimerRef.current = window.setTimeout(() => {
+      if (pausedGuardRef.current || offlineFramesRef.current.length === 0) return
+      const cur = offlineIdxRef.current
+      const len = offlineFramesRef.current.length
+      if (!loopRef.current && cur >= len - 1) {
+        emitOfflineIndex(len - 1)
+        return
+      }
+      const next = (cur + 1) % len
+      emitOfflineIndex(next)
+      scheduleNextOfflineRef.current()
+    }, waitMs)
+  }, [clearOfflineTimer, emitOfflineIndex])
+
+  useEffect(() => {
+    scheduleNextOfflineRef.current = scheduleNextOfflineTick
+  }, [scheduleNextOfflineTick])
+
+  const setPausedGuard = useCallback(
+    (paused: boolean) => {
+      pausedGuardRef.current = paused
+      if (paused) {
+        frameArrivalsRef.current = []
+        setMeasuredFps(0)
+        clearOfflineTimer()
+      } else if (offlineFramesRef.current.length > 0 && isOfflineRecording) {
+        scheduleNextOfflineTick()
+      }
+    },
+    [clearOfflineTimer, isOfflineRecording, scheduleNextOfflineTick],
+  )
+
+  const setOfflinePlaybackParams = useCallback(
+    (nextSpeed: number, nextLoop: boolean) => {
+      speedRef.current = nextSpeed
+      loopRef.current = nextLoop
+      if (isOfflineRecording && !pausedGuardRef.current) {
+        scheduleNextOfflineTick()
+      }
+    },
+    [isOfflineRecording, scheduleNextOfflineTick],
+  )
+
+  const jumpToOfflineStage = useCallback(
+    (stage: StoryStage) => {
+      const list = offlineFramesRef.current
+      if (list.length === 0) return
+      const idx = list.findIndex((f) => f.story_stage === stage)
+      const targetIdx = idx >= 0 ? idx : 0
+      emitOfflineIndex(targetIdx)
+      if (!pausedGuardRef.current) scheduleNextOfflineTick()
+    },
+    [emitOfflineIndex, scheduleNextOfflineTick],
+  )
+
+  const seekOfflineSeq = useCallback(
+    (seq: number) => {
+      const list = offlineFramesRef.current
+      if (list.length === 0) return
+      emitOfflineIndex(seq)
+      if (!pausedGuardRef.current) scheduleNextOfflineTick()
+    },
+    [emitOfflineIndex, scheduleNextOfflineTick],
+  )
 
   const loadFallbackScenario = useCallback(
     (scenario: CommandScenario, reason: string) => {
@@ -152,6 +300,7 @@ export function useStream({
                 data_origin: 'replay' as const,
                 trust: { ...f.trust, data_origin: 'replay' as const },
               }))
+          setIsOfflineRecording(false)
           setIsSyntheticDev(true)
           setDataOrigin(fixtureFlag ? 'synthetic_dev' : 'replay')
           setConnectionMode('disconnected')
@@ -166,12 +315,61 @@ export function useStream({
         })
         return
       }
+      setIsOfflineRecording(false)
       setIsSyntheticDev(false)
       setConnectionMode('disconnected')
       setApiError(reason)
       setCurrentFrame(null)
     },
     [],
+  )
+
+  const loadOfflineRecording = useCallback(
+    async (reason: string): Promise<boolean> => {
+      try {
+        const res = await fetch('/demo-recording.json')
+        if (!res.ok) return false
+        const bundle = (await res.json()) as RecordedDemoBundle
+        if (
+          !bundle ||
+          bundle.recording !== true ||
+          !Array.isArray(bundle.frames) ||
+          bundle.frames.length === 0
+        ) {
+          return false
+        }
+        offlineFramesRef.current = bundle.frames
+        offlineIdxRef.current = 0
+        setIsWakingUp(false)
+        setIsSyntheticDev(false)
+        setIsOfflineRecording(true)
+        setConnectionMode('offline_recording')
+        setDataOrigin('replay')
+        setApiError(reason)
+        if (Array.isArray(bundle.machines) && bundle.machines.length > 0) {
+          setMachines(bundle.machines)
+        }
+        if (Array.isArray(bundle.runs) && bundle.runs.length > 0) {
+          setRuns(
+            bundle.runs.map((r) =>
+              r.run_id === bundle.run_id
+                ? { ...r, window_count: bundle.frames.length }
+                : r,
+            ),
+          )
+        }
+        if (Array.isArray(bundle.experiments)) {
+          setOfflineExperiments(bundle.experiments)
+        }
+        setSelectedRunId(bundle.run_id || bundle.frames[0].run_id)
+        emitOfflineIndex(0)
+        scheduleNextOfflineTick()
+        return true
+      } catch {
+        return false
+      }
+    },
+    [emitOfflineIndex, scheduleNextOfflineTick],
   )
 
   const setSyntheticScenario = useCallback(
@@ -231,6 +429,7 @@ export function useStream({
         return
       }
       setIsSyntheticDev(false)
+      setIsOfflineRecording(false)
       setDataOrigin(atomicFrame.data_origin)
       setApiError(null)
       setCurrentFrame(atomicFrame)
@@ -269,6 +468,7 @@ export function useStream({
       events: safeEvents,
     }
     setIsSyntheticDev(false)
+    setIsOfflineRecording(false)
     setDataOrigin(trust.data_origin)
     setApiError(null)
     setCurrentFrame(synthesizedFromApi)
@@ -284,6 +484,9 @@ export function useStream({
   }, [selectedRunId])
 
   const refreshTelemetry = useCallback(async (): Promise<ModalityStatus[] | null> => {
+    if (isOfflineRecording) {
+      return currentFrameRef.current?.modalities ?? null
+    }
     try {
       const atomicFrame = await getReplayCurrent().catch(() => null)
       if (
@@ -349,7 +552,7 @@ export function useStream({
     } catch {
       return null
     }
-  }, [])
+  }, [isOfflineRecording])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -372,6 +575,8 @@ export function useStream({
     let pollTimer: number | null = null
     let reconnectTimer: number | null = null
     let wakeUpTimer: number | null = null
+    let offlineDeadlineTimer: number | null = null
+    let retryProbeTimer: number | null = null
     let reconnectDelayMs = 2000
 
     const clearTimers = () => {
@@ -391,6 +596,24 @@ export function useStream({
         window.clearTimeout(wakeUpTimer)
         wakeUpTimer = null
       }
+      if (offlineDeadlineTimer !== null) {
+        window.clearTimeout(offlineDeadlineTimer)
+        offlineDeadlineTimer = null
+      }
+      if (retryProbeTimer !== null) {
+        window.clearTimeout(retryProbeTimer)
+        retryProbeTimer = null
+      }
+      clearOfflineTimer()
+    }
+
+    const activateOfflineFallback = async (reason: string) => {
+      if (disposed) return
+      clearTimers()
+      const loaded = await loadOfflineRecording(reason)
+      if (!loaded && !disposed) {
+        loadFallbackScenario(syntheticScenario, reason)
+      }
     }
 
     const startPollingFallback = (reason?: string) => {
@@ -407,7 +630,7 @@ export function useStream({
           if (!disposed) {
             const msg =
               err instanceof Error ? err.message : 'Backend telemetry polling failed'
-            loadFallbackScenario(syntheticScenario, msg)
+            void activateOfflineFallback(msg)
           }
         }
       }
@@ -441,6 +664,7 @@ export function useStream({
         }
         setConnectionMode('ws_connected')
         setIsSyntheticDev(false)
+        setIsOfflineRecording(false)
         setApiError(null)
         pingTimer = window.setInterval(() => {
           if (ws && ws.readyState === WebSocket.OPEN) {
@@ -455,12 +679,12 @@ export function useStream({
           const frame = JSON.parse(String(event.data)) as StreamFrame
           if (!frame || !frame.trust || !Array.isArray(frame.modalities)) return
           const prev = currentFrameRef.current
-          // Ignore delayed in-flight WS ticks while paused unless seq matches frozen frame.
           if (pausedGuardRef.current && prev && frame.seq !== prev.seq) {
             return
           }
           recordFrameArrival(frame.seq, Boolean(frame.replay_paused))
           setIsSyntheticDev(false)
+          setIsOfflineRecording(false)
           setDataOrigin(frame.data_origin)
           setApiError(null)
           setConnectionMode('ws_connected')
@@ -474,6 +698,26 @@ export function useStream({
             return [...h.slice(-29), frame]
           })
           if (frame.events?.length) setEvents(frame.events)
+          const hasNonHealthy = frame.modalities.some(
+            (m) =>
+              m.modality !== 'mtconnect' &&
+              (m.recovery_phase === 'probation' ||
+                m.recovery_phase === 'restoring' ||
+                m.recovery_phase === 'failed'),
+          )
+          if (
+            recoverySupportedRef.current &&
+            (hasNonHealthy || recoveryNonHealthyRef.current)
+          ) {
+            recoveryNonHealthyRef.current = hasNonHealthy
+            void getRecoveryStatus()
+              .then((rec) => {
+                if (!disposed && Array.isArray(rec)) setRecoveryStatus(rec)
+              })
+              .catch(() => {
+                recoverySupportedRef.current = false
+              })
+          }
         } catch {
           // Ignore malformed WS payloads safely
         }
@@ -501,72 +745,88 @@ export function useStream({
     }
 
     const bootstrap = async () => {
+      setConnectionMode('loading')
+      setIsOfflineRecording(false)
+      offlineFramesRef.current = []
+      const startedAt = Date.now()
+
       wakeUpTimer = window.setTimeout(() => {
         if (!disposed) setIsWakingUp(true)
       }, 1800)
 
-      if ((import.meta.env.DEV || import.meta.env.VITE_USE_FIXTURES === '1') && import.meta.env.VITE_USE_FIXTURES === '1') {
+      offlineDeadlineTimer = window.setTimeout(() => {
+        if (!disposed) {
+          void activateOfflineFallback(
+            'Backend unreachable after 10 s — replaying Recorded demo session (offline).',
+          )
+        }
+      }, BACKEND_UNREACHABLE_TIMEOUT_MS)
+
+      const probeBackend = async (): Promise<void> => {
+        if (disposed) return
         try {
-          const healthRes = await getHealth()
-          if (disposed) return
-          setHealth(healthRes)
-        } catch (err) {
+          const [healthRes, machineList, runList] = await Promise.all([
+            getHealth(),
+            getMachines().catch(() => [] as MachineInfo[]),
+            getRuns().catch(() => [] as ReplayRunSummary[]),
+          ])
           if (disposed) return
           if (wakeUpTimer !== null) {
             window.clearTimeout(wakeUpTimer)
             wakeUpTimer = null
           }
+          if (offlineDeadlineTimer !== null) {
+            window.clearTimeout(offlineDeadlineTimer)
+            offlineDeadlineTimer = null
+          }
           setIsWakingUp(false)
-          const msg =
-            err instanceof Error
-              ? err.message
-              : 'VITE_USE_FIXTURES=1 active (API unavailable)'
-          loadFallbackScenario(syntheticScenario, msg)
-          return
+          setIsOfflineRecording(false)
+          setHealth(healthRes)
+          setMachines(machineList)
+          setRuns(runList)
+          if (runList.length > 0) {
+            const preferredRun =
+              runList.find((r) => r.run_id === 'dataset16') ?? runList[0]
+            setSelectedRunId((cur) => cur || preferredRun.run_id)
+          } else {
+            try {
+              await pollSnapshot()
+            } catch {
+              setConnectionMode('empty')
+              setCurrentFrame(null)
+              return
+            }
+          }
+          openWebSocket()
+        } catch (err) {
+          if (disposed) return
+          const elapsed = Date.now() - startedAt
+          if (elapsed + 2000 < BACKEND_UNREACHABLE_TIMEOUT_MS && !fixtureEnabled) {
+            retryProbeTimer = window.setTimeout(() => {
+              void probeBackend()
+            }, 2500)
+            return
+          }
+          if (fixtureEnabled) {
+            if (wakeUpTimer !== null) {
+              window.clearTimeout(wakeUpTimer)
+              wakeUpTimer = null
+            }
+            if (offlineDeadlineTimer !== null) {
+              window.clearTimeout(offlineDeadlineTimer)
+              offlineDeadlineTimer = null
+            }
+            setIsWakingUp(false)
+            const msg =
+              err instanceof Error
+                ? err.message
+                : 'VITE_USE_FIXTURES=1 active (API unavailable)'
+            loadFallbackScenario(syntheticScenario, msg)
+          }
         }
       }
 
-      setConnectionMode('loading')
-      try {
-        const [healthRes, machineList, runList] = await Promise.all([
-          getHealth(),
-          getMachines().catch(() => [] as MachineInfo[]),
-          getRuns().catch(() => [] as ReplayRunSummary[]),
-        ])
-        if (disposed) return
-        if (wakeUpTimer !== null) {
-          window.clearTimeout(wakeUpTimer)
-          wakeUpTimer = null
-        }
-        setIsWakingUp(false)
-        setHealth(healthRes)
-        setMachines(machineList)
-        setRuns(runList)
-        if (runList.length > 0) {
-          const preferredRun =
-            runList.find((r) => r.run_id === 'dataset16') ?? runList[0]
-          setSelectedRunId((cur) => cur || preferredRun.run_id)
-        } else {
-          try {
-            await pollSnapshot()
-          } catch {
-            setConnectionMode('empty')
-            setCurrentFrame(null)
-            return
-          }
-        }
-        openWebSocket()
-      } catch (err) {
-        if (disposed) return
-        if (wakeUpTimer !== null) {
-          window.clearTimeout(wakeUpTimer)
-          wakeUpTimer = null
-        }
-        setIsWakingUp(false)
-        const msg =
-          err instanceof Error ? err.message : 'Unable to reach TARANG backend API'
-        loadFallbackScenario(syntheticScenario, msg)
-      }
+      void probeBackend()
     }
 
     void bootstrap()
@@ -586,8 +846,10 @@ export function useStream({
   }, [connectAttempt, disableNetworkEffects])
 
   const retryConnection = useCallback(() => {
+    clearOfflineTimer()
+    setIsOfflineRecording(false)
     setConnectAttempt((n) => n + 1)
-  }, [])
+  }, [clearOfflineTimer])
 
   return {
     connectionMode,
@@ -597,6 +859,8 @@ export function useStream({
     wsReconnectAttempt,
     measuredFps,
     isSyntheticDev,
+    isOfflineRecording,
+    offlineExperiments,
     dataOrigin,
     apiError,
     health,
@@ -615,5 +879,8 @@ export function useStream({
     retryConnection,
     setPausedGuard,
     resetFpsWindow,
+    setOfflinePlaybackParams,
+    jumpToOfflineStage,
+    seekOfflineSeq,
   }
 }

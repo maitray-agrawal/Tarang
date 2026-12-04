@@ -32,6 +32,7 @@ export function Layout({ children }: { children: ReactNode }) {
     isBrowserOnline,
     wsReconnectAttempt,
     isSyntheticDev,
+    isOfflineRecording,
     isMobileReadOnly,
     dataOrigin,
     apiError,
@@ -103,6 +104,11 @@ export function Layout({ children }: { children: ReactNode }) {
       case 'polling_fallback':
         return {
           text: 'Polling Fallback (2s)',
+          cls: 'bg-[#FFF7ED] text-[#9A3412] border-[#F5921E]/40',
+        }
+      case 'offline_recording':
+        return {
+          text: 'Recorded demo session (offline)',
           cls: 'bg-[#FFF7ED] text-[#9A3412] border-[#F5921E]/40',
         }
       case 'disconnected':
@@ -273,7 +279,11 @@ export function Layout({ children }: { children: ReactNode }) {
               ))}
             </select>
 
-            <SourceBadge dataOrigin={resolvedOrigin} syntheticDev={badgeSyntheticDev} />
+            <SourceBadge
+              dataOrigin={resolvedOrigin}
+              syntheticDev={badgeSyntheticDev}
+              offlineRecording={isOfflineRecording}
+            />
             <span className="sr-only">{legacyStreamLabel}</span>
 
             <select
@@ -319,12 +329,18 @@ export function Layout({ children }: { children: ReactNode }) {
 
             <button
               type="button"
-              aria-label={`Notifications (${alertCount} warnings or errors)`}
+              title={`Notifications (${alertCount} warnings or errors)`}
               className="relative w-8 h-8 rounded-lg border border-[#E6E9EC] bg-white hover:bg-[#F8FAFC] flex items-center justify-center text-[#475569]"
             >
               <BellIcon className="w-4 h-4" />
+              <span className="sr-only">
+                Notifications ({alertCount} warnings or errors)
+              </span>
               {alertCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B91C1C] text-white text-[10px] font-mono font-bold flex items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B91C1C] text-white text-[10px] font-mono font-bold flex items-center justify-center"
+                >
                   {alertCount}
                 </span>
               )}
@@ -404,11 +420,15 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {/* Transport / Polling / WebSocket Reconnect / synthetic_dev Notice Strip */}
-        {(connectionMode === 'polling_fallback' || isSyntheticDev || apiError) && (
+        {/* Transport / Polling / WebSocket Reconnect / Offline Recording / synthetic_dev Notice Strip */}
+        {(connectionMode === 'polling_fallback' ||
+          connectionMode === 'offline_recording' ||
+          isSyntheticDev ||
+          apiError) && (
           <div className="px-4 md:px-6 pt-3">
             <div
               role="status"
+              data-testid={connectionMode === 'offline_recording' ? 'offline-recording-banner' : undefined}
               className={`rounded-xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
                 isSyntheticDev || connectionMode === 'disconnected'
                   ? 'bg-[#FEF2F2] border-[#D64545]/35 text-[#991B1B]'
@@ -422,12 +442,18 @@ export function Layout({ children }: { children: ReactNode }) {
                     <span className="font-mono font-semibold mr-2 px-1.5 py-0.5 rounded bg-[#B91C1C] text-white text-[10px]">
                       SYNTHETIC_DEV FIXTURE
                     </span>
+                  ) : isOfflineRecording ? (
+                    <span className="font-mono font-semibold mr-2 px-1.5 py-0.5 rounded bg-[#9A3412] text-white text-[10px]">
+                      RECORDED SESSION (OFFLINE)
+                    </span>
                   ) : null}
                   <span>
                     {apiError ??
                       (connectionMode === 'polling_fallback'
                         ? 'WebSocket stream unavailable — polling /api/trust/latest every 2s.'
-                        : 'Backend unavailable.')}
+                        : connectionMode === 'offline_recording'
+                          ? 'Recorded demo session (offline) — backend unreachable after 10 s; replaying captured backend frames.'
+                          : 'Backend unavailable.')}
                   </span>
                   {connectionMode === 'polling_fallback' && wsReconnectAttempt > 0 && (
                     <span className="ml-2 font-mono text-[11px] font-semibold">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getExperiments } from '../api/client'
 import {
   AbstainReasonCard,
@@ -41,6 +41,8 @@ export function CommandCenter() {
     connectionMode,
     isLoading,
     isSyntheticDev,
+    isOfflineRecording,
+    offlineExperiments,
     isMobileReadOnly,
     isPaused,
     apiError,
@@ -58,10 +60,13 @@ export function CommandCenter() {
     guidedDismissed,
     guidedBusy,
     guidedAction,
+    guidedWaitingFor,
+    guidedRecoveryComplete,
     setGuidedStep,
     dismissGuidedDemo,
     restartGuidedDemo,
-    injectGuidedVibrationFailure,
+    injectGuidedAcousticNoise,
+    injectGuidedSecondFault,
     reconnectAndRecoverGuided,
   } = useTarang()
 
@@ -73,8 +78,10 @@ export function CommandCenter() {
     if (
       experimentsEndpointUnavailable ||
       isSyntheticDev ||
+      isOfflineRecording ||
       connectionMode === 'loading' ||
-      connectionMode === 'disconnected'
+      connectionMode === 'disconnected' ||
+      connectionMode === 'offline_recording'
     ) {
       return
     }
@@ -104,7 +111,27 @@ export function CommandCenter() {
     return () => {
       cancelled = true
     }
-  }, [connectionMode, isSyntheticDev])
+  }, [connectionMode, isOfflineRecording, isSyntheticDev])
+
+  const effectiveRiskCoverageContext = useMemo<RiskCoverageContextSummary | null>(() => {
+    if (isOfflineRecording && offlineExperiments.length > 0) {
+      const exp = offlineExperiments[0]
+      const proposedRow =
+        exp.rows.find(
+          (r) =>
+            r.method.toLowerCase().includes('proposed') ||
+            r.method.toLowerCase().includes('tarang'),
+        ) ?? exp.rows[0]
+      if (proposedRow) {
+        return {
+          experimentId: exp.id,
+          coverage: proposedRow.coverage.mean,
+          selectiveRisk: proposedRow.selective_risk.mean,
+        }
+      }
+    }
+    return riskCoverageContext
+  }, [isOfflineRecording, offlineExperiments, riskCoverageContext])
 
   // Dedicated REST hooks synchronize when polling fallback is active without duplicating WS loads
   const restHooksEnabled = connectionMode === 'polling_fallback'
@@ -241,9 +268,13 @@ export function CommandCenter() {
         dismissed={guidedDismissed}
         busy={guidedBusy}
         activeAction={guidedAction}
+        waitingForState={guidedWaitingFor}
+        recoveryComplete={guidedRecoveryComplete}
+        recoveryStatus={recoveryStatus}
         readOnlyMobile={isMobileReadOnly}
         onSelectStep={setGuidedStep}
-        onInjectVibrationFailure={injectGuidedVibrationFailure}
+        onInjectAcousticNoise={injectGuidedAcousticNoise}
+        onInjectSecondFault={injectGuidedSecondFault}
         onReconnectAndRecover={reconnectAndRecoverGuided}
         onDismiss={dismissGuidedDemo}
         onRestartGuide={restartGuidedDemo}
@@ -284,7 +315,7 @@ export function CommandCenter() {
         <AbstainReasonCard
           trust={trust}
           modalities={modalities}
-          riskCoverageContext={riskCoverageContext}
+          riskCoverageContext={effectiveRiskCoverageContext}
           onInspect={openDrawer}
         />
       ) : recoveringModality ? (
@@ -364,6 +395,7 @@ export function CommandCenter() {
           />
           <SensorHealthList
             modalities={modalities}
+            recoveryStatus={recoveryStatus}
             onReconnect={isMobileReadOnly ? undefined : (m) => void triggerReconnect(m)}
             variant={panelVariant}
           />
@@ -384,7 +416,9 @@ export function CommandCenter() {
       <footer className="pt-2 pb-4 text-center text-[11px] font-mono text-[#475569]">
         {isSyntheticDev
           ? 'synthetic_dev fixture active for layout preview — runtime/replay metrics bind to TARANG API.'
-          : 'TARANG Replay Telemetry · Values bound directly to StreamFrame & TrustEnvelope API contracts.'}
+          : isOfflineRecording
+            ? 'Recorded demo session (offline) — captured real backend frames replayed while API is unreachable (never presented as live).'
+            : 'TARANG Replay Telemetry · Values bound directly to StreamFrame & TrustEnvelope API contracts.'}
       </footer>
     </div>
   )

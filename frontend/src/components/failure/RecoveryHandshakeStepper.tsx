@@ -21,7 +21,7 @@ export function RecoveryHandshakeStepper({
   selectedModality,
   onReconnect,
 }: RecoveryHandshakeStepperProps) {
-  const target = isPhysicalModality(selectedModality) ? selectedModality : 'vibration'
+  const target = isPhysicalModality(selectedModality) ? selectedModality : 'acoustic'
   const status = modalities.find((m) => m.modality === target)
   const recItem = recoveryStatus.find((r) => r.modality === target)
   const phase = recItem?.recovery_phase ?? status?.recovery_phase ?? 'healthy'
@@ -43,7 +43,7 @@ export function RecoveryHandshakeStepper({
             Recovery Handshake Protocol
           </h2>
           <p className="text-xs text-[#5B6B75]">
-            {MODALITY_META[target].shortLabel} anti-flapping reconnection gate
+            {MODALITY_META[target].shortLabel} anti-flapping reconnection gate (/api/recovery/status)
           </p>
         </div>
         <button
@@ -91,7 +91,7 @@ export function RecoveryHandshakeStepper({
         })}
       </ol>
 
-      {/* Validation Check Rows derived from ModalityStatus */}
+      {/* Validation Check Rows + Measured Latency derived from /api/recovery/status */}
       <div className="space-y-1.5 pt-2 border-t border-[#E6E9EC] text-xs font-mono">
         <div className="text-[10px] uppercase tracking-wider text-[#5B6B75] font-semibold">
           Signal Integrity Checks
@@ -116,6 +116,16 @@ export function RecoveryHandshakeStepper({
             {recItem?.ghost_error !== null && recItem?.ghost_error !== undefined
               ? recItem.ghost_error.toFixed(4)
               : 'Pending reconnect'}
+          </strong>
+        </div>
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="text-[#5B6B75]">Recovery Latency (HEALTHY)</span>
+          <strong data-testid="recovery-latency-readout" className="text-[#0A5C5B]">
+            {phase === 'healthy' &&
+            recItem?.latency_ms !== null &&
+            recItem?.latency_ms !== undefined
+              ? `${recItem.latency_ms.toFixed(1)} ms`
+              : 'Pending HEALTHY'}
           </strong>
         </div>
       </div>

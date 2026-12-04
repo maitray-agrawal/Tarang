@@ -1,4 +1,4 @@
-import type { Modality, ModalityStatus } from '../../api/types'
+import type { Modality, ModalityStatus, RecoveryStatusItem } from '../../api/types'
 import {
   formatFailureType,
   getHealthChipClasses,
@@ -12,6 +12,7 @@ import { TermTooltip } from '../TermTooltip'
 
 export interface SensorHealthListProps {
   modalities: ModalityStatus[]
+  recoveryStatus?: RecoveryStatusItem[]
   onReconnect?: (modality: Modality) => void
   variant?: UiVariant
   errorMessage?: string | null
@@ -19,6 +20,7 @@ export interface SensorHealthListProps {
 
 export function SensorHealthList({
   modalities,
+  recoveryStatus = [],
   onReconnect,
   variant = 'healthy',
   errorMessage,
@@ -124,6 +126,14 @@ export function SensorHealthList({
             physical &&
             (item.recovery_phase === 'failed' || item.availability === 'missing')
 
+          const recItem = recoveryStatus.find((r) => r.modality === item.modality)
+          const latencyTag =
+            item.recovery_phase === 'healthy' &&
+            recItem?.latency_ms !== null &&
+            recItem?.latency_ms !== undefined
+              ? ` · Latency: ${recItem.latency_ms.toFixed(1)} ms`
+              : ''
+
           return (
             <div
               key={item.modality}
@@ -157,6 +167,7 @@ export function SensorHealthList({
                   <span>
                     {meta.sensorTag} · Fault: {formatFailureType(item.failure_type)} · Phase:{' '}
                     {item.recovery_phase}
+                    {latencyTag}
                   </span>
                   <TermTooltip term="recoveryPhases" />
                 </div>

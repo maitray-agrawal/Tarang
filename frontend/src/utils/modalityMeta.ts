@@ -40,6 +40,32 @@ export const CORE_FAULT_TYPES: readonly FailureType[] = [
   'stale',
 ] as const
 
+export interface FaultPresetOption {
+  id: string
+  label: string
+  modality: Modality
+  type: FailureType
+  headline?: boolean
+}
+
+export const FAULT_PRESETS: readonly FaultPresetOption[] = [
+  { id: 'noise_acoustic', label: 'Acoustic Noise', modality: 'acoustic', type: 'noise', headline: true },
+  { id: 'drop_vibration', label: 'Drop Vibration', modality: 'vibration', type: 'dropout' },
+  { id: 'drop_acoustic', label: 'Drop Acoustic', modality: 'acoustic', type: 'dropout' },
+  { id: 'drop_power', label: 'Drop Power', modality: 'power', type: 'dropout' },
+  { id: 'drift_vibration', label: 'Drift Vibration', modality: 'vibration', type: 'drift' },
+  { id: 'saturation_vibration', label: 'Saturation Vibration', modality: 'vibration', type: 'saturation' },
+  { id: 'intermittent_power', label: 'Intermittent Power', modality: 'power', type: 'intermittent' },
+  { id: 'stale_power', label: 'Stale Power', modality: 'power', type: 'stale' },
+]
+
+export const VALID_TYPES_BY_MODALITY: Record<Modality, readonly FailureType[]> = {
+  acoustic: ['noise', 'dropout'],
+  vibration: ['dropout', 'drift', 'saturation'],
+  power: ['dropout', 'intermittent', 'stale'],
+  mtconnect: [],
+}
+
 export interface ModalityDisplayMeta {
   id: Modality
   label: string

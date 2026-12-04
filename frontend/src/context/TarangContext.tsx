@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -21,6 +22,7 @@ import {
   type ReplayRunSummary,
 } from '../api/client'
 import type {
+  ExperimentResult,
   HealthResponse,
   MachineInfo,
   Modality,
@@ -33,9 +35,12 @@ import type { GuidedStepNumber } from '../components/command/GuidedDemoPanel'
 import type { ReplaySpeed } from '../components/ReplayControlsBar'
 import type { SourceOriginValue } from '../components/SourceBadge'
 import type { CommandScenario } from '../fixtures/syntheticDev'
-import { useStream, type StreamConnectionMode } from '../hooks/useStream'
+import { isPhysicalModality } from '../utils/modalityMeta'
+import { useStream, type StoryStage, type StreamConnectionMode } from '../hooks/useStream'
 
 export type ConnectionMode = StreamConnectionMode
+
+export type GuidedWaitTarget = 'acoustic_noise' | 'second_fault' | 'recover_healthy' | null
 
 export interface TarangContextValue {
   connectionMode: ConnectionMode
@@ -44,6 +49,8 @@ export interface TarangContextValue {
   isBrowserOnline: boolean
   wsReconnectAttempt: number
   isSyntheticDev: boolean
+  isOfflineRecording: boolean
+  offlineExperiments: ExperimentResult[]
   isMobileReadOnly: boolean
   dataOrigin: SourceOriginValue
   apiError: string | null
@@ -75,6 +82,7 @@ export interface TarangContextValue {
   toggleLoop: () => void
   seekToSeq: (seq: number) => Promise<void>
   triggerReconnect: (modality: Modality) => Promise<void>
+  jumpToOfflineStage: (stage: StoryStage) => void
   refreshTelemetry: () => Promise<ModalityStatus[] | null>
   retryConnection: () => void
   isDrawerOpen: boolean
@@ -89,11 +97,14 @@ export interface TarangContextValue {
   guidedStep: GuidedStepNumber
   guidedDismissed: boolean
   guidedBusy: boolean
-  guidedAction: 'inject' | 'reconnect' | null
+  guidedAction: 'inject_acoustic' | 'inject_second' | 'reconnect' | null
+  guidedWaitingFor: GuidedWaitTarget
+  guidedRecoveryComplete: boolean
   setGuidedStep: (step: GuidedStepNumber) => void
   dismissGuidedDemo: () => void
   restartGuidedDemo: () => void
-  injectGuidedVibrationFailure: () => Promise<void>
+  injectGuidedAcousticNoise: () => Promise<void>
+  injectGuidedSecondFault: () => Promise<void>
   reconnectAndRecoverGuided: () => Promise<void>
 }
 
@@ -155,8 +166,12 @@ export function TarangProvider({
   const [isAboutOpen, setIsAboutOpen] = useState<boolean>(false)
   const [guidedStep, setGuidedStep] = useState<GuidedStepNumber>(1)
   const [guidedDismissed, setGuidedDismissed] = useState<boolean>(false)
-  const [guidedAction, setGuidedAction] = useState<'inject' | 'reconnect' | null>(null)
-  const [guidedFaultId, setGuidedFaultId] = useState<string | null>(null)
+  const [guidedAction, setGuidedAction] = useState<
+    'inject_acoustic' | 'inject_second' | 'reconnect' | null
+  >(null)
+  const [guidedWaitingFor, setGuidedWaitingFor] = useState<GuidedWaitTarget>(null)
+  const [guidedRecoveryComplete, setGuidedRecoveryComplete] = useState<boolean>(false)
+  const [guidedFaultIds, setGuidedFaultIds] = useState<string[]>([])
   const guidedBusy = guidedAction !== null
   const [isMobileReadOnly, setIsMobileReadOnly] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false,
@@ -177,6 +192,13 @@ export function TarangProvider({
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
+
+  // Sync offline replay speed & loop controls cleanly.
+  useEffect(() => {
+    if (stream.isOfflineRecording) {
+      stream.setOfflinePlaybackParams(speed, loopEnabled)
+    }
+  }, [loopEnabled, speed, stream])
 
   // Single wall-clock playback elapsed timer (freezes cleanly on Pause, resets on Restart/run change).
   useEffect(() => {
@@ -233,7 +255,12 @@ export function TarangProvider({
     ) {
       prevSeqRef.current = frame.seq
       stream.setPausedGuard(true)
-      if (!stream.isSyntheticDev && !disableNetworkEffects && frame.replay_paused !== true) {
+      if (
+        !stream.isSyntheticDev &&
+        !stream.isOfflineRecording &&
+        !disableNetworkEffects &&
+        frame.replay_paused !== true
+      ) {
         void pauseReplay().catch(() => {})
       }
       setIsPaused(true)
@@ -247,7 +274,79 @@ export function TarangProvider({
     maxSeq,
     stream,
     stream.currentFrame,
+    stream.isOfflineRecording,
     stream.isSyntheticDev,
+  ])
+
+  // State-driven Guided Demo progression derived from real backend / recorded frame state (never timers).
+  const derivedGuided = useMemo(() => {
+    const frame = stream.currentFrame
+    if (!frame || !guidedWaitingFor) {
+      return {
+        step: guidedStep,
+        waitingFor: guidedWaitingFor,
+        recoveryComplete: guidedRecoveryComplete,
+      }
+    }
+    const physical = frame.modalities.filter((m) => isPhysicalModality(m.modality))
+    if (guidedWaitingFor === 'acoustic_noise') {
+      const aco = physical.find((m) => m.modality === 'acoustic')
+      if (
+        aco &&
+        (aco.recovery_phase === 'failed' ||
+          aco.weight === 0 ||
+          aco.availability !== 'observed')
+      ) {
+        return {
+          step: (guidedStep < 3 ? 3 : guidedStep) as GuidedStepNumber,
+          waitingFor: null as GuidedWaitTarget,
+          recoveryComplete: guidedRecoveryComplete,
+        }
+      }
+    }
+    if (guidedWaitingFor === 'second_fault') {
+      const impairedCount = physical.filter(
+        (m) =>
+          m.recovery_phase === 'failed' ||
+          m.availability === 'missing' ||
+          m.availability === 'degraded',
+      ).length
+      if (frame.trust.abstained && impairedCount >= 2) {
+        return {
+          step: (guidedStep < 4 ? 4 : guidedStep) as GuidedStepNumber,
+          waitingFor: null as GuidedWaitTarget,
+          recoveryComplete: guidedRecoveryComplete,
+        }
+      }
+    }
+    if (guidedWaitingFor === 'recover_healthy') {
+      const physicalStatuses =
+        stream.recoveryStatus.length > 0
+          ? stream.recoveryStatus.filter((r) => isPhysicalModality(r.modality))
+          : physical
+      const allHealthy =
+        physical.length > 0 &&
+        physical.every((m) => m.recovery_phase === 'healthy' && m.availability === 'observed') &&
+        physicalStatuses.every((r) => r.recovery_phase === 'healthy')
+      if (allHealthy) {
+        return {
+          step: 4 as GuidedStepNumber,
+          waitingFor: null as GuidedWaitTarget,
+          recoveryComplete: true,
+        }
+      }
+    }
+    return {
+      step: guidedStep,
+      waitingFor: guidedWaitingFor,
+      recoveryComplete: guidedRecoveryComplete,
+    }
+  }, [
+    guidedRecoveryComplete,
+    guidedStep,
+    guidedWaitingFor,
+    stream.currentFrame,
+    stream.recoveryStatus,
   ])
 
   const selectRun = useCallback(
@@ -257,7 +356,9 @@ export function TarangProvider({
       setElapsedReplayS(0)
       setSourceGapS(null)
       prevSourceTsRef.current = null
-      if (stream.isSyntheticDev || disableNetworkEffects || !runId) return
+      if (stream.isSyntheticDev || stream.isOfflineRecording || disableNetworkEffects || !runId) {
+        return
+      }
       try {
         stream.setPausedGuard(false)
         await startReplay({ run_id: runId, speed, loop: loopEnabled })
@@ -271,7 +372,7 @@ export function TarangProvider({
   )
 
   const togglePauseReplay = useCallback(async () => {
-    if (stream.isSyntheticDev || disableNetworkEffects) {
+    if (stream.isSyntheticDev || stream.isOfflineRecording || disableNetworkEffects) {
       const nextPaused = !isPaused
       stream.setPausedGuard(nextPaused)
       setIsPaused(nextPaused)
@@ -295,6 +396,11 @@ export function TarangProvider({
     prevSourceTsRef.current = null
     stream.resetFpsWindow()
     stream.setPausedGuard(false)
+    if (stream.isOfflineRecording) {
+      setIsPaused(false)
+      stream.seekOfflineSeq(0)
+      return
+    }
     if (stream.isSyntheticDev || disableNetworkEffects) {
       setIsPaused(false)
       return
@@ -310,26 +416,36 @@ export function TarangProvider({
     async (nextSpeed: ReplaySpeed) => {
       setSpeed(nextSpeed)
       stream.resetFpsWindow()
+      if (stream.isOfflineRecording) {
+        stream.setOfflinePlaybackParams(nextSpeed, loopEnabled)
+        return
+      }
       if (stream.isSyntheticDev || disableNetworkEffects) return
       await setReplaySpeed(nextSpeed).catch(() => {})
     },
-    [disableNetworkEffects, stream],
+    [disableNetworkEffects, loopEnabled, stream],
   )
 
   const toggleLoop = useCallback(() => {
     setLoopEnabled((cur) => {
       const next = !cur
-      if (!stream.isSyntheticDev && !disableNetworkEffects) {
+      if (stream.isOfflineRecording) {
+        stream.setOfflinePlaybackParams(speed, next)
+      } else if (!stream.isSyntheticDev && !disableNetworkEffects) {
         void setReplayLoop(next).catch(() => {})
       }
       return next
     })
-  }, [disableNetworkEffects, stream.isSyntheticDev])
+  }, [disableNetworkEffects, speed, stream])
 
   const seekToSeq = useCallback(
     async (seq: number) => {
       const bounded = Math.max(0, Math.min(maxSeq, Math.round(seq)))
       stream.resetFpsWindow()
+      if (stream.isOfflineRecording) {
+        stream.seekOfflineSeq(bounded)
+        return
+      }
       if (stream.isSyntheticDev || disableNetworkEffects) return
       await seekReplay(bounded)
       await stream.refreshTelemetry()
@@ -339,6 +455,10 @@ export function TarangProvider({
 
   const triggerReconnect = useCallback(
     async (modality: Modality) => {
+      if (stream.isOfflineRecording) {
+        stream.jumpToOfflineStage('recovery')
+        return
+      }
       if (stream.isSyntheticDev) {
         stream.setSyntheticScenario('recovering')
         return
@@ -346,29 +466,67 @@ export function TarangProvider({
       await reconnect(modality)
       const updated = await getRecoveryStatus().catch(() => [] as RecoveryStatusItem[])
       if (updated.length > 0) stream.setRecoveryStatus(updated)
+      await stream.refreshTelemetry()
     },
     [stream],
   )
 
-  const injectGuidedVibrationFailure = useCallback(async () => {
-    setGuidedAction('inject')
+  const injectGuidedAcousticNoise = useCallback(async () => {
+    setGuidedAction('inject_acoustic')
+    setGuidedRecoveryComplete(false)
     try {
+      if (stream.isOfflineRecording) {
+        setGuidedWaitingFor('acoustic_noise')
+        stream.jumpToOfflineStage('acoustic_noise')
+        return
+      }
       if (stream.isSyntheticDev) {
         stream.setSyntheticScenario('failed')
         setGuidedStep(3)
         return
       }
       const created = await postFailure({
-        modality: 'vibration',
-        type: 'dropout',
+        modality: 'acoustic',
+        type: 'noise',
         severity: 1.0,
         start_s: 0,
         duration_s: 600,
         seed: 42,
       })
-      setGuidedFaultId(created.fault_id)
+      setGuidedFaultIds((prev) => [...prev, created.fault_id])
+      setGuidedStep((s) => (s < 2 ? 2 : s))
+      setGuidedWaitingFor('acoustic_noise')
       await stream.refreshTelemetry()
-      setGuidedStep(3)
+    } finally {
+      setGuidedAction(null)
+    }
+  }, [stream])
+
+  const injectGuidedSecondFault = useCallback(async () => {
+    setGuidedAction('inject_second')
+    try {
+      if (stream.isOfflineRecording) {
+        setGuidedWaitingFor('second_fault')
+        stream.jumpToOfflineStage('abstain_second_fault')
+        return
+      }
+      if (stream.isSyntheticDev) {
+        stream.setSyntheticScenario('abstained')
+        setGuidedStep(4)
+        return
+      }
+      const created = await postFailure({
+        modality: 'power',
+        type: 'stale',
+        severity: 1.0,
+        start_s: 0,
+        duration_s: 600,
+        seed: 42,
+      })
+      setGuidedFaultIds((prev) => [...prev, created.fault_id])
+      setGuidedStep((s) => (s < 3 ? 3 : s))
+      setGuidedWaitingFor('second_fault')
+      await stream.refreshTelemetry()
     } finally {
       setGuidedAction(null)
     }
@@ -377,22 +535,39 @@ export function TarangProvider({
   const reconnectAndRecoverGuided = useCallback(async () => {
     setGuidedAction('reconnect')
     try {
-      if (stream.isSyntheticDev) {
-        stream.setSyntheticScenario('recovering')
-        setGuidedStep(4)
+      if (stream.isOfflineRecording) {
+        setGuidedWaitingFor('recover_healthy')
+        stream.jumpToOfflineStage('recovery')
         return
       }
-      if (guidedFaultId) {
-        await deleteFailure(guidedFaultId).catch(() => {})
-        setGuidedFaultId(null)
+      if (stream.isSyntheticDev) {
+        stream.setSyntheticScenario('recovering')
+        setGuidedRecoveryComplete(true)
+        return
       }
-      await reconnect('vibration').catch(() => {})
+      const impairedMods = (stream.currentFrame?.modalities ?? [])
+        .filter(
+          (m) =>
+            isPhysicalModality(m.modality) &&
+            (m.recovery_phase === 'failed' || m.availability !== 'observed'),
+        )
+        .map((m) => m.modality)
+      const targets: Modality[] =
+        impairedMods.length > 0 ? impairedMods : ['acoustic', 'power']
+      await Promise.all(targets.map((mod) => reconnect(mod).catch(() => {})))
+      setGuidedFaultIds([])
+      if (isPaused) {
+        stream.setPausedGuard(false)
+        setIsPaused(false)
+        await resumeReplay().catch(() => {})
+      }
+      setGuidedStep((s) => (s < 4 ? 4 : s))
+      setGuidedWaitingFor('recover_healthy')
       await stream.refreshTelemetry()
-      setGuidedStep(1)
     } finally {
       setGuidedAction(null)
     }
-  }, [guidedFaultId, stream])
+  }, [isPaused, stream])
 
   const openDrawer = useCallback(() => setIsDrawerOpen(true), [])
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), [])
@@ -402,9 +577,19 @@ export function TarangProvider({
   const closeAbout = useCallback(() => setIsAboutOpen(false), [])
   const dismissGuidedDemo = useCallback(() => setGuidedDismissed(true), [])
   const restartGuidedDemo = useCallback(() => {
+    if (!stream.isSyntheticDev && !stream.isOfflineRecording && !disableNetworkEffects && guidedFaultIds.length > 0) {
+      void Promise.all(guidedFaultIds.map((fid) => deleteFailure(fid).catch(() => {}))).then(() =>
+        stream.refreshTelemetry(),
+      )
+      setGuidedFaultIds([])
+    } else if (stream.isOfflineRecording) {
+      stream.jumpToOfflineStage('normal')
+    }
     setGuidedDismissed(false)
+    setGuidedWaitingFor(null)
+    setGuidedRecoveryComplete(false)
     setGuidedStep(1)
-  }, [])
+  }, [disableNetworkEffects, guidedFaultIds, stream])
 
   // Global keyboard shortcuts with ? help dialog & Escape dismissal
   useEffect(() => {
@@ -471,6 +656,8 @@ export function TarangProvider({
         isBrowserOnline: stream.isBrowserOnline,
         wsReconnectAttempt: stream.wsReconnectAttempt,
         isSyntheticDev: stream.isSyntheticDev,
+        isOfflineRecording: stream.isOfflineRecording,
+        offlineExperiments: stream.offlineExperiments,
         isMobileReadOnly,
         dataOrigin: stream.dataOrigin,
         apiError: stream.apiError,
@@ -508,6 +695,7 @@ export function TarangProvider({
         toggleLoop,
         seekToSeq,
         triggerReconnect,
+        jumpToOfflineStage: stream.jumpToOfflineStage,
         refreshTelemetry: stream.refreshTelemetry,
         retryConnection: stream.retryConnection,
         isDrawerOpen,
@@ -519,14 +707,20 @@ export function TarangProvider({
         isAboutOpen,
         openAbout,
         closeAbout,
-        guidedStep,
+        guidedStep: derivedGuided.step,
         guidedDismissed,
         guidedBusy,
         guidedAction,
-        setGuidedStep,
+        guidedWaitingFor: derivedGuided.waitingFor,
+        guidedRecoveryComplete: derivedGuided.recoveryComplete,
+        setGuidedStep: (step) => {
+          setGuidedWaitingFor(null)
+          setGuidedStep(step)
+        },
         dismissGuidedDemo,
         restartGuidedDemo,
-        injectGuidedVibrationFailure,
+        injectGuidedAcousticNoise,
+        injectGuidedSecondFault,
         reconnectAndRecoverGuided,
       }}
     >

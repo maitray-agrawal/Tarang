@@ -116,27 +116,97 @@ describe('CommandCenter D4 Experience, Guided Mode, Controls, and Accessibility'
     )
   })
 
-  it('walks through the 4-step Guided Demo ("Try a sensor failure") and allows Skip/Exit & Restart', async () => {
+  it('walks through the 4-step Guided Demo (Normal -> Acoustic Noise -> 2nd Fault Abstain -> Reconnect & Recover) from real backend state', async () => {
     const normal = buildSyntheticScenario('normal')
+    let stage: 'normal' | 'acoustic_noise' | 'second_fault' | 'healthy' = 'normal'
+
+    const buildCurrentFrame = () => {
+      if (stage === 'acoustic_noise') {
+        return {
+          ...normal.frame,
+          modalities: normal.frame.modalities.map((m) =>
+            m.modality === 'acoustic'
+              ? {
+                  ...m,
+                  availability: 'missing' as const,
+                  reliability: 0.01,
+                  failure_type: 'noise' as const,
+                  recovery_phase: 'failed' as const,
+                  weight: 0.0,
+                }
+              : m.modality === 'vibration'
+                ? { ...m, weight: 0.55 }
+                : m.modality === 'power'
+                  ? { ...m, weight: 0.45 }
+                  : m,
+          ),
+        }
+      }
+      if (stage === 'second_fault') {
+        return {
+          ...normal.frame,
+          modalities: normal.frame.modalities.map((m) =>
+            m.modality === 'acoustic'
+              ? {
+                  ...m,
+                  availability: 'missing' as const,
+                  reliability: 0.01,
+                  failure_type: 'noise' as const,
+                  recovery_phase: 'failed' as const,
+                  weight: 0.0,
+                }
+              : m.modality === 'power'
+                ? {
+                    ...m,
+                    availability: 'missing' as const,
+                    reliability: 0.02,
+                    failure_type: 'stale' as const,
+                    recovery_phase: 'failed' as const,
+                    weight: 0.0,
+                  }
+                : m,
+          ),
+          trust: {
+            ...normal.frame.trust,
+            abstained: true,
+            abstain_reason: 'Fewer than 2 healthy physical sensors remain.',
+            observed_count: 1,
+          },
+        }
+      }
+      return normal.frame
+    }
+
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.endsWith('/api/failures') && init?.method === 'POST') {
-        return new Response(JSON.stringify({ fault_id: 'flt-vib-1' }), { status: 200 })
-      }
-      if (url.endsWith('/api/failures/flt-vib-1') && init?.method === 'DELETE') {
-        return new Response(null, { status: 204 })
+        const body = JSON.parse(String(init.body ?? '{}'))
+        if (body.modality === 'acoustic' && body.type === 'noise') {
+          stage = 'acoustic_noise'
+          return new Response(JSON.stringify({ fault_id: 'flt-aco-1' }), { status: 200 })
+        }
+        if (body.modality === 'power') {
+          stage = 'second_fault'
+          return new Response(JSON.stringify({ fault_id: 'flt-pwr-2' }), { status: 200 })
+        }
       }
       if (url.endsWith('/api/recovery/reconnect') && init?.method === 'POST') {
-        return new Response('Not Implemented', { status: 501 })
+        stage = 'healthy'
+        return new Response(JSON.stringify({ modality: 'acoustic', recovery_phase: 'probation' }), { status: 200 })
       }
-      if (url.endsWith('/api/sensors/health')) {
-        return new Response(JSON.stringify(normal.frame.modalities), { status: 200 })
+      if (url.endsWith('/api/replay/current')) {
+        return new Response(JSON.stringify(buildCurrentFrame()), { status: 200 })
       }
-      if (url.endsWith('/api/trust/latest')) {
-        return new Response(JSON.stringify(normal.frame.trust), { status: 200 })
-      }
-      if (url.endsWith('/api/events') || url.endsWith('/api/recovery/status')) {
-        return new Response('[]', { status: 200 })
+      if (url.endsWith('/api/recovery/status')) {
+        const phase = stage === 'healthy' ? 'healthy' : 'failed'
+        return new Response(
+          JSON.stringify([
+            { modality: 'vibration', recovery_phase: 'healthy', ghost_error: null, latency_ms: null },
+            { modality: 'acoustic', recovery_phase: phase, ghost_error: null, latency_ms: stage === 'healthy' ? 3210.4 : null },
+            { modality: 'power', recovery_phase: phase, ghost_error: null, latency_ms: stage === 'healthy' ? 3215.8 : null },
+          ]),
+          { status: 200 },
+        )
       }
       if (url.endsWith('/api/experiments')) {
         return new Response('[]', { status: 200 })
@@ -151,23 +221,24 @@ describe('CommandCenter D4 Experience, Guided Mode, Controls, and Accessibility'
     expect(within(panel).getByText('Try a sensor failure')).toBeTruthy()
     expect(within(panel).getByText('Step 1 of 4')).toBeTruthy()
 
-    // Inject vibration failure advances step 2 -> step 3
-    fireEvent.click(within(panel).getByRole('button', { name: 'Inject Vibration Failure' }))
+    // Inject ACOUSTIC NOISE advances Step 2 -> Step 3 ONLY from real backend frame state
+    fireEvent.click(within(panel).getByRole('button', { name: 'Inject Acoustic Noise' }))
     await waitFor(() => {
       expect(within(panel).getByText('Step 3 of 4')).toBeTruthy()
+      expect(screen.getByTestId('live-status-sentence').textContent).toMatch(/Acoustic sensor failed/i)
     })
-    expect(
-      fetchMock.mock.calls.some(([u, req]) => String(u).endsWith('/api/failures') && req?.method === 'POST'),
-    ).toBe(true)
 
-    // Advance step 3 -> 4 and Reconnect & Recover
-    fireEvent.click(within(panel).getByRole('button', { name: 'Next: Recovery' }))
-    expect(within(panel).getByText('Step 4 of 4')).toBeTruthy()
+    // Add 2nd fault advances Step 3 -> Step 4 ONLY after backend trust.abstained === true
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add Second Fault (Abstain)' }))
+    await waitFor(() => {
+      expect(within(panel).getByText('Step 4 of 4')).toBeTruthy()
+      expect(screen.getByTestId('abstain-reason-card')).toBeTruthy()
+    })
+
+    // Reconnect & Recover completes Step 4 when backend reaches HEALTHY with latency_ms
     fireEvent.click(within(panel).getByRole('button', { name: 'Reconnect & Recover' }))
     await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(([u]) => String(u).includes('/api/failures/flt-vib-1')),
-      ).toBe(true)
+      expect(within(panel).getByTestId('guided-recovery-latency').textContent).toMatch(/3210\.4 ms/)
     })
 
     // Skip / Exit and Restart Guided Demo

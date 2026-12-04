@@ -5,9 +5,14 @@ export type SourceOriginValue = Source | 'synthetic_dev'
 export interface SourceBadgeProps {
   dataOrigin: SourceOriginValue
   syntheticDev?: boolean
+  offlineRecording?: boolean
 }
 
-export function SourceBadge({ dataOrigin, syntheticDev = false }: SourceBadgeProps) {
+export function SourceBadge({
+  dataOrigin,
+  syntheticDev = false,
+  offlineRecording = false,
+}: SourceBadgeProps) {
   if (syntheticDev || dataOrigin === 'synthetic_dev') {
     return (
       <span
@@ -17,6 +22,19 @@ export function SourceBadge({ dataOrigin, syntheticDev = false }: SourceBadgePro
       >
         <span className="w-1.5 h-1.5 rounded-full bg-[#D64545]" />
         DEV DATA
+      </span>
+    )
+  }
+
+  if (offlineRecording) {
+    return (
+      <span
+        data-testid="stream-origin-badge"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/45"
+        title="Pre-recorded real backend frames replayed offline (backend API unreachable after 10s)"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-[#F5921E]" />
+        Recorded demo session (offline)
       </span>
     )
   }

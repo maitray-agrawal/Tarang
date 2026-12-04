@@ -87,6 +87,7 @@ export interface StreamFrame {
   replay_speed?: number | null
   replay_paused?: boolean | null
   replay_loop?: boolean | null
+  recording?: boolean
 }
 
 export interface FaultSpec {
@@ -115,6 +116,7 @@ export interface RecoveryStatusItem {
   modality: Modality
   recovery_phase: RecoveryPhase
   ghost_error: number | null
+  latency_ms?: number | null
 }
 
 export interface MetricSummary {

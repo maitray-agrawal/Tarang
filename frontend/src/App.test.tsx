@@ -5,10 +5,12 @@ import App from './App'
 describe('App', () => {
   afterEach(() => {
     cleanup()
+    vi.unstubAllEnvs()
     vi.restoreAllMocks()
   })
 
   it('renders TARANG title, tagline, and 4 navigation routes', async () => {
+    vi.stubEnv('VITE_USE_FIXTURES', '1')
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline in unit test'))
 
     render(<App />)

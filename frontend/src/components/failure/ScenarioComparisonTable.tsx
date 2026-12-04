@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import type { WhatIfResponse } from '../../api/client'
 
 export interface ScenarioComparisonTableProps {
@@ -18,10 +19,11 @@ export function ScenarioComparisonTable({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-[#0F1B22]">
-            TARANG vs Baselines Under This Fault
+            Baseline Comparison Reference (Research Bench E1–E7)
           </h2>
           <p className="text-xs text-[#5B6B75]">
-            Scenario metrics reported directly by POST /api/whatif/run (never fabricated client-side)
+            Multi-seed E1–E7 baseline vs TARANG evaluation tables are served from{' '}
+            <code className="font-mono">/api/experiments</code> without speculative client calls.
           </p>
         </div>
         {result?.synthetic_dev && (
@@ -38,10 +40,18 @@ export function ScenarioComparisonTable({
           {error}
         </div>
       ) : !result || result.rows.length === 0 ? (
-        <div className="rounded-xl border border-[#E6E9EC] bg-[#F8FAFC] p-4 text-xs font-mono text-[#5B6B75]">
-          {isOfflineSynthetic
-            ? 'Backend /api/whatif/run unavailable in offline preview mode — connect backend API to evaluate baseline comparison under this fault.'
-            : 'Click Run in the Fault Builder to evaluate TARANG vs baselines for this fault scenario.'}
+        <div className="rounded-xl border border-[#E6E9EC] bg-[#F8FAFC] p-4 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#5B6B75]">
+          <span>
+            {isOfflineSynthetic
+              ? 'Offline demo active — use Research Bench for stored E1–E7 multi-seed baseline comparisons.'
+              : 'Interactive per-window what-if baseline endpoint (/api/whatif/run) is intentionally disabled in v1 to avoid uncalibrated estimates; view stored E1–E7 baseline results in Research Bench.'}
+          </span>
+          <Link
+            to="/bench"
+            className="px-3 py-1.5 rounded-lg bg-[#0B2A33] text-white font-sans font-semibold text-xs hover:bg-[#081F26] shrink-0"
+          >
+            Open Research Bench →
+          </Link>
         </div>
       ) : (
         <div className="overflow-x-auto">

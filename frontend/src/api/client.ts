@@ -75,13 +75,33 @@ export class ApiHttpError extends Error {
   }
 }
 
+function createClientSessionId(): string {
+  const bytes = new Uint8Array(8)
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes)
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256)
+    }
+  }
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return `tarang_${hex}`
+}
+
+const CLIENT_SESSION_ID = createClientSessionId()
+
+export function getClientSessionId(): string {
+  return CLIENT_SESSION_ID
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
+    ...init,
     headers: {
       'Content-Type': 'application/json',
+      'X-Session-ID': CLIENT_SESSION_ID,
       ...init?.headers,
     },
-    ...init,
   })
   if (!response.ok) {
     throw new ApiHttpError(response.status, response.statusText, path)
@@ -98,13 +118,15 @@ export function getApiBaseUrl(): string {
 
 export function getWebSocketUrl(path = '/ws/stream'): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const sep = normalizedPath.includes('?') ? '&' : '?'
+  const withSession = `${normalizedPath}${sep}session_id=${encodeURIComponent(CLIENT_SESSION_ID)}`
   if (BASE_URL.startsWith('https://')) {
-    return `wss://${BASE_URL.slice('https://'.length)}${normalizedPath}`
+    return `wss://${BASE_URL.slice('https://'.length)}${withSession}`
   }
   if (BASE_URL.startsWith('http://')) {
-    return `ws://${BASE_URL.slice('http://'.length)}${normalizedPath}`
+    return `ws://${BASE_URL.slice('http://'.length)}${withSession}`
   }
-  return `ws://localhost:8000${normalizedPath}`
+  return `ws://localhost:8000${withSession}`
 }
 
 export function getHealth(): Promise<HealthResponse> {

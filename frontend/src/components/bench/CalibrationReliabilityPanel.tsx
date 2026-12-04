@@ -14,36 +14,98 @@ export function CalibrationReliabilityPanel({
         r.method.toLowerCase().includes('tarang'),
     ) ?? rows[rows.length - 1]
 
+  const w = 320
+  const h = 135
+  const padL = 110
+  const padR = 46
+  const barAreaW = w - padL - padR
+  const displayRows = rows.slice(0, 6)
+  const maxEce = Math.max(0.6, ...displayRows.map((r) => r.ece.mean))
+
   return (
     <section className="tarang-card p-4 space-y-3 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-bold text-[#0F1B22]">
-            Calibration Reliability Diagram
+            Calibration Diagram &amp; ECE Summary
           </h4>
           {proposed && (
-            <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0E7C7B] font-mono text-[10px] font-semibold">
+            <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0A5C5B] font-mono text-[10px] font-semibold">
               ECE {proposed.ece.mean.toFixed(3)} ± {proposed.ece.std.toFixed(3)}
             </span>
           )}
         </div>
         <p className="text-[11px] text-[#5B6B75]">
-          Temperature-scaled calibration assessment vs y = x ideal diagonal
+          Expected Calibration Error (0 = ideal y=x) and Brier score from API rows
         </p>
       </div>
 
-      {/* Honest placeholder: frozen v1 ExperimentResult omits reliability bin arrays */}
-      <div className="rounded-xl border border-dashed border-[#7A8791]/60 bg-[#F8FAFC] p-3.5 space-y-2">
-        <div className="text-[11px] font-mono font-semibold text-[#0F1B22]">
-          Stored Artifact Summary (Scalar ECE / Brier)
+      {displayRows.length > 0 && (
+        <div className="rounded-xl border border-[#E6E9EC] bg-[#F8FAFC] p-2.5">
+          <svg
+            viewBox={`0 0 ${w} ${h}`}
+            className="w-full h-36"
+            aria-label="Calibration Error comparison diagram"
+          >
+            <line
+              x1={padL}
+              x2={padL}
+              y1={10}
+              y2={h - 14}
+              stroke="#0E7C7B"
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+            />
+            <text x={padL} y={h - 3} className="fill-[#0A5C5B] text-[8px] font-mono">
+              Ideal ECE 0.00
+            </text>
+            {displayRows.map((r, i) => {
+              const lower = r.method.toLowerCase()
+              const isProposed = lower.includes('proposed') || lower.includes('tarang')
+              const y = 12 + i * 18
+              const bw = Math.max(2, (Math.min(maxEce, r.ece.mean) / maxEce) * barAreaW)
+              return (
+                <g key={r.method}>
+                  <text
+                    x={padL - 6}
+                    y={y + 9}
+                    textAnchor="end"
+                    className={`text-[9px] font-mono ${
+                      isProposed ? 'fill-[#0A5C5B] font-bold' : 'fill-[#475569]'
+                    }`}
+                  >
+                    {r.method.length > 15 ? `${r.method.slice(0, 14)}…` : r.method}
+                  </text>
+                  <rect
+                    x={padL}
+                    y={y + 1}
+                    width={bw}
+                    height={10}
+                    rx={2}
+                    fill={isProposed ? '#0E7C7B' : lower.includes('null') ? '#C2410C' : '#64748B'}
+                  />
+                  <text
+                    x={padL + bw + 4}
+                    y={y + 9}
+                    className="fill-[#0F1B22] text-[9px] font-mono"
+                  >
+                    {r.ece.mean.toFixed(3)}
+                  </text>
+                </g>
+              )
+            })}
+          </svg>
         </div>
+      )}
+
+      <div className="rounded-xl border border-dashed border-[#7A8791]/60 bg-[#F8FAFC] p-3 space-y-1.5">
         {rows.length > 0 ? (
           <div className="space-y-1 text-[11px] font-mono">
             {rows.map((r) => (
               <div key={r.method} className="flex justify-between text-[#5B6B75]">
                 <span>{r.method}</span>
                 <span className="text-[#0F1B22]">
-                  ECE {r.ece.mean.toFixed(2)} · Brier {r.brier.mean.toFixed(2)}
+                  ECE {r.ece.mean.toFixed(3)} · Brier {r.brier.mean.toFixed(3)}
                 </span>
               </div>
             ))}
