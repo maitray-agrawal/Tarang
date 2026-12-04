@@ -80,6 +80,13 @@ export interface StreamFrame {
   signals: Record<string, number[]>
   ghost: GhostStatus | null
   events: SystemEvent[]
+  latency_ms?: number | null
+  source_t_start_s?: number | null
+  source_t_end_s?: number | null
+  next_hop_s?: number | null
+  replay_speed?: number | null
+  replay_paused?: boolean | null
+  replay_loop?: boolean | null
 }
 
 export interface FaultSpec {

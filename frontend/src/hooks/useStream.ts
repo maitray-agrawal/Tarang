@@ -4,6 +4,7 @@ import {
   getHealth,
   getMachines,
   getRecoveryStatus,
+  getReplayCurrent,
   getRuns,
   getSensorsHealth,
   getTrustLatest,
@@ -80,15 +81,56 @@ export function useStream({
   const [connectAttempt, setConnectAttempt] = useState<number>(0)
   const [isWakingUp, setIsWakingUp] = useState<boolean>(false)
   const [wsReconnectAttempt, setWsReconnectAttempt] = useState<number>(0)
+  const [measuredFps, setMeasuredFps] = useState<number>(0)
   const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   )
 
   const currentFrameRef = useRef<StreamFrame | null>(currentFrame)
   const recoverySupportedRef = useRef<boolean>(true)
+  const pausedGuardRef = useRef<boolean>(false)
+  const frameArrivalsRef = useRef<Array<{ seq: number; tMs: number }>>([])
   useEffect(() => {
     currentFrameRef.current = currentFrame
   }, [currentFrame])
+
+  const resetFpsWindow = useCallback(() => {
+    frameArrivalsRef.current = []
+    setMeasuredFps(0)
+  }, [])
+
+  const setPausedGuard = useCallback((paused: boolean) => {
+    pausedGuardRef.current = paused
+    if (paused) {
+      frameArrivalsRef.current = []
+      setMeasuredFps(0)
+    }
+  }, [])
+
+  const recordFrameArrival = useCallback((seq: number, isPausedFrame: boolean) => {
+    if (isPausedFrame || pausedGuardRef.current) {
+      setMeasuredFps(0)
+      return
+    }
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const history = frameArrivalsRef.current
+    const prev = history[history.length - 1]
+    if (prev && prev.seq === seq) return
+    if (prev && seq < prev.seq) {
+      // Reset measurement window across loop wrap / seek backwards so jump does not skew FPS.
+      frameArrivalsRef.current = [{ seq, tMs: now }]
+      setMeasuredFps(0)
+      return
+    }
+    const next = [...history.slice(-9), { seq, tMs: now }]
+    frameArrivalsRef.current = next
+    if (next.length >= 2) {
+      const spanS = (next[next.length - 1].tMs - next[0].tMs) / 1000
+      if (spanS > 0.02) {
+        setMeasuredFps(Number(((next.length - 1) / spanS).toFixed(1)))
+      }
+    }
+  }, [])
 
   const loadFallbackScenario = useCallback(
     (scenario: CommandScenario, reason: string) => {
@@ -165,7 +207,8 @@ export function useStream({
   )
 
   const pollSnapshot = useCallback(async () => {
-    const [trust, sensors, eventList, recovery] = await Promise.all([
+    const [atomicFrame, trust, sensors, eventList, recovery] = await Promise.all([
+      getReplayCurrent().catch(() => null),
       getTrustLatest(),
       getSensorsHealth(),
       getEvents(50).catch(() => [] as SystemEvent[]),
@@ -177,12 +220,37 @@ export function useStream({
         : Promise.resolve([] as RecoveryStatusItem[]),
     ])
     const prev = currentFrameRef.current
+    const safeRecovery = Array.isArray(recovery) ? recovery : []
+    if (
+      atomicFrame &&
+      typeof atomicFrame.seq === 'number' &&
+      atomicFrame.trust &&
+      Array.isArray(atomicFrame.modalities)
+    ) {
+      if (pausedGuardRef.current && prev && atomicFrame.seq !== prev.seq) {
+        return
+      }
+      setIsSyntheticDev(false)
+      setDataOrigin(atomicFrame.data_origin)
+      setApiError(null)
+      setCurrentFrame(atomicFrame)
+      setFrameHistory((h) => {
+        const last = h[h.length - 1]
+        if (last && last.seq === atomicFrame.seq) {
+          return [...h.slice(0, -1), atomicFrame]
+        }
+        return [...h.slice(-29), atomicFrame]
+      })
+      if (atomicFrame.events?.length) setEvents(atomicFrame.events)
+      if (safeRecovery.length > 0) setRecoveryStatus(safeRecovery)
+      return
+    }
+
     const safeSensors = Array.isArray(sensors) ? sensors : (prev?.modalities ?? [])
     const safeEvents = Array.isArray(eventList) ? eventList : (prev?.events ?? [])
-    const safeRecovery = Array.isArray(recovery) ? recovery : []
     const synthesizedFromApi: StreamFrameWithMeta = {
-      seq: prev ? prev.seq + 1 : 0,
-      ts: new Date().toISOString(),
+      seq: prev ? prev.seq : 0,
+      ts: prev?.ts ?? '2026-12-02T00:00:00+00:00',
       run_id: prev?.run_id || selectedRunId || 'api-poll',
       window_id: prev?.window_id || 'latest',
       source: trust.data_origin,
@@ -204,13 +272,47 @@ export function useStream({
     setDataOrigin(trust.data_origin)
     setApiError(null)
     setCurrentFrame(synthesizedFromApi)
-    setFrameHistory((h) => [...h.slice(-29), synthesizedFromApi])
+    setFrameHistory((h) => {
+      const last = h[h.length - 1]
+      if (last && last.seq === synthesizedFromApi.seq) {
+        return [...h.slice(0, -1), synthesizedFromApi]
+      }
+      return [...h.slice(-29), synthesizedFromApi]
+    })
     if (safeEvents.length > 0) setEvents(safeEvents)
     if (safeRecovery.length > 0) setRecoveryStatus(safeRecovery)
   }, [selectedRunId])
 
   const refreshTelemetry = useCallback(async (): Promise<ModalityStatus[] | null> => {
     try {
+      const atomicFrame = await getReplayCurrent().catch(() => null)
+      if (
+        atomicFrame &&
+        typeof atomicFrame.seq === 'number' &&
+        atomicFrame.trust &&
+        Array.isArray(atomicFrame.modalities)
+      ) {
+        const recovery = recoverySupportedRef.current
+          ? await getRecoveryStatus().catch(() => {
+              recoverySupportedRef.current = false
+              return null
+            })
+          : null
+        setIsSyntheticDev(false)
+        setDataOrigin(atomicFrame.data_origin)
+        setCurrentFrame(atomicFrame)
+        setFrameHistory((h) => {
+          const last = h[h.length - 1]
+          if (last && last.seq === atomicFrame.seq) {
+            return [...h.slice(0, -1), atomicFrame]
+          }
+          return [...h.slice(-29), atomicFrame]
+        })
+        if (atomicFrame.events?.length) setEvents(atomicFrame.events)
+        if (Array.isArray(recovery) && recovery.length > 0) setRecoveryStatus(recovery)
+        return atomicFrame.modalities
+      }
+
       const sensors = await getSensorsHealth()
       const safeSensors = Array.isArray(sensors) ? sensors : null
       const [trust, eventList, recovery] = await Promise.all([
@@ -352,13 +454,25 @@ export function useStream({
         try {
           const frame = JSON.parse(String(event.data)) as StreamFrame
           if (!frame || !frame.trust || !Array.isArray(frame.modalities)) return
+          const prev = currentFrameRef.current
+          // Ignore delayed in-flight WS ticks while paused unless seq matches frozen frame.
+          if (pausedGuardRef.current && prev && frame.seq !== prev.seq) {
+            return
+          }
+          recordFrameArrival(frame.seq, Boolean(frame.replay_paused))
           setIsSyntheticDev(false)
           setDataOrigin(frame.data_origin)
           setApiError(null)
           setConnectionMode('ws_connected')
           setCurrentFrame(frame)
           setSelectedRunId((cur) => (cur ? cur : frame.run_id))
-          setFrameHistory((h) => [...h.slice(-29), frame])
+          setFrameHistory((h) => {
+            const last = h[h.length - 1]
+            if (last && last.seq === frame.seq) {
+              return [...h.slice(0, -1), frame]
+            }
+            return [...h.slice(-29), frame]
+          })
           if (frame.events?.length) setEvents(frame.events)
         } catch {
           // Ignore malformed WS payloads safely
@@ -481,6 +595,7 @@ export function useStream({
     isWakingUp,
     isBrowserOnline,
     wsReconnectAttempt,
+    measuredFps,
     isSyntheticDev,
     dataOrigin,
     apiError,
@@ -498,5 +613,7 @@ export function useStream({
     setSyntheticScenario,
     refreshTelemetry,
     retryConnection,
+    setPausedGuard,
+    resetFpsWindow,
   }
 }

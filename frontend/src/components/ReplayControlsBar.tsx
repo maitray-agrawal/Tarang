@@ -19,7 +19,40 @@ export interface ReplayControlsBarProps {
   loopEnabled: boolean
   onToggleLoop: () => void
   onOpenShortcuts: () => void
+  sourceTs?: string | null
+  sourceTStartS?: number | null
+  elapsedReplayS?: number
+  measuredFps?: number
+  sourceGapS?: number | null
   disabled?: boolean
+}
+
+function formatDurationMmSs(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds))
+  const mins = Math.floor(whole / 60)
+  const secs = whole % 60
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+function formatSourceTimestamp(
+  sourceTs?: string | null,
+  sourceTStartS?: number | null,
+): string {
+  const offset =
+    typeof sourceTStartS === 'number' && Number.isFinite(sourceTStartS)
+      ? `t=${sourceTStartS.toFixed(1)}s`
+      : null
+  let utcClock: string | null = null
+  if (sourceTs) {
+    const parsed = new Date(sourceTs)
+    if (!Number.isNaN(parsed.getTime())) {
+      utcClock = parsed.toISOString().slice(11, 19) + 'Z'
+    }
+  }
+  if (offset && utcClock) return `${offset} · ${utcClock}`
+  if (offset) return offset
+  if (utcClock) return utcClock
+  return '—'
 }
 
 export function ReplayControlsBar({
@@ -37,10 +70,17 @@ export function ReplayControlsBar({
   loopEnabled,
   onToggleLoop,
   onOpenShortcuts,
+  sourceTs,
+  sourceTStartS,
+  elapsedReplayS = 0,
+  measuredFps = 0,
+  sourceGapS = null,
   disabled = false,
 }: ReplayControlsBarProps) {
   const safeMax = Math.max(1, maxSeq)
   const clampedSeq = Math.min(safeMax, Math.max(0, currentSeq))
+  const endedAtTail = !loopEnabled && isPaused && clampedSeq >= safeMax
+  const displayFps = isPaused ? 0 : Math.max(0, measuredFps)
 
   return (
     <div
@@ -118,6 +158,7 @@ export function ReplayControlsBar({
 
         <button
           type="button"
+          data-testid="replay-loop-indicator"
           aria-pressed={loopEnabled}
           disabled={disabled}
           onClick={onToggleLoop}
@@ -129,11 +170,57 @@ export function ReplayControlsBar({
         >
           Loop: {loopEnabled ? 'On' : 'Off'}
         </button>
+
+        <span
+          data-testid="replay-fps-readout"
+          title="Observed frame arrival rate (Hz / FPS), separate from speed multiplier"
+          className="h-8 px-2.5 rounded-lg border border-[#E6E9EC] bg-[#F8FAFC] inline-flex items-center font-mono text-[11px] font-semibold text-[#0F1B22] tabular-nums"
+        >
+          {displayFps.toFixed(1)} FPS
+        </span>
+
+        {endedAtTail && (
+          <span
+            data-testid="replay-ended-badge"
+            className="h-7 px-2 rounded-md bg-[#FFF7ED] border border-[#F5921E]/40 text-[#9A3412] font-mono text-[11px] font-semibold inline-flex items-center"
+          >
+            End of Run
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 min-w-[200px] flex-1 justify-end">
-        <label className="flex items-center gap-2 min-w-[180px] max-w-xs flex-1">
-          <span className="text-[11px] font-mono text-[#475569] shrink-0">
+      <div className="flex flex-wrap items-center gap-3 min-w-[240px] flex-1 justify-end">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#475569] tabular-nums">
+          <span
+            data-testid="replay-source-timestamp"
+            title="Recorded dataset timestamp from active frame"
+            className="px-2 py-1 rounded bg-[#F8FAFC] border border-[#E6E9EC]"
+          >
+            Source: {formatSourceTimestamp(sourceTs, sourceTStartS)}
+          </span>
+          {sourceGapS !== null && sourceGapS > 0 && (
+            <span
+              data-testid="replay-gap-badge"
+              title="Non-uniform time gap between consecutive recorded machining windows"
+              className="px-2 py-1 rounded bg-[#FFF7ED] border border-[#F5921E]/40 text-[#9A3412] font-semibold"
+            >
+              Gap +{sourceGapS.toFixed(1)}s
+            </span>
+          )}
+          <span
+            data-testid="replay-elapsed-time"
+            title="Wall-clock elapsed playback duration"
+            className="px-2 py-1 rounded bg-[#F8FAFC] border border-[#E6E9EC]"
+          >
+            Elapsed: {formatDurationMmSs(elapsedReplayS)}
+          </span>
+        </div>
+
+        <label className="flex items-center gap-2 min-w-[190px] max-w-xs flex-1">
+          <span
+            data-testid="replay-frame-counter"
+            className="text-[11px] font-mono text-[#475569] shrink-0 tabular-nums"
+          >
             Frame {clampedSeq}/{safeMax}
           </span>
           <input

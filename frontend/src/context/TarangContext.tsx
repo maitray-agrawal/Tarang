@@ -15,6 +15,8 @@ import {
   reconnect,
   resumeReplay,
   seekReplay,
+  setReplayLoop,
+  setReplaySpeed,
   startReplay,
   type ReplayRunSummary,
 } from '../api/client'
@@ -64,6 +66,9 @@ export interface TarangContextValue {
   speed: ReplaySpeed
   loopEnabled: boolean
   maxSeq: number
+  measuredFps: number
+  elapsedReplayS: number
+  sourceGapS: number | null
   togglePauseReplay: () => Promise<void>
   restartReplay: () => Promise<void>
   changeSpeed: (speed: ReplaySpeed) => Promise<void>
@@ -143,6 +148,8 @@ export function TarangProvider({
   const [isPaused, setIsPaused] = useState<boolean>(false)
   const [speed, setSpeed] = useState<ReplaySpeed>(1)
   const [loopEnabled, setLoopEnabled] = useState<boolean>(true)
+  const [elapsedReplayS, setElapsedReplayS] = useState<number>(0)
+  const [sourceGapS, setSourceGapS] = useState<number | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false)
   const [isAboutOpen, setIsAboutOpen] = useState<boolean>(false)
@@ -156,6 +163,7 @@ export function TarangProvider({
   )
 
   const prevSeqRef = useRef<number>(-1)
+  const prevSourceTsRef = useRef<number | null>(null)
 
   const runs = initialRuns && stream.runs.length === 0 ? initialRuns : stream.runs
   const effectiveSelectedRunId =
@@ -170,86 +178,158 @@ export function TarangProvider({
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  // When Loop is Off and playback wraps back from high seq to 0, pause cleanly
+  // Single wall-clock playback elapsed timer (freezes cleanly on Pause, resets on Restart/run change).
   useEffect(() => {
-    const seq = stream.currentFrame?.seq ?? -1
-    if (!loopEnabled && prevSeqRef.current >= maxSeq - 1 && seq === 0 && !isPaused) {
-      prevSeqRef.current = seq
-      if (!stream.isSyntheticDev && !disableNetworkEffects) {
+    if (
+      disableNetworkEffects ||
+      isPaused ||
+      stream.isLoading ||
+      stream.connectionMode === 'disconnected'
+    ) {
+      return
+    }
+    let lastTick = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const timer = window.setInterval(() => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      const deltaS = Math.max(0, (now - lastTick) / 1000)
+      lastTick = now
+      setElapsedReplayS((prev) => prev + deltaS)
+    }, 250)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [disableNetworkEffects, isPaused, stream.connectionMode, stream.isLoading])
+
+  // Track irregular inter-frame source timestamp jumps & sync backend non-loop end-of-run pause.
+  useEffect(() => {
+    const frame = stream.currentFrame
+    if (!frame) return
+    const curT =
+      typeof frame.source_t_start_s === 'number'
+        ? frame.source_t_start_s
+        : Number.isFinite(Date.parse(frame.ts))
+          ? Date.parse(frame.ts) / 1000
+          : null
+    if (curT !== null && prevSourceTsRef.current !== null && frame.seq > prevSeqRef.current) {
+      const dt = curT - prevSourceTsRef.current
+      if (dt > 0.55) {
+        setSourceGapS(Number((dt - 0.5).toFixed(2)))
+      } else if (typeof frame.next_hop_s === 'number' && frame.next_hop_s > 0.55) {
+        setSourceGapS(Number((frame.next_hop_s - 0.5).toFixed(2)))
+      } else {
+        setSourceGapS(null)
+      }
+    } else if (typeof frame.next_hop_s === 'number' && frame.next_hop_s > 0.55) {
+      setSourceGapS(Number((frame.next_hop_s - 0.5).toFixed(2)))
+    } else if (frame.seq === 0) {
+      setSourceGapS(null)
+    }
+    prevSourceTsRef.current = curT
+
+    if (
+      !loopEnabled &&
+      ((frame.replay_paused === true && !isPaused) ||
+        (prevSeqRef.current >= maxSeq - 1 && frame.seq === 0 && !isPaused))
+    ) {
+      prevSeqRef.current = frame.seq
+      stream.setPausedGuard(true)
+      if (!stream.isSyntheticDev && !disableNetworkEffects && frame.replay_paused !== true) {
         void pauseReplay().catch(() => {})
       }
       setIsPaused(true)
       return
     }
-    prevSeqRef.current = seq
+    prevSeqRef.current = frame.seq
   }, [
     disableNetworkEffects,
     isPaused,
     loopEnabled,
     maxSeq,
-    stream.currentFrame?.seq,
+    stream,
+    stream.currentFrame,
     stream.isSyntheticDev,
   ])
 
   const selectRun = useCallback(
     async (runId: string) => {
       stream.setSelectedRunId(runId)
+      stream.resetFpsWindow()
+      setElapsedReplayS(0)
+      setSourceGapS(null)
+      prevSourceTsRef.current = null
       if (stream.isSyntheticDev || disableNetworkEffects || !runId) return
       try {
-        await startReplay({ run_id: runId, speed })
+        stream.setPausedGuard(false)
+        await startReplay({ run_id: runId, speed, loop: loopEnabled })
         setIsPaused(false)
         await stream.refreshTelemetry()
       } catch {
         // Keep selected run id; transport banner shows any backend error
       }
     },
-    [disableNetworkEffects, speed, stream],
+    [disableNetworkEffects, loopEnabled, speed, stream],
   )
 
   const togglePauseReplay = useCallback(async () => {
     if (stream.isSyntheticDev || disableNetworkEffects) {
-      setIsPaused((p) => !p)
+      const nextPaused = !isPaused
+      stream.setPausedGuard(nextPaused)
+      setIsPaused(nextPaused)
       return
     }
     if (isPaused) {
+      stream.setPausedGuard(false)
       await resumeReplay()
       setIsPaused(false)
+      await stream.refreshTelemetry()
     } else {
-      await pauseReplay()
+      stream.setPausedGuard(true)
       setIsPaused(true)
+      await pauseReplay()
     }
-  }, [disableNetworkEffects, isPaused, stream.isSyntheticDev])
+  }, [disableNetworkEffects, isPaused, stream])
 
   const restartReplay = useCallback(async () => {
+    setElapsedReplayS(0)
+    setSourceGapS(null)
+    prevSourceTsRef.current = null
+    stream.resetFpsWindow()
+    stream.setPausedGuard(false)
     if (stream.isSyntheticDev || disableNetworkEffects) {
       setIsPaused(false)
       return
     }
     const rid = effectiveSelectedRunId
     if (!rid) return
-    await startReplay({ run_id: rid, speed })
+    await startReplay({ run_id: rid, speed, loop: loopEnabled })
     setIsPaused(false)
     await stream.refreshTelemetry()
-  }, [disableNetworkEffects, effectiveSelectedRunId, speed, stream])
+  }, [disableNetworkEffects, effectiveSelectedRunId, loopEnabled, speed, stream])
 
   const changeSpeed = useCallback(
     async (nextSpeed: ReplaySpeed) => {
       setSpeed(nextSpeed)
+      stream.resetFpsWindow()
       if (stream.isSyntheticDev || disableNetworkEffects) return
-      const rid = effectiveSelectedRunId
-      if (!rid) return
-      await startReplay({ run_id: rid, speed: nextSpeed }).catch(() => {})
+      await setReplaySpeed(nextSpeed).catch(() => {})
     },
-    [disableNetworkEffects, effectiveSelectedRunId, stream.isSyntheticDev],
+    [disableNetworkEffects, stream],
   )
 
   const toggleLoop = useCallback(() => {
-    setLoopEnabled((cur) => !cur)
-  }, [])
+    setLoopEnabled((cur) => {
+      const next = !cur
+      if (!stream.isSyntheticDev && !disableNetworkEffects) {
+        void setReplayLoop(next).catch(() => {})
+      }
+      return next
+    })
+  }, [disableNetworkEffects, stream.isSyntheticDev])
 
   const seekToSeq = useCallback(
     async (seq: number) => {
       const bounded = Math.max(0, Math.min(maxSeq, Math.round(seq)))
+      stream.resetFpsWindow()
       if (stream.isSyntheticDev || disableNetworkEffects) return
       await seekReplay(bounded)
       await stream.refreshTelemetry()
@@ -419,6 +499,9 @@ export function TarangProvider({
         speed,
         loopEnabled,
         maxSeq,
+        measuredFps: isPaused ? 0 : stream.measuredFps,
+        elapsedReplayS,
+        sourceGapS,
         togglePauseReplay,
         restartReplay,
         changeSpeed,

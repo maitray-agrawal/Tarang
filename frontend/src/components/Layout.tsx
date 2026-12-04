@@ -50,6 +50,9 @@ export function Layout({ children }: { children: ReactNode }) {
     speed,
     loopEnabled,
     maxSeq,
+    measuredFps,
+    elapsedReplayS,
+    sourceGapS,
     togglePauseReplay,
     restartReplay,
     changeSpeed,
@@ -352,6 +355,11 @@ export function Layout({ children }: { children: ReactNode }) {
             loopEnabled={loopEnabled}
             onToggleLoop={toggleLoop}
             onOpenShortcuts={openShortcuts}
+            sourceTs={currentFrame?.ts ?? null}
+            sourceTStartS={currentFrame?.source_t_start_s ?? null}
+            elapsedReplayS={elapsedReplayS}
+            measuredFps={measuredFps}
+            sourceGapS={sourceGapS}
             disabled={isMobileReadOnly}
           />
         </header>

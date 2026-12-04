@@ -8,6 +8,7 @@ import type {
   ModalityStatus,
   ReconnectResponse,
   RecoveryStatusItem,
+  StreamFrame,
   SystemEvent,
   TrustEnvelope,
 } from './types'
@@ -31,6 +32,7 @@ export interface ReplayRunSummary {
 export interface ReplayStartRequest {
   run_id: string
   speed?: number
+  loop?: boolean
 }
 
 export interface FusionWeightsResponse {
@@ -136,6 +138,29 @@ export function seekReplay(seq: number): Promise<void> {
   return request<void>('/api/replay/seek', {
     method: 'POST',
     body: JSON.stringify({ seq }),
+  })
+}
+
+export function getReplayCurrent(): Promise<StreamFrame> {
+  return request<StreamFrame>('/api/replay/current')
+}
+
+export function setReplaySpeed(
+  speed: number,
+): Promise<{ speed: number; seq: number; interval_seconds: number }> {
+  return request<{ speed: number; seq: number; interval_seconds: number }>(
+    '/api/replay/speed',
+    {
+      method: 'POST',
+      body: JSON.stringify({ speed }),
+    },
+  )
+}
+
+export function setReplayLoop(loop: boolean): Promise<{ loop: boolean; seq: number }> {
+  return request<{ loop: boolean; seq: number }>('/api/replay/loop', {
+    method: 'POST',
+    body: JSON.stringify({ loop }),
   })
 }
 
