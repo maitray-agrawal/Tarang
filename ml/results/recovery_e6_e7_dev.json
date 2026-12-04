@@ -1,0 +1,147 @@
+{
+  "generated_at_utc": "2026-12-04T12:43:35.197710+00:00",
+  "dev_runs_only": true,
+  "excluded_test_runs": [
+    "dataset4",
+    "dataset5"
+  ],
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "E6_recovery_latency_and_stability": {
+    "runs_evaluated": [
+      {
+        "run_id": "dataset16",
+        "n_windows": 82,
+        "restored": true,
+        "recovery_latency_windows": 8,
+        "recovery_latency_wall_ms": 305.787,
+        "ramped_pred_flip_rate": 0.539474,
+        "abrupt_pred_flip_rate": 0.618421,
+        "ramped_max_weight_jump": 0.505224,
+        "abrupt_max_weight_jump": 0.396969
+      },
+      {
+        "run_id": "dataset17",
+        "n_windows": 15,
+        "restored": false,
+        "recovery_latency_windows": -1,
+        "recovery_latency_wall_ms": null,
+        "ramped_pred_flip_rate": 0.222222,
+        "abrupt_pred_flip_rate": 0.222222,
+        "ramped_max_weight_jump": 0.0,
+        "abrupt_max_weight_jump": 0.458311
+      },
+      {
+        "run_id": "dataset3",
+        "n_windows": 84,
+        "restored": true,
+        "recovery_latency_windows": 8,
+        "recovery_latency_wall_ms": 208.386,
+        "ramped_pred_flip_rate": 0.307692,
+        "abrupt_pred_flip_rate": 0.307692,
+        "ramped_max_weight_jump": 0.181354,
+        "abrupt_max_weight_jump": 0.106616
+      }
+    ],
+    "restore_success_rate": 0.666667,
+    "mean_latency_windows": 8.0,
+    "mean_latency_wall_ms": 257.0865,
+    "mean_ramped_flip_rate": 0.356463,
+    "mean_abrupt_flip_rate": 0.382778,
+    "mean_ramped_max_weight_jump": 0.228859,
+    "mean_abrupt_max_weight_jump": 0.320632
+  },
+  "E7_drifted_sensor_false_restore": {
+    "n_trials": 9,
+    "false_restore_rate": 0.0,
+    "false_restore_rate_no_drift_ablation": 0.0,
+    "trials": [
+      {
+        "run_id": "dataset16",
+        "modality": "vibration",
+        "drift_severity": 0.25,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset16",
+        "modality": "vibration",
+        "drift_severity": 0.5,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset16",
+        "modality": "vibration",
+        "drift_severity": 1.0,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset17",
+        "modality": "vibration",
+        "drift_severity": 0.25,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset17",
+        "modality": "vibration",
+        "drift_severity": 0.5,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset17",
+        "modality": "vibration",
+        "drift_severity": 1.0,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset3",
+        "modality": "vibration",
+        "drift_severity": 0.25,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset3",
+        "modality": "vibration",
+        "drift_severity": 0.5,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      },
+      {
+        "run_id": "dataset3",
+        "modality": "vibration",
+        "drift_severity": 1.0,
+        "windows_tested": 15,
+        "false_restore_full_gate": false,
+        "rollbacks_full_gate": 1,
+        "false_restore_no_drift_ablation": false
+      }
+    ]
+  }
+}
