@@ -1,0 +1,40 @@
+{
+  "generated_at_utc": "2026-12-04T14:12:26.348075+00:00",
+  "dev_runs_only": true,
+  "excluded_test_runs": [
+    "dataset4",
+    "dataset5"
+  ],
+  "config_hash": "681844e57e2bbae0",
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "added_feature_counts": {
+    "vibration": 8,
+    "acoustic": 12
+  },
+  "uniform_random_null_bal_acc": {
+    "mean": 0.333633,
+    "ci95_low": 0.301021,
+    "ci95_high": 0.365951
+  },
+  "E1_clean_with_spindle_order": {
+    "balanced_accuracy": 0.378626,
+    "macro_f1": 0.342034,
+    "run_cluster_ci95_low": 0.270207,
+    "run_cluster_ci95_high": 0.601919,
+    "excludes_uniform_random_null": false
+  },
+  "scenarios_bal_acc": {
+    "E1": 0.378626,
+    "E2": 0.563714,
+    "E3": 0.232821,
+    "E4": 0.38662
+  },
+  "adopted": false,
+  "decision_note": "NEGATIVE RESULT (NOT ADOPTED): E1 BalAcc 95% run-cluster CI [0.270207, 0.601919] overlaps uniform-random null [0.301021, 0.365951]."
+}
