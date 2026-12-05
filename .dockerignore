@@ -19,6 +19,8 @@ deploy/
 frontend/
 scripts/
 tests/
+video_out/
+**/*.mp4
 backend/.venv/
 backend/tests/
 backend/requirements.txt

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import threading
@@ -10,8 +11,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-import pandas as pd
 
 from app.core.security import ALLOWED_FAULT_SEVERITIES
 from app.repositories.models import TarangRepository
@@ -141,11 +140,33 @@ class FaultBankIndex:
 
     @classmethod
     def from_parquet(cls, path: Path) -> FaultBankIndex:
-        """Parse `fault_bank.parquet` into compact modality-sliced lookup records."""
-        df = pd.read_parquet(path)
-        all_cols = list(df.columns)
+        """Parse `fault_bank.parquet` reading only needed columns to minimize RSS."""
+        import pyarrow.parquet as pq
+
+        all_cols = list(pq.ParquetFile(path).schema_arrow.names)
         feat_cols_by_pref: dict[str, list[str]] = {}
         sdna_cols_by_pref: dict[str, list[str]] = {}
+        needed_cols: list[str] = [
+            "preset",
+            "modality",
+            "fault_type",
+            "severity",
+            "run_id",
+            "window_id",
+        ]
+        for col in (
+            "has_vibration",
+            "has_acoustic",
+            "has_power",
+            "injected_missing_ratio",
+            "clean_target_reliability",
+            "vibration_json",
+            "acoustic_json",
+            "power_json",
+        ):
+            if col in all_cols:
+                needed_cols.append(col)
+
         for pref in MODALITY_PREFIX.values():
             feat_cols_by_pref[pref] = [
                 col
@@ -161,12 +182,22 @@ class FaultBankIndex:
                 for col in all_cols
                 if col.startswith(f"sdna_{pref}_") and col not in {rel_col, ft_col}
             ]
+            needed_cols.extend(feat_cols_by_pref[pref])
+            needed_cols.extend(sdna_cols_by_pref[pref])
+            for meta_sdna in (rel_col, ft_col):
+                if meta_sdna in all_cols:
+                    needed_cols.append(meta_sdna)
+
+        dedup_cols = list(dict.fromkeys(needed_cols))
+        table = pq.read_table(path, columns=dedup_cols)
+        rows = table.to_pylist()
+        del table
 
         entries: dict[tuple[str, float, str], FaultBankEntry] = {}
         runs: set[str] = set()
         presets: set[str] = set()
 
-        for row in df.to_dict(orient="records"):
+        for row in rows:
             preset = str(row["preset"])
             mod = Modality(str(row["modality"]))
             f_type = FailureType(str(row["fault_type"]))
@@ -208,6 +239,9 @@ class FaultBankIndex:
             entries[(preset, severity, window_id)] = entry
             runs.add(run_id)
             presets.add(preset)
+
+        del rows
+        gc.collect()
 
         logger.info(
             "Loaded FaultBankIndex (%d entries, %d runs, %d presets) from %s",

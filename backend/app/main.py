@@ -199,6 +199,7 @@ def create_app(
         default_replay=replay_service,
         tarang_env=settings.TARANG_ENV,
         max_sessions=settings.MAX_REPLAY_SESSIONS,
+        idle_ttl_s=settings.REPLAY_SESSION_IDLE_TTL_S,
     )
     rate_limiter = SlidingWindowRateLimiter(
         max_requests=settings.MUTATION_RATE_LIMIT_PER_MIN,

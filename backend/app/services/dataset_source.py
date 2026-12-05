@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import threading
 from abc import ABC, abstractmethod
@@ -9,8 +10,6 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-
-import pandas as pd
 
 from app.core.security import RUN_ID_REGEX
 from app.schemas import (
@@ -109,6 +108,8 @@ class DatasetFrameSource(FrameSource):
         self._recovery_service = recovery_service or RecoveryService()
         self._lock = threading.RLock()
 
+        import pandas as pd
+
         feat_df = pd.read_parquet(self._dir / f"features_{config}.parquet")
         sig_df = pd.read_parquet(self._dir / f"signal_store_{config}.parquet")
 
@@ -163,6 +164,9 @@ class DatasetFrameSource(FrameSource):
 
         if not self._runs:
             raise ValueError("No replayable dataset runs constructed from signal store.")
+
+        del feat_df, sig_df, feat_by_wid
+        gc.collect()
 
         ordered_ids = [r["run_id"] for r in self._run_catalog]
         if default_run_id and default_run_id in self._runs:

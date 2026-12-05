@@ -124,3 +124,23 @@ PY
 1. Open `$FRONTEND_URL` cleanly after Render has been idle >15 min → verify cold-start `"Backend waking up"` state clears once `/health` returns `200`, `Replay` badge displays, and `wss://.../ws/stream` connects.
 2. **Guided Demo**: confirm normal replay (`dataset16`), trigger **Acoustic Noise** fault (severity `1.0`) → `acoustic` weight drops to `0.0` (`recovery_phase=failed`), add a second fault (`Drop Vibration`) → `TrustEnvelopeCard` & `AbstainReasonCard` show abstention (`failed sensor`), clear/click **Reconnect** → phase progresses `failed -> probation (5 windows) -> restoring (0.25..1.0) -> healthy` with measured `latency_ms`.
 3. Open `/signals`, `/failures`, `/bench`, and reload each directly (`F5`) to confirm Vercel SPA routing returns `200` and `/bench` renders `E1`–`E7` from `/api/experiments`.
+
+---
+
+## 5. Measured Container RSS, Wake-Up & Session Limits (`--memory=512m`, `PORT=10000`)
+
+Measured locally in Docker Desktop (`python:3.11-slim`, `TARANG_ENV=prod`, `REPLAY_SOURCE=dataset`, `--memory=512m`, `PORT=10000`) running `tests/e2e/test_golden_path_playwright.py` and a continuous `300 s` multi-session WebSocket + fault-injection + recovery replay:
+
+| Metric | Baseline (`4` sessions, cap `64`) | Optimized (`12` rotating sessions, cap `8`) | Notes |
+|---|---:|---:|---|
+| **Idle RSS** | `316.20 MiB` | **`292.70 MiB`** | `-23.50 MiB` via `MALLOC_ARENA_MAX=2`, `--workers 1`, lazy imports, column-pruned `fault_bank.parquet`, startup DataFrame `gc` |
+| **Golden-Path E2E RSS (max / mean)** | `321.30 / 318.70 MiB` | **`293.50 / 292.60 MiB`** | `test_golden_path_playwright.py` (`1 passed`) |
+| **5-Min Fault Replay Peak RSS** | `337.10 MiB` | **`294.20 MiB`** | Target `< 350 MiB` (`-42.90 MiB` peak reduction) |
+| **5-Min Steady-State Tail RSS** | `323.68 MiB` | **`293.07 MiB`** | Flat (`292.30 MiB` final); `OOMKilled=false`, Exit `0` |
+| **Container Cold Wake Time (`/health`)** | `4.171 s` (warm disk cache) | **`12.890 s – 14.891 s`** | Cold container boot to `/health 200` (`model_loaded: true`) |
+| **Sleep (`40 s`) -> UI Auto-Recovery** | *(no auto-recovery from offline)* | **`17.36 s` after start** (`~2.47 s` after `/health`) | `useStream.ts` polls `/health` (`3 s`) while in `"Recorded demo session (offline)"` and switches back to live `WS Stream Active` automatically |
+
+### Applied Runtime Hardening for Render Free
+- **Process & Allocator (`backend/Dockerfile`)**: single Uvicorn worker (`--workers 1`) and `MALLOC_ARENA_MAX=2` to prevent glibc arena growth under thread pools.
+- **Lazy Imports & Column Pruning (`faults.py`, `dataset_source.py`, `signal_dna.py`)**: read only required columns from `backend/demo_data/fault_bank.parquet` directly via `pyarrow.parquet`, drop unused `ctx_*` / raw metadata columns, free temporary startup tables immediately, and defer training-only `sklearn` / `joblib` / `pandas` imports.
+- **Session Cap & Idle Eviction (`SessionReplayManager` in `core/config.py`, `services/replay.py`)**: bounded `MAX_REPLAY_SESSIONS=8` with LRU + `REPLAY_SESSION_IDLE_TTL_S=300.0` automatic idle eviction (`tests/chaos/test_defect_regressions_and_recovery.py`).

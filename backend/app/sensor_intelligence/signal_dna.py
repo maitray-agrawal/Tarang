@@ -7,13 +7,14 @@ import time
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import joblib
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.isotonic import IsotonicRegression
-from sklearn.linear_model import LogisticRegression
+
+if TYPE_CHECKING:
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    from sklearn.isotonic import IsotonicRegression
+    from sklearn.linear_model import LogisticRegression
 
 try:
     from threadpoolctl import threadpool_limits
@@ -449,10 +450,16 @@ def apply_calibrator(
     p = np.clip(np.asarray(raw_p_healthy, dtype=np.float64), 1e-4, 1.0 - 1e-4)
     if calibrator is None or method == "identity":
         return p
-    if method == "isotonic" and isinstance(calibrator, IsotonicRegression):
-        return np.clip(calibrator.predict(p), 0.0, 1.0)
-    if method == "platt" and isinstance(calibrator, LogisticRegression):
-        return np.clip(calibrator.predict_proba(_logit(p).reshape(-1, 1))[:, 1], 0.0, 1.0)
+    if method == "isotonic":
+        from sklearn.isotonic import IsotonicRegression
+
+        if isinstance(calibrator, IsotonicRegression):
+            return np.clip(calibrator.predict(p), 0.0, 1.0)
+    if method == "platt":
+        from sklearn.linear_model import LogisticRegression
+
+        if isinstance(calibrator, LogisticRegression):
+            return np.clip(calibrator.predict_proba(_logit(p).reshape(-1, 1))[:, 1], 0.0, 1.0)
     return p
 
 
@@ -494,6 +501,9 @@ def fit_reliability_calibrator(
     y_bin = np.asarray(y_healthy, dtype=np.int64)
     if len(set(y_bin.tolist())) < 2:
         return None, "identity", 0.5, {"raw_ece": 0.0, "calibrated_ece": 0.0}
+
+    from sklearn.isotonic import IsotonicRegression
+    from sklearn.linear_model import LogisticRegression
 
     iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
     iso.fit(raw, y_bin)
@@ -561,6 +571,8 @@ class SignalDNAModel:
         seed: int = 42,
     ) -> SignalDNAModel:
         """Fit per-modality fault-type classifiers strictly on TRAIN examples."""
+        from sklearn.ensemble import HistGradientBoostingClassifier
+
         clf_by_mod: dict[str, HistGradientBoostingClassifier] = {}
         for mod, X_mod in X_by_mod.items():
             clf = HistGradientBoostingClassifier(
@@ -691,12 +703,16 @@ class SignalDNAModel:
 
     def save(self, path: Path) -> None:
         """Persist SignalDNAModel artifact with joblib."""
+        import joblib
+
         path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(self, path)
 
     @classmethod
     def load(cls, path: Path) -> SignalDNAModel:
         """Load persisted SignalDNAModel artifact and enforce single-thread inference."""
+        import joblib
+
         obj = joblib.load(path)
         if not isinstance(obj, cls):
             raise TypeError(f"Expected SignalDNAModel in {path}, got {type(obj)}")

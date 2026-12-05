@@ -281,3 +281,44 @@ def test_recovery_state_machine_probation_ramp_latency_and_rollback() -> None:
     # MTConnect reconnect must return 422 at API boundary
     with pytest.raises(KeyError):
         rsm.tracker(Modality.MTCONNECT)
+
+
+def test_session_replay_manager_cap_at_8_and_idle_eviction(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SessionReplayManager defaults to MAX_REPLAY_SESSIONS=8 and evicts LRU + idle sessions."""
+    from app.services import replay as replay_mod
+
+    default_settings = Settings()
+    assert default_settings.MAX_REPLAY_SESSIONS == 8
+    assert default_settings.REPLAY_SESSION_IDLE_TTL_S == 300.0
+
+    clock = {"now": 100.0}
+    monkeypatch.setattr(replay_mod.time, "monotonic", lambda: clock["now"])
+
+    db_path = tmp_path / "sess_cap.db"
+    settings = Settings(
+        DATABASE_URL=f"sqlite:///{db_path.as_posix()}",
+        TARANG_ENV="test",
+        REPLAY_SOURCE="dataset",
+        REPLAY_SESSION_IDLE_TTL_S=60.0,
+    )
+    app = create_app(settings)
+    mgr = app.state.session_manager
+    assert mgr._max_sessions == 8
+
+    # Creating 14 distinct visitor sessions never exceeds cap=8
+    with TestClient(app) as client:
+        for idx in range(14):
+            clock["now"] += 1.0
+            res = client.get("/api/replay/current", headers={"X-Session-ID": f"sess_cap_{idx:02d}"})
+            assert res.status_code == 200
+            assert mgr.session_count() <= 8
+        assert mgr.session_count() == 8
+
+        # Advance past idle TTL -> non-default idle sessions evict down to default only
+        clock["now"] += 120.0
+        evicted = mgr.evict_idle_sessions()
+        assert evicted == 7
+        assert mgr.session_count() == 1

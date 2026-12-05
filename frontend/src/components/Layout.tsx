@@ -414,7 +414,7 @@ export function Layout({ children }: { children: ReactNode }) {
               className="rounded-xl border border-[#0E7C7B]/35 bg-[#F0FDFA] text-[#0A5C5B] px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
             >
               <span className="font-mono font-semibold">
-                Backend waking up — initializing Hugging Face / API container. Telemetry will stream automatically once ready.
+                Backend waking up — waiting for API container. Telemetry will stream automatically once ready.
               </span>
             </div>
           </div>

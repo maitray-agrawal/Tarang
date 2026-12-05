@@ -86,6 +86,106 @@ describe('D4-FRONTEND-CORE Offline Recording, Research Bench Splits, and Guided 
     expect(screen.getByTestId('replay-frame-counter').textContent).toMatch(/Frame [01]\/3/)
   })
 
+  it('automatically leaves offline recording and restores live data when a sleeping backend wakes up after 40s', async () => {
+    vi.useFakeTimers()
+    const rawJson = JSON.stringify(buildTestRecordingBundle())
+    const liveFrame = buildSyntheticScenario('normal').frame
+    let backendAwake = false
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/demo-recording.json')) {
+        return new Response(rawJson, { status: 200 })
+      }
+      if (!backendAwake) {
+        throw new TypeError('Failed to fetch')
+      }
+      if (url.includes('/health')) {
+        return new Response(
+          JSON.stringify({ status: 'ok', version: '0.1.0', model_loaded: true }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.includes('/api/machines')) {
+        return new Response(JSON.stringify([liveFrame.machine]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.includes('/api/runs')) {
+        return new Response(
+          JSON.stringify([
+            {
+              run_id: 'dataset16',
+              label: 'dataset16 — normal',
+              ground_truth_label: 'normal',
+              window_count: 81,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.includes('/api/replay/current')) {
+        return new Response(
+          JSON.stringify({ ...liveFrame, seq: 7, run_id: 'dataset16', data_origin: 'replay' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.includes('/api/trust/latest')) {
+        return new Response(JSON.stringify(liveFrame.trust), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.includes('/api/sensors/health')) {
+        return new Response(JSON.stringify(liveFrame.modalities), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response('[]', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <TarangProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </TarangProvider>,
+    )
+
+    // Shows waking-up banner before 10s
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2200)
+    })
+    expect(screen.getByTestId('backend-waking-banner')).toBeTruthy()
+
+    // Falls back to Recorded demo session (offline) after 10s while backend sleeps
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8200)
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve()
+      }
+    })
+    expect(screen.getByTestId('offline-recording-banner')).toBeTruthy()
+
+    // Simulate backend container starting 40s after frontend load
+    backendAwake = true
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30500)
+      for (let i = 0; i < 10; i += 1) {
+        await Promise.resolve()
+      }
+    })
+
+    expect(screen.queryByTestId('offline-recording-banner')).toBeNull()
+    expect(screen.getByTestId('stream-origin-badge').textContent).not.toContain('offline')
+  })
+
   it('renders Research Bench E1-E7, DEV/Test/LORO tabs, 95% CIs, Random Null badges, Risk-Coverage vs Random, and honest split empty states', async () => {
     const devExperiments: ExperimentResult[] = [
       {

@@ -34,7 +34,8 @@ class Settings(BaseSettings):
     WS_MAX_MESSAGE_BYTES: int = 1024
     WS_IDLE_TIMEOUT_S: float = 300.0
     WS_SEND_TIMEOUT_S: float = 1.0
-    MAX_REPLAY_SESSIONS: int = 64
+    MAX_REPLAY_SESSIONS: int = 8
+    REPLAY_SESSION_IDLE_TTL_S: float = 300.0
     MAX_DB_ROWS_PER_SESSION: int = 250
     HANDLER_TIMEOUT_S: float = 10.0
 

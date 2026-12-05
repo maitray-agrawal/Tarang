@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -657,36 +658,69 @@ class ReplayService:
 
 
 class SessionReplayManager:
-    """Bounded per-session replay & fault state isolation manager (LRU cap=64)."""
+    """Bounded per-session replay & fault state isolation manager (LRU cap=8, idle eviction)."""
 
     def __init__(
         self,
         *,
         default_replay: ReplayService,
         tarang_env: str,
-        max_sessions: int = 64,
+        max_sessions: int = 8,
+        idle_ttl_s: float = 300.0,
     ) -> None:
         self._default_replay = default_replay
         self._tarang_env = tarang_env
         self._max_sessions = max(2, int(max_sessions))
+        self._idle_ttl_s = max(0.0, float(idle_ttl_s))
         self._sessions: OrderedDict[str, ReplayService] = OrderedDict()
+        self._last_seen: dict[str, float] = {}
+        now = time.monotonic()
         self._sessions["default"] = default_replay
+        self._last_seen["default"] = now
         self._lock = threading.Lock()
+
+    def _evict_idle_locked(self, now: float) -> int:
+        if self._idle_ttl_s <= 0.0:
+            return 0
+        evicted = 0
+        for key in list(self._sessions.keys()):
+            if key == "default":
+                continue
+            last_ts = self._last_seen.get(key, now)
+            if (now - last_ts) >= self._idle_ttl_s:
+                self._sessions.pop(key, None)
+                self._last_seen.pop(key, None)
+                evicted += 1
+        return evicted
+
+    def evict_idle_sessions(self) -> int:
+        """Evict non-default sessions idle beyond `idle_ttl_s` and return evicted count."""
+        now = time.monotonic()
+        with self._lock:
+            return self._evict_idle_locked(now)
 
     def get_session(self, session_id: str) -> ReplayService:
         """Return isolated ReplayService for `session_id`, cloning read-only source."""
         sid = session_id.strip() or "default"
+        now = time.monotonic()
         with self._lock:
+            self._evict_idle_locked(now)
             existing = self._sessions.get(sid)
             if existing is not None:
                 self._sessions.move_to_end(sid)
+                self._last_seen[sid] = now
                 return existing
 
-            if len(self._sessions) >= self._max_sessions:
+            while len(self._sessions) >= self._max_sessions:
+                evicted_one = False
                 for evict_key in list(self._sessions.keys()):
                     if evict_key != "default":
                         self._sessions.pop(evict_key, None)
+                        self._last_seen.pop(evict_key, None)
+                        evicted_one = True
                         break
+                if not evicted_one:
+                    break
 
             tmpl_src = self._default_replay._source
             tmpl_faults = self._default_replay._fault_service
@@ -713,6 +747,7 @@ class SessionReplayManager:
                 seed_on_init=False,
             )
             self._sessions[sid] = replay
+            self._last_seen[sid] = now
             return replay
 
     def session_count(self) -> int:

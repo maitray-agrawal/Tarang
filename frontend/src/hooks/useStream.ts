@@ -588,6 +588,7 @@ export function useStream({
     let wakeUpTimer: number | null = null
     let offlineDeadlineTimer: number | null = null
     let retryProbeTimer: number | null = null
+    let offlineRecoveryTimer: number | null = null
     let reconnectDelayMs = 2000
 
     const clearTimers = () => {
@@ -615,7 +616,39 @@ export function useStream({
         window.clearTimeout(retryProbeTimer)
         retryProbeTimer = null
       }
+      if (offlineRecoveryTimer !== null) {
+        window.clearInterval(offlineRecoveryTimer)
+        offlineRecoveryTimer = null
+      }
       clearOfflineTimer()
+    }
+
+    const startOfflineRecoveryProbe = () => {
+      if (disposed || disableNetworkEffects || offlineRecoveryTimer !== null) return
+      let probing = false
+      offlineRecoveryTimer = window.setInterval(() => {
+        if (disposed || probing) return
+        probing = true
+        void getHealth()
+          .then(() => {
+            if (disposed) return
+            if (offlineRecoveryTimer !== null) {
+              window.clearInterval(offlineRecoveryTimer)
+              offlineRecoveryTimer = null
+            }
+            clearOfflineTimer()
+            setIsOfflineRecording(false)
+            setIsWakingUp(false)
+            setApiError(null)
+            setConnectAttempt((n) => n + 1)
+          })
+          .catch(() => {
+            // Backend still sleeping; continue recorded offline playback until healthy
+          })
+          .finally(() => {
+            probing = false
+          })
+      }, 3000)
     }
 
     const activateOfflineFallback = async (reason: string) => {
@@ -627,6 +660,9 @@ export function useStream({
           ? 'Backend unreachable after 10 s — offline demo recording unavailable.'
           : reason
         loadFallbackScenario(syntheticScenario, fallbackReason)
+      }
+      if (!disposed) {
+        startOfflineRecoveryProbe()
       }
     }
 
