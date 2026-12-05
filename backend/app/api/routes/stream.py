@@ -21,6 +21,14 @@ async def stream_frames(websocket: WebSocket) -> None:
     ws_mgr: WebSocketConnectionManager = websocket.app.state.ws_manager
     client_ip = get_client_ip(websocket)
 
+    if settings.is_prod:
+        origin = websocket.headers.get("origin")
+        allowed_origins = set(settings.cors_origins_list)
+        if origin is not None and (not allowed_origins or origin not in allowed_origins):
+            await websocket.accept()
+            await websocket.close(code=1008, reason="WebSocket origin rejected.")
+            return
+
     allowed, reject_reason = ws_mgr.try_acquire(client_ip)
     if not allowed:
         await websocket.accept()

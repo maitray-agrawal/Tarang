@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { Layout } from './components/Layout'
 import { TarangProvider } from './context/TarangContext'
 import { CommandCenter } from './pages/CommandCenter'
@@ -22,11 +23,13 @@ export function AppRoutes() {
 
 export function App() {
   return (
-    <TarangProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </TarangProvider>
+    <AppErrorBoundary>
+      <TarangProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </TarangProvider>
+    </AppErrorBoundary>
   )
 }
 

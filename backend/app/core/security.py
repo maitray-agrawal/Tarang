@@ -44,10 +44,12 @@ _SECRET_LEAK_RE = re.compile(
 
 
 def get_client_ip(conn: HTTPConnection) -> str:
-    """Resolve client IP safely for rate limiting and WebSocket per-IP caps."""
-    forwarded = conn.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    if forwarded and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", forwarded):
-        return forwarded
+    """Resolve client IP safely from rightmost proxy hop for rate limits & WS caps."""
+    raw_xff = conn.headers.get("x-forwarded-for", "")
+    if raw_xff:
+        hops = [h.strip() for h in raw_xff.split(",") if h.strip()]
+        if hops and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", hops[-1]):
+            return hops[-1]
     if conn.client is not None and conn.client.host:
         return str(conn.client.host)[:64]
     return "local"

@@ -330,15 +330,26 @@ export function useStream({
         const res = await fetch('/demo-recording.json')
         if (!res.ok) return false
         const bundle = (await res.json()) as RecordedDemoBundle
-        if (
-          !bundle ||
-          bundle.recording !== true ||
-          !Array.isArray(bundle.frames) ||
-          bundle.frames.length === 0
-        ) {
+        if (!bundle || bundle.recording !== true || !Array.isArray(bundle.frames)) {
           return false
         }
-        offlineFramesRef.current = bundle.frames
+        const validFrames = bundle.frames.filter(
+          (f): f is RecordedDemoFrame =>
+            Boolean(f) &&
+            typeof f.seq === 'number' &&
+            typeof f.run_id === 'string' &&
+            Boolean(f.trust) &&
+            typeof f.trust.abstained === 'boolean' &&
+            typeof f.trust.confidence === 'number' &&
+            Array.isArray(f.modalities) &&
+            f.modalities.length > 0 &&
+            Boolean(f.signals) &&
+            Array.isArray(f.signals.vibration),
+        )
+        if (validFrames.length === 0) {
+          return false
+        }
+        offlineFramesRef.current = validFrames
         offlineIdxRef.current = 0
         setIsWakingUp(false)
         setIsSyntheticDev(false)
@@ -612,7 +623,10 @@ export function useStream({
       clearTimers()
       const loaded = await loadOfflineRecording(reason)
       if (!loaded && !disposed) {
-        loadFallbackScenario(syntheticScenario, reason)
+        const fallbackReason = reason.includes('Recorded demo session')
+          ? 'Backend unreachable after 10 s — offline demo recording unavailable.'
+          : reason
+        loadFallbackScenario(syntheticScenario, fallbackReason)
       }
     }
 

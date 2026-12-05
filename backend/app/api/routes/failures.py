@@ -82,8 +82,13 @@ def delete_failure(fault_id: str, request: Request) -> dict[str, object]:
     cleared = fault_service.clear_fault(clean_id)
     if not cleared:
         raise HTTPException(status_code=404, detail="Fault injection was not found.")
+    current_run_id: str | None = None
+    try:
+        current_run_id = replay.current_frame().run_id
+    except RuntimeError:
+        current_run_id = None
     if removed_mod is not None and not fault_service.has_active_fault_for_modality(
-        removed_mod
+        removed_mod, run_id=current_run_id
     ):
         replay.recovery_service.reset_modality(removed_mod)
     replay.refresh_current_frame()

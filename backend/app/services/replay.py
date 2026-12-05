@@ -432,6 +432,20 @@ class ReplayService:
                     source.select_run(run_id)
             self._speed = max(0.25, min(8.0, float(speed)))
             self._running = True
+            target_run = (
+                run_id
+                if run_id is not None
+                else (
+                    source.run_id
+                    if isinstance(source, DatasetFrameSource)
+                    else DevFrameSource.RUN_ID
+                )
+            )
+            for mod in (Modality.VIBRATION, Modality.ACOUSTIC, Modality.POWER):
+                if not self._fault_service.has_active_fault_for_modality(
+                    mod, run_id=target_run
+                ):
+                    self._recovery_service.reset_modality(mod)
             frame = source.reset()
             if isinstance(source, DevFrameSource):
                 frame = self._apply_dev_overlay(frame, advance_recovery=True)

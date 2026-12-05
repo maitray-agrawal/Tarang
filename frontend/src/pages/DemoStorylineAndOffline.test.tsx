@@ -199,4 +199,41 @@ describe('D4-FRONTEND-CORE Offline Recording, Research Bench Splits, and Guided 
       ),
     ).toBeTruthy()
   })
+
+  it('fails gracefully without crashing when /demo-recording.json contains corrupt/incomplete frames', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes('/demo-recording.json')) {
+          return new Response(
+            JSON.stringify({
+              recording: true,
+              frames: [{ seq: 0, run_id: 'dataset3' }],
+            }),
+            { status: 200 },
+          )
+        }
+        throw new Error('backend unreachable')
+      }),
+    )
+
+    render(
+      <TarangProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </TarangProvider>,
+    )
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500)
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve()
+      }
+    })
+
+    // Corrupt offline frame rejected rather than crashing CommandCenter
+    expect(screen.queryByText(/Recorded demo session \(offline\)/i)).toBeNull()
+  })
 })

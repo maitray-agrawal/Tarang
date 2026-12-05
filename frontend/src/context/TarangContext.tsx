@@ -193,12 +193,13 @@ export function TarangProvider({
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  // Sync offline replay speed & loop controls cleanly.
+  // Sync offline replay speed & loop controls cleanly without re-creating interval on every frame.
+  const { isOfflineRecording, setOfflinePlaybackParams } = stream
   useEffect(() => {
-    if (stream.isOfflineRecording) {
-      stream.setOfflinePlaybackParams(speed, loopEnabled)
+    if (isOfflineRecording) {
+      setOfflinePlaybackParams(speed, loopEnabled)
     }
-  }, [loopEnabled, speed, stream])
+  }, [loopEnabled, speed, isOfflineRecording, setOfflinePlaybackParams])
 
   // Single wall-clock playback elapsed timer (freezes cleanly on Pause, resets on Restart/run change).
   useEffect(() => {

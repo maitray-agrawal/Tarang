@@ -356,10 +356,15 @@ class FaultService:
             entry = self._faults.get(fault_id)
             return entry[1].modality if entry is not None else None
 
-    def has_active_fault_for_modality(self, modality: Modality) -> bool:
-        """Return whether any active fault currently targets `modality`."""
+    def has_active_fault_for_modality(
+        self, modality: Modality, *, run_id: str | None = None
+    ) -> bool:
+        """Return whether any active fault currently targets `modality` (optionally scoped)."""
         with self._lock:
-            return any(spec.modality == modality for _, spec in self._faults.values())
+            return any(
+                spec.modality == modality and (run_id is None or flt_run in {run_id, "global"})
+                for flt_run, spec in self._faults.values()
+            )
 
     def clear_fault(self, fault_id: str) -> bool:
         """Remove a registered fault from active state and mark inactive in repository."""
