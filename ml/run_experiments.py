@@ -296,6 +296,90 @@ def _predict_tarang_e1_e5(
     return cal_probs, abstained
 
 
+def _fit_predict_baseline_on_split(
+    method: str,
+    df_tr: pd.DataFrame,
+    va_scenarios: dict[str, tuple[pd.DataFrame, str | None]],
+    groups: dict[str, list[str]],
+    power_linked: list[str],
+    seed: int,
+) -> dict[str, np.ndarray]:
+    """Fit one baseline method on `df_tr` and return E1..E5 prediction probabilities."""
+    from sklearn.preprocessing import StandardScaler
+
+    y_tr = df_tr["label"].to_numpy(dtype=object)
+    all_fusion_cols = [
+        *groups["vibration"],
+        *groups["acoustic"],
+        *groups["power"],
+        *groups["context"],
+    ]
+    out: dict[str, np.ndarray] = {}
+
+    if method.startswith("B1_"):
+        mod = method.split("_", 1)[1]
+        cols = groups[mod]
+        sc_lr = StandardScaler()
+        X_tr_s = sc_lr.fit_transform(df_tr[cols].to_numpy(dtype=np.float64))
+        clf = _build_estimator("hgb", seed)
+        clf.fit(X_tr_s, y_tr)
+        for sc, (df_va_sc, _) in va_scenarios.items():
+            X_va_s = sc_lr.transform(df_va_sc[cols].to_numpy(dtype=np.float64))
+            out[sc] = _align_probs(clf, clf.predict_proba(X_va_s))
+        return out
+
+    if method == "B2_early_fusion":
+        sc_lr = StandardScaler()
+        X_tr_s = sc_lr.fit_transform(df_tr[all_fusion_cols].to_numpy(dtype=np.float64))
+        clf = _build_estimator("hgb", seed)
+        clf.fit(X_tr_s, y_tr)
+        for sc, (df_va_sc, _) in va_scenarios.items():
+            X_va_s = sc_lr.transform(df_va_sc[all_fusion_cols].to_numpy(dtype=np.float64))
+            out[sc] = _align_probs(clf, clf.predict_proba(X_va_s))
+        return out
+
+    if method == "B3_late_fusion":
+        mod_fits = []
+        for idx, mod in enumerate(PHYSICAL_MODALITIES):
+            cols = groups[mod]
+            sc_m = StandardScaler()
+            X_tr_m = sc_m.fit_transform(df_tr[cols].to_numpy(dtype=np.float64))
+            clf_m = _build_estimator("hgb", seed + idx * 101)
+            clf_m.fit(X_tr_m, y_tr)
+            mod_fits.append((cols, sc_m, clf_m))
+        for sc, (df_va_sc, _) in va_scenarios.items():
+            p_list_m = [
+                _align_probs(
+                    clf_m,
+                    clf_m.predict_proba(sc_m.transform(df_va_sc[cols].to_numpy(dtype=np.float64))),
+                )
+                for cols, sc_m, clf_m in mod_fits
+            ]
+            avg = np.mean(p_list_m, axis=0)
+            out[sc] = avg / np.maximum(np.sum(avg, axis=1, keepdims=True), 1e-12)
+        return out
+
+    if method == "B4_mask_aware":
+        X_aug, y_aug = _augment_b4_training(
+            df_tr, y_tr, groups, power_linked, all_fusion_cols, seed=seed
+        )
+        sc_lr = StandardScaler()
+        X_aug_s = sc_lr.fit_transform(X_aug)
+        clf = _build_estimator("hgb", seed)
+        clf.fit(X_aug_s, y_aug)
+        for sc, (df_va_sc, forced_drop) in va_scenarios.items():
+            va_masks = np.ones((len(df_va_sc), 3), dtype=np.float64)
+            if forced_drop is not None:
+                va_masks[:, PHYSICAL_MODALITIES.index(forced_drop)] = 0.0
+            X_va_masked = _mask_feature_matrix(
+                df_va_sc, groups, power_linked, va_masks, all_fusion_cols
+            )
+            out[sc] = _align_probs(clf, clf.predict_proba(sc_lr.transform(X_va_masked)))
+        return out
+
+    raise ValueError(f"Unsupported baseline method: {method!r}")
+
+
 def run_all_dev_experiments(
     *,
     data_dir: Path = REPO_ROOT / "data" / "processed",
@@ -388,86 +472,18 @@ def run_all_dev_experiments(
         )
 
     # Fit each baseline ONCE per (method, fold, seed) and predict all E1..E5 validation sets
-    from sklearn.preprocessing import StandardScaler
-
     baseline_seed_probs: dict[str, dict[str, list[np.ndarray]]] = {
         sc: {m: [] for m in BASELINE_METHODS} for sc in scenarios_e1_e5
     }
-    all_fusion_cols = [
-        *groups["vibration"],
-        *groups["acoustic"],
-        *groups["power"],
-        *groups["context"],
-    ]
     for m in BASELINE_METHODS:
         for sd in seeds:
             per_sc_folds: dict[str, list[np.ndarray]] = {sc: [] for sc in scenarios_e1_e5}
             for fc in fold_cache:
-                df_tr = fc["df_tr"]
-                y_tr = df_tr["label"].to_numpy(dtype=object)
-                if m.startswith("B1_"):
-                    mod = m.split("_", 1)[1]
-                    cols = groups[mod]
-                    sc_lr = StandardScaler()
-                    X_tr_s = sc_lr.fit_transform(df_tr[cols].to_numpy(dtype=np.float64))
-                    clf = _build_estimator("hgb", sd)
-                    clf.fit(X_tr_s, y_tr)
-                    for sc in scenarios_e1_e5:
-                        df_va_sc, _ = fc["va_scenarios"][sc]
-                        X_va_s = sc_lr.transform(df_va_sc[cols].to_numpy(dtype=np.float64))
-                        per_sc_folds[sc].append(_align_probs(clf, clf.predict_proba(X_va_s)))
-                elif m == "B2_early_fusion":
-                    sc_lr = StandardScaler()
-                    X_tr_s = sc_lr.fit_transform(df_tr[all_fusion_cols].to_numpy(dtype=np.float64))
-                    clf = _build_estimator("hgb", sd)
-                    clf.fit(X_tr_s, y_tr)
-                    for sc in scenarios_e1_e5:
-                        df_va_sc, _ = fc["va_scenarios"][sc]
-                        X_va_s = sc_lr.transform(df_va_sc[all_fusion_cols].to_numpy(dtype=np.float64))
-                        per_sc_folds[sc].append(_align_probs(clf, clf.predict_proba(X_va_s)))
-                elif m == "B3_late_fusion":
-                    mod_fits = []
-                    for idx, mod in enumerate(PHYSICAL_MODALITIES):
-                        cols = groups[mod]
-                        sc_m = StandardScaler()
-                        X_tr_m = sc_m.fit_transform(df_tr[cols].to_numpy(dtype=np.float64))
-                        clf_m = _build_estimator("hgb", sd + idx * 101)
-                        clf_m.fit(X_tr_m, y_tr)
-                        mod_fits.append((cols, sc_m, clf_m))
-                    for sc in scenarios_e1_e5:
-                        df_va_sc, _ = fc["va_scenarios"][sc]
-                        p_list_m = [
-                            _align_probs(
-                                clf_m,
-                                clf_m.predict_proba(
-                                    sc_m.transform(df_va_sc[cols].to_numpy(dtype=np.float64))
-                                ),
-                            )
-                            for cols, sc_m, clf_m in mod_fits
-                        ]
-                        avg = np.mean(p_list_m, axis=0)
-                        per_sc_folds[sc].append(
-                            avg / np.maximum(np.sum(avg, axis=1, keepdims=True), 1e-12)
-                        )
-                elif m == "B4_mask_aware":
-                    X_aug, y_aug = _augment_b4_training(
-                        df_tr, y_tr, groups, power_linked, all_fusion_cols, seed=sd
-                    )
-                    sc_lr = StandardScaler()
-                    X_aug_s = sc_lr.fit_transform(X_aug)
-                    clf = _build_estimator("hgb", sd)
-                    clf.fit(X_aug_s, y_aug)
-                    for sc in scenarios_e1_e5:
-                        df_va_sc, forced_drop = fc["va_scenarios"][sc]
-                        va_masks = np.ones((len(df_va_sc), 3), dtype=np.float64)
-                        if forced_drop is not None:
-                            va_masks[:, PHYSICAL_MODALITIES.index(forced_drop)] = 0.0
-                        X_va_masked = _mask_feature_matrix(
-                            df_va_sc, groups, power_linked, va_masks, all_fusion_cols
-                        )
-                        per_sc_folds[sc].append(
-                            _align_probs(clf, clf.predict_proba(sc_lr.transform(X_va_masked)))
-                        )
+                preds_by_sc = _fit_predict_baseline_on_split(
+                    m, fc["df_tr"], fc["va_scenarios"], groups, power_linked, seed=sd
+                )
+                for sc in scenarios_e1_e5:
+                    per_sc_folds[sc].append(preds_by_sc[sc])
             for sc in scenarios_e1_e5:
                 baseline_seed_probs[sc][m].append(np.vstack(per_sc_folds[sc]))
 

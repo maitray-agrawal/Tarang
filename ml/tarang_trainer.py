@@ -93,37 +93,30 @@ def _downsample_stride(arr: np.ndarray, target_len: int = 1024) -> np.ndarray:
     return np.asarray(arr[::step][:target_len], dtype=np.float64)
 
 
-def prepare_dev_cached_corruptions(
+def build_corruptions_for_dataframe(
+    df_target: pd.DataFrame,
     *,
     raw_root: Path = REPO_ROOT / "data" / "raw" / "msm",
-    data_dir: Path = REPO_ROOT / "data" / "processed",
-    cache_path: Path = DEFAULT_NOISE_CACHE,
-    signal_dna_path: Path = DEFAULT_SIGNAL_DNA_PATH,
+    groups: dict[str, list[str]],
+    signal_dna_path: Path | None = DEFAULT_SIGNAL_DNA_PATH,
     seed: int = 777,
     severity: float = 0.6,
+    forbidden_runs: set[str] | frozenset[str] = frozenset(),
 ) -> pd.DataFrame:
-    """Build or load cached DEV raw-fault features + Signal DNA scores (NEVER touches test runs)."""
-    if cache_path.exists():
-        cached = pd.read_parquet(cache_path)
-        bad_runs = set(cached["run_id"].astype(str)) & {"dataset4", "dataset5"}
-        if bad_runs:
-            raise ValueError(f"Non-DEV runs found in cache: {bad_runs}")
-        return cached
+    """Build deterministic raw-waveform fault features + Signal DNA scores for selected runs."""
+    bad_runs = set(df_target["run_id"].astype(str)) & set(forbidden_runs)
+    if bad_runs:
+        raise ValueError(f"Refusing forbidden runs in fault corruption builder: {sorted(bad_runs)}")
 
-    dev_df, splits, fg = load_dev_inputs(data_dir)
-    dev_pool = set(splits["fold_population_run_ids"])
-    groups = fg["groups"]
-
-    # Load DEV Signal DNA model if available; else use honest fallback reference priors
     dna_model: SignalDNAModel | None = None
-    if signal_dna_path.exists():
+    if signal_dna_path is not None and signal_dna_path.exists():
         dna_model = SignalDNAModel.load(signal_dna_path)
 
     rows: list[dict[str, Any]] = []
-    for rid, grp in dev_df.groupby("run_id", sort=True):
+    for rid, grp in df_target.groupby("run_id", sort=True):
         run_id = str(rid)
-        if run_id not in dev_pool or run_id in {"dataset4", "dataset5"}:
-            raise ValueError(f"Refusing non-DEV run in fault cache: {run_id!r}")
+        if run_id in forbidden_runs:
+            raise ValueError(f"Refusing forbidden run in fault corruption builder: {run_id!r}")
         grp = grp.sort_values("t_start_s").reset_index(drop=True)
         rdir = raw_root / "imi_vm20i" / run_id
         files = resolve_run_files(rdir)
@@ -263,7 +256,40 @@ def prepare_dev_cached_corruptions(
                 rec[f"noise__{col}"] = float(pwr_feats[col])
             rows.append(rec)
 
-    out_df = pd.DataFrame(rows)
+    return pd.DataFrame(rows)
+
+
+def prepare_dev_cached_corruptions(
+    *,
+    raw_root: Path = REPO_ROOT / "data" / "raw" / "msm",
+    data_dir: Path = REPO_ROOT / "data" / "processed",
+    cache_path: Path = DEFAULT_NOISE_CACHE,
+    signal_dna_path: Path = DEFAULT_SIGNAL_DNA_PATH,
+    seed: int = 777,
+    severity: float = 0.6,
+) -> pd.DataFrame:
+    """Build or load cached DEV raw-fault features + Signal DNA scores (NEVER touches test runs)."""
+    if cache_path.exists():
+        cached = pd.read_parquet(cache_path)
+        bad_runs = set(cached["run_id"].astype(str)) & {"dataset4", "dataset5"}
+        if bad_runs:
+            raise ValueError(f"Non-DEV runs found in cache: {bad_runs}")
+        return cached
+
+    dev_df, splits, fg = load_dev_inputs(data_dir)
+    dev_pool = set(splits["fold_population_run_ids"])
+    unexpected = set(dev_df["run_id"].astype(str)) - dev_pool
+    if unexpected:
+        raise ValueError(f"Refusing non-DEV runs in fault cache: {sorted(unexpected)}")
+    out_df = build_corruptions_for_dataframe(
+        dev_df,
+        raw_root=raw_root,
+        groups=fg["groups"],
+        signal_dna_path=signal_dna_path,
+        seed=seed,
+        severity=severity,
+        forbidden_runs=set(splits.get("excluded_test_runs", ())),
+    )
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     out_df.to_parquet(cache_path, index=False)
     return out_df
