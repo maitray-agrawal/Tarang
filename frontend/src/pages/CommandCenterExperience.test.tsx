@@ -330,7 +330,21 @@ describe('CommandCenter D4 Experience, Guided Mode, Controls, and Accessibility'
     expect(screen.getByRole('button', { name: '2x' }).getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.keyDown(window, { key: 't' })
-    expect(screen.getByRole('dialog', { name: /Trust Envelope Drawer/i })).toBeTruthy()
+    const trustDrawerDialog = screen.getByRole('dialog', { name: /Trust Envelope Drawer/i })
+    expect(trustDrawerDialog).toBeTruthy()
+    expect(
+      within(trustDrawerDialog).getByText(
+        /Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health\./,
+      ),
+    ).toBeTruthy()
+    expect(
+      within(trustDrawerDialog).getAllByText(/calibrated, near-uniform in this dataset/i).length,
+    ).toBeGreaterThanOrEqual(1)
+    expect(
+      within(trustDrawerDialog).getByRole('button', {
+        name: /Near-Uniform Calibration Caveat tooltip/i,
+      }),
+    ).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: /Trust Envelope Drawer/i })).toBeNull()
 
@@ -355,6 +369,19 @@ describe('CommandCenter D4 Experience, Guided Mode, Controls, and Accessibility'
     const aboutDialog = screen.getByRole('dialog', { name: /About TARANG Claims and Scope/i })
     expect(within(aboutDialog).getByText(/What TARANG Claims & Demonstrates/i)).toBeTruthy()
     expect(within(aboutDialog).getByText(/cross-run vibration domain shift/i)).toBeTruthy()
+    expect(
+      within(aboutDialog).getByText(
+        /Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health\./,
+      ),
+    ).toBeTruthy()
+    expect(
+      within(aboutDialog).getByText(/calibrated, near-uniform in this dataset/i),
+    ).toBeTruthy()
+    expect(
+      within(aboutDialog).getByRole('button', {
+        name: /Near-Uniform Calibration Caveat tooltip/i,
+      }),
+    ).toBeTruthy()
   })
 
   it('shows Backend Waking Up, Offline banner, WS reconnect notice, and mobile read-only notice at 390px', async () => {

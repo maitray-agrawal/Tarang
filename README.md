@@ -39,26 +39,28 @@ Regenerate these DEV tables directly from JSON artifacts using:
 python scripts/results_to_md.py
 ```
 
-| Scenario (DEV, n=799) | Method | Macro-F1 | ECE (15-bin) | Brier | Coverage | Selective Risk | Retention |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **E1** (Clean) | `B1_acoustic` | `0.3757` | `0.4788` | `1.0480` | `1.0000` | `0.6045` | `1.0000` |
-| **E1** (Clean) | `B4_mask_aware` | `0.3771` | `0.4803` | `1.0633` | `1.0000` | `0.5950` | `1.0000` |
-| **E1** (Clean) | **`TARANG` (`trial 13`)** | `0.3511` | **`0.0345`** | `0.6651` | `0.9950` | `0.6294` | `1.0000` |
-| **E1–E5** Null | `UniformRandomNull` | `0.3316` | `0.0517` | `0.6667` | `1.0000` | `0.6670` | `1.0000` |
-| **E1–E5** Null | `StratifiedRandomNull` | `0.3328` | `0.0000` | `0.6620` | `1.0000` | `0.6624` | `1.0000` |
-| **E2** (Vib Drop)* | `B4_mask_aware` | `0.3283` | `0.4845` | `1.0554` | `1.0000` | `0.6603` | `0.8704` |
-| **E2** (Vib Drop)* | **`TARANG` (`trial 13`)** | `0.5212` | `0.1573` | `0.6454` | `0.7222` | `0.4950` | `1.4944` |
-| **E3** (Aco Noise `0.6`) | `B4_mask_aware` | `0.2320` | `0.5040` | `1.1229` | `1.0000` | `0.6478` | `0.6154` |
-| **E3** (Aco Noise `0.6`) | **`TARANG` (`trial 13`)** | **`0.2569`** | **`0.1296`** | `0.6863` | `0.7297` | `0.7640` | `0.7409` |
-| **E4** (Power Drop) | `B4_mask_aware` | `0.3778` | `0.4806` | `1.0516` | `1.0000` | `0.5952` | `1.0021` |
-| **E4** (Power Drop) | **`TARANG` (`trial 13`)** | `0.3519` | **`0.0340`** | `0.6647` | `0.9725` | `0.6366` | `1.0020` |
-| **E5** (Dual Vib+Aco Noise) | `B4_mask_aware` | `0.2067` | `0.4769` | `1.0908` | `1.0000` | `0.6716` | `0.5488` |
-| **E5** (Dual Vib+Aco Noise) | **`TARANG` (`trial 13`)** | `0.2567` | `0.0831` | `0.6762` | **`0.0000`** | **`0.0000`** | `0.7368` |
+| Scenario (DEV, n=799) | Method | Macro-F1 | ECE (15-bin) | Brier | UniformNull ECE / Brier | StratifiedNull ECE / Brier | Coverage | Selective Risk | Retention |
+|---|---|---:|---:|---:|---|---|---:|---:|---:|
+| **E1** (Clean) | `B1_acoustic` | `0.3757` | `0.4788` | `1.0480` | — | — | `1.0000` | `0.6045` | `1.0000` |
+| **E1** (Clean) | `B4_mask_aware` | `0.3771` | `0.4803` | `1.0633` | — | — | `1.0000` | `0.5950` | `1.0000` |
+| **E1** (Clean) | **`TARANG` (`trial 13`)** | `0.3511` | `0.0777` | `0.6744` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | `0.9950` | `0.6294` | `1.0000` |
+| **E1–E5** Null | `UniformRandomNull` | `0.3316` | `0.0517` | `0.6667` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | `1.0000` | `0.6670` | `1.0000` |
+| **E1–E5** Null | `StratifiedRandomNull` | `0.3328` | `0.0000` | `0.6620` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | `1.0000` | `0.6624` | `1.0000` |
+| **E2** (Vib Drop)* | `B4_mask_aware` | `0.3283` | `0.4845` | `1.0554` | — | — | `1.0000` | `0.6603` | `0.8704` |
+| **E2** (Vib Drop)* | **`TARANG` (`trial 13`)** | `0.5212` | `0.2190` | `0.6529` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | `0.7222` | `0.4950` | `1.4944` |
+| **E3** (Aco Noise `0.6`) | `B4_mask_aware` | `0.2320` | `0.5040` | `1.1229` | — | — | `1.0000` | `0.6478` | `0.6154` |
+| **E3** (Aco Noise `0.6`) | **`TARANG` (`trial 13`)** | `0.2569` | `0.1430` | `0.6964` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | `0.7297` | `0.7640` | `0.7409` |
+| **E4** (Power Drop) | `B4_mask_aware` | `0.3778` | `0.4806` | `1.0516` | — | — | `1.0000` | `0.5952` | `1.0021` |
+| **E4** (Power Drop) | **`TARANG` (`trial 13`)** | `0.3519` | `0.0882` | `0.6739` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | `0.9725` | `0.6366` | `1.0020` |
+| **E5** (Dual Vib+Aco Noise) | `B4_mask_aware` | `0.2067` | `0.4769` | `1.0908` | — | — | `1.0000` | `0.6716` | `0.5488` |
+| **E5** (Dual Vib+Aco Noise) | **`TARANG` (`trial 13`)** | `0.2567` | `0.0888` | `0.6832` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | **`0.0000`** | **`0.0000`** | `0.7368` |
+| **E6** (Ramped Recovery) | `TARANG_ramped_recovery` | `0.3511` | `0.0777` | `0.6744` | `0.0517` / `0.6667` | `0.0000` / `0.6620` | `0.6667` | `0.3565` | `8.0` windows |
 
-*\*Important `E2` note*: TARANG rising without vibration reflects **cross-run vibration domain shift**, **not** fault resilience (see [docs/claims-policy.md](docs/claims-policy.md)). Note also `DEFECT-11`: `E1..E5.json` applies `deploy_temperature` (`0.0345` `E1` ECE) whereas strict fold-nested calibration (`ml/results/trust_calibration_dev.json`) gives `0.0594` `E1` ECE.
+*\*Important `E2` note*: TARANG rising without vibration reflects **cross-run vibration domain shift**, **not** fault resilience (see [docs/claims-policy.md](docs/claims-policy.md)).
+> **Calibration Limitation:** Temperature search hit its upper bound (`~10.0`, fold temperatures `[7.4409, 7.8685, 5.0044, 10.0000, 10.0000]`, `T_deploy = 9.999995`), so `E1..E5` nested fold-scored ECE/Brier sit near the uniform/stratified nulls (`UniformRandomNull` ECE `0.0517`, Brier `0.6667`; `StratifiedRandomNull` ECE `0.0000`, Brier `0.6620`). Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health. Note: `E1..E5.json` reports 5-seed mean nested ECE/Brier (`0.0777` / `0.6744` on `E1`), while `trust_calibration_dev.json` reports single-seed OOF `E1` ECE `0.0594` / Brier `0.6733` (`E1–E4` pooled ECE `0.0898` / Brier `0.6736`).
 
 ### Calibration, Recovery & Honest Negative Results ([docs/claims-policy.md](docs/claims-policy.md))
-- **Error-Prediction Gates Not Adopted**: Calibrated confidence (`AUROC 0.5075`, 95% CI `[0.3600, 0.7130]`) and Mahalanobis OOD (`AUROC 0.5943`, 95% CI `[0.4844, 0.7448]`) both overlap `0.5` on `E1–E4`; runtime abstention therefore enforces **`sensor_health_only`** (`>= 2` healthy physical modalities at `reliability >= 0.55`).
+- **Near-Uniform Temperature Calibration & Abstention Gate**: Nested temperature search reached its upper bound (`~10.0`; `E1` 5-seed ECE `0.0777`, Brier `0.6744`, and single-seed OOF ECE `0.0594`, Brier `0.6733` vs `UniformRandomNull` ECE `0.0517`, Brier `0.6667` and `StratifiedRandomNull` ECE `0.0000`, Brier `0.6620`). Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health. Calibrated confidence (`AUROC 0.5075`, 95% CI `[0.3600, 0.7130]`) and Mahalanobis OOD (`AUROC 0.5943`, 95% CI `[0.4844, 0.7448]`) both overlap `0.5` on `E1–E4`; runtime abstention therefore enforces **`sensor_health_only`** (`>= 2` healthy physical modalities at `reliability >= 0.55`).
 - **Ghost Channel (`DEFECT-03`) & Spindle-Order**: Both trailed baselines/nulls and remain disabled in runtime.
 - **Recovery (`E6` / `E7`)**: Mean `8.0` windows (`257.09 ms`) across completed DEV recoveries (`2/3` runs finished ramp within run span), lower flip rate (`0.3565 < 0.3828` abrupt), and **`0/9` false restores** on drifted probes (`E7`).
 - **Pure-NumPy Export Parity**: `--dry-run` export (`403,508 B`) verified `<= 5.17e-8` (`raw_probs`) / `<= 3.34e-8` (`weights`) vs PyTorch; zero `torch` in runtime container.

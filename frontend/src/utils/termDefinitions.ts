@@ -6,6 +6,7 @@ export type TarangTermKey =
   | 'observedVsInferred'
   | 'abstain'
   | 'recoveryPhases'
+  | 'calibrationCaveat'
 
 export interface TermDefinition {
   label: string
@@ -16,7 +17,7 @@ export const TERM_DEFINITIONS: Record<TarangTermKey, TermDefinition> = {
   confidence: {
     label: 'Calibrated Confidence',
     shortText:
-      'Calibrated maximum class probability after temperature scaling (0–100%), kept strictly separate from ensemble uncertainty.',
+      'Calibrated maximum class probability after temperature scaling (calibrated, near-uniform in this dataset; 0–100%), kept strictly separate from ensemble uncertainty.',
   },
   uncertainty: {
     label: 'Ensemble Uncertainty',
@@ -41,7 +42,12 @@ export const TERM_DEFINITIONS: Record<TarangTermKey, TermDefinition> = {
   abstain: {
     label: 'Abstain',
     shortText:
-      'Intentional refusal to emit a class label when calibrated confidence, ensemble uncertainty, or active model evidence is insufficient.',
+      'Intentional refusal to emit a class label driven by Signal DNA sensor-health sufficiency (< 2 healthy physical sensors or missing calibrated model); confidence cannot rank errors.',
+  },
+  calibrationCaveat: {
+    label: 'Near-Uniform Calibration Caveat',
+    shortText:
+      'Temperature scaling reaches the upper search bound (~10.0), making posteriors near-uniform (E1 ECE near UniformRandomNull). Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health.',
   },
   recoveryPhases: {
     label: 'Recovery phases',

@@ -1,4 +1,5 @@
 import { CloseIcon, ShieldIcon } from './Icons'
+import { TermTooltip } from './TermTooltip'
 
 export interface AboutModalProps {
   open: boolean
@@ -67,7 +68,12 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             Honest Limitations &amp; Prohibitions
           </h3>
           <ul className="list-disc pl-4 space-y-1 text-[#0F1B22]">
-            <li>TARANG does not claim accurate multiclass machine-state classification or overall superiority over <code className="font-mono">B4</code> on the CNC milling subset.</li>
+            <li>
+              Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health.{' '}
+              <TermTooltip term="calibrationCaveat" ariaLabel="Near-Uniform Calibration Caveat tooltip" />{' '}
+              <span className="font-mono text-[10px] text-[#9A3412]">(calibrated, near-uniform in this dataset)</span>
+            </li>
+            <li>TARANG does not claim accurate multiclass machine-state classification, better calibration than baselines, or higher accuracy over <code className="font-mono">B4</code> on the CNC milling subset.</li>
             <li>Removing vibration improves some runs strictly because of cross-run vibration domain shift — never cited as evidence of universal fault resilience.</li>
             <li>Runtime abstention enforces sensor-health sufficiency rule (a); neither calibrated confidence nor Mahalanobis OOD distance alone separated errors with a run-cluster 95% CI above chance.</li>
             <li>Ghost Channel cross-modal imputation does not beat a healthy mean-embedding baseline across modalities and is never used to fabricate signals or predictions.</li>

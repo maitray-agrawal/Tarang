@@ -8,6 +8,7 @@ import {
   MODALITY_META,
 } from '../utils/modalityMeta'
 import { CheckCircleIcon, CloseIcon, DiamondIcon, DownloadIcon, InfoIcon, ShieldIcon } from './Icons'
+import { TermTooltip } from './TermTooltip'
 
 export function TrustDrawer() {
   const { isDrawerOpen, closeDrawer, currentFrame } = useTarang()
@@ -162,7 +163,7 @@ export function TrustDrawer() {
                     Class Probabilities
                   </h3>
                   <span className="text-[10px] font-mono text-[#5B6B75]">
-                    Calibrated posterior distribution
+                    Calibrated posterior (near-uniform in this dataset)
                   </span>
                 </div>
                 {availabilityOnly ? (
@@ -226,8 +227,9 @@ export function TrustDrawer() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-white border border-[#E6E9EC] rounded-xl p-3 flex flex-col justify-between">
                     <div>
-                      <div className="text-[11px] font-mono text-[#5B6B75] font-medium mb-1">
-                        Calibrated Confidence
+                      <div className="text-[11px] font-mono text-[#5B6B75] font-medium mb-1 flex items-center justify-between gap-1">
+                        <span>Calibrated Confidence</span>
+                        <TermTooltip term="confidence" ariaLabel="Calibrated Confidence tooltip" />
                       </div>
                       <div className="text-2xl font-bold font-mono text-[#0F1B22]">
                         {availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
@@ -237,7 +239,7 @@ export function TrustDrawer() {
                       </div>
                     </div>
                     <p className="mt-3 pt-2 border-t border-[#E6E9EC] text-[10px] leading-tight text-[#5B6B75]">
-                      Calibrated max class probability after temperature scaling.
+                      calibrated, near-uniform in this dataset
                     </p>
                   </div>
 
@@ -265,6 +267,16 @@ export function TrustDrawer() {
                       Normalized predictive entropy (0–1) across ensemble heads.
                     </p>
                   </div>
+                </div>
+                <div className="rounded-lg bg-[#FFF7ED] border border-[#F5921E]/40 px-3 py-2 flex items-start gap-2 text-[11px] text-[#9A3412]">
+                  <span className="leading-snug">
+                    Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health.
+                  </span>
+                  <TermTooltip
+                    term="calibrationCaveat"
+                    ariaLabel="Near-Uniform Calibration Caveat tooltip"
+                    className="shrink-0 mt-0.5"
+                  />
                 </div>
               </section>
 

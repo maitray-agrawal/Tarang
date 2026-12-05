@@ -143,7 +143,7 @@ export function TrustEnvelopeCard({
             {availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
           </div>
           <div className="text-[10px] text-[#475569]">
-            {availabilityOnly ? 'No calibrated model yet' : 'Max class probability'}
+            {availabilityOnly ? 'No calibrated model yet' : 'calibrated, near-uniform in this dataset'}
           </div>
         </div>
 
@@ -186,7 +186,7 @@ export function TrustEnvelopeCard({
         <div className="text-[11px] mt-0.5 opacity-90">
           {trust.abstained
             ? trust.abstain_reason ?? 'Insufficient multi-modal evidence.'
-            : 'Predictions within calibrated certainty & entropy bounds.'}
+            : 'Prediction permitted by sensor-health gate (calibrated, near-uniform in this dataset).'}
         </div>
       </div>
     </section>

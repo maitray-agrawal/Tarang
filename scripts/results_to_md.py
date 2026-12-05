@@ -66,12 +66,16 @@ def render_markdown() -> str:
         )
         lines.append("")
 
-    lines.append("### E1–E5 Fusion Benchmark vs Baselines & Random Nulls (DEV, 5 Seeds)")
+    lines.append("### E1–E5 Fusion Benchmark vs Baselines & Random Nulls (DEV, 5 Seeds, Nested Fold Temperatures)")
     lines.append("")
     lines.append(
-        "| Experiment | Method | Macro-F1 (mean ± std) | ECE (mean ± std) | Brier | Coverage | Selective Risk |"
+        "> **Calibration Caveat:** Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health. Nested temperature search hit its upper bound (`~10.0`, `T_deploy = 9.999995`)."
     )
-    lines.append("|---|---|---:|---:|---:|---:|---:|")
+    lines.append("")
+    lines.append(
+        "| Experiment | Method | Macro-F1 (mean ± std) | ECE (mean ± std) | Brier | UniformNull ECE / Brier | StratifiedNull ECE / Brier | Coverage | Selective Risk |"
+    )
+    lines.append("|---|---|---:|---:|---:|---|---|---:|---:|")
 
     target_methods = (
         "B1_acoustic",
@@ -88,6 +92,18 @@ def render_markdown() -> str:
             continue
         title = exp.get("name", eid)
         by_m = {row["method"]: row for row in exp.get("rows", [])}
+        u_null = by_m.get("UniformRandomNull", {})
+        s_null = by_m.get("StratifiedRandomNull", {})
+        u_str = (
+            f"`{u_null.get('ece', {}).get('mean', 0.0):.4f}` / `{u_null.get('brier', {}).get('mean', 0.0):.4f}`"
+            if u_null
+            else "—"
+        )
+        s_str = (
+            f"`{s_null.get('ece', {}).get('mean', 0.0):.4f}` / `{s_null.get('brier', {}).get('mean', 0.0):.4f}`"
+            if s_null
+            else "—"
+        )
         for method in target_methods:
             if method in ("UniformRandomNull", "StratifiedRandomNull", "MajorityNull") and eid != "E1":
                 continue
@@ -97,9 +113,11 @@ def render_markdown() -> str:
             brier = row.get("brier", {}).get("mean")
             cov = row.get("coverage", {}).get("mean")
             srisk = row.get("selective_risk", {}).get("mean")
+            ref_u = u_str if method == "TARANG" else "—"
+            ref_s = s_str if method == "TARANG" else "—"
             lines.append(
                 f"| **{eid}** ({title}) | `{method}` | {_fmt(row.get('macro_f1'))} | {_fmt(row.get('ece'))} | "
-                f"`{brier:.4f}` | `{cov:.4f}` | `{srisk:.4f}` |"
+                f"`{brier:.4f}` | {ref_u} | {ref_s} | `{cov:.4f}` | `{srisk:.4f}` |"
             )
     lines.append("")
 
@@ -108,13 +126,23 @@ def render_markdown() -> str:
         e1_m = ms.get("E1_clean", {})
         pooled_m = ms.get("E1_E4_pooled", {})
         pol = cal.get("abstention_policy", {})
+        e1_rows = {row["method"]: row for row in exps.get("E1", {}).get("rows", [])}
+        u_null = e1_rows.get("UniformRandomNull", {})
+        s_null = e1_rows.get("StratifiedRandomNull", {})
+        u_ece = u_null.get("ece", {}).get("mean", 0.0517)
+        u_brier = u_null.get("brier", {}).get("mean", 0.6667)
+        s_ece = s_null.get("ece", {}).get("mean", 0.0)
+        s_brier = s_null.get("brier", {}).get("mean", 0.6620)
         lines.append("### Calibration & Honest Abstention Audit (DEV Out-of-Fold)")
         lines.append("")
         lines.append(
-            f"- **Nested Temperature Scaling (`T_deploy = {cal.get('deploy_temperature', 1.0):.6f}`):** "
-            f"`E1` ECE `{e1_m.get('uncalibrated_ece', 0.0):.4f}` -> `{e1_m.get('calibrated_ece', 0.0):.4f}` "
+            f"- **Nested Temperature Scaling (search hit upper bound `~10.0`, `T_deploy = {cal.get('deploy_temperature', 1.0):.6f}`):** "
+            f"`E1` single-seed OOF ECE `{e1_m.get('uncalibrated_ece', 0.0):.4f}` -> `{e1_m.get('calibrated_ece', 0.0):.4f}` "
             f"(Brier `{e1_m.get('uncalibrated_brier', 0.0):.4f}` -> `{e1_m.get('calibrated_brier', 0.0):.4f}`); "
-            f"`E1–E4` pooled ECE `{pooled_m.get('uncalibrated_ece', 0.0):.4f}` -> `{pooled_m.get('calibrated_ece', 0.0):.4f}`."
+            f"`E1–E4` pooled OOF ECE `{pooled_m.get('uncalibrated_ece', 0.0):.4f}` -> `{pooled_m.get('calibrated_ece', 0.0):.4f}` "
+            f"(Brier `{pooled_m.get('calibrated_brier', 0.0):.4f}`), vs `UniformRandomNull` (ECE `{u_ece:.4f}`, Brier `{u_brier:.4f}`) "
+            f"and `StratifiedRandomNull` (ECE `{s_ece:.4f}`, Brier `{s_brier:.4f}`). "
+            "Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health."
         )
         c_auc = pooled_m.get("confidence_error_auroc", {})
         m_auc = pooled_m.get("mahalanobis_ood_error_auroc", {})

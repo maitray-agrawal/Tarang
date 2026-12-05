@@ -73,12 +73,12 @@ export function KPIRow({ trust, modalities, events, variant }: KPIRowProps) {
         title="Calibrated Confidence"
         value={availabilityOnly ? '—' : `${(trust.confidence * 100).toFixed(1)}%`}
         termKey="confidence"
-        tooltip="Calibrated maximum class probability after temperature scaling (independent of ensemble uncertainty)."
+        tooltip="Calibrated maximum class probability after temperature scaling (calibrated, near-uniform in this dataset; confidence cannot rank errors)."
         variant={effectiveAbstained ? 'failed' : 'healthy'}
         subtitle={
           availabilityOnly
             ? 'Insufficient evidence: no calibrated model yet'
-            : 'Temperature-scaled max class probability'
+            : 'calibrated, near-uniform in this dataset'
         }
       >
         <div className="mt-2 h-2 w-full rounded-full bg-[#F1F5F9] overflow-hidden">

@@ -36,5 +36,5 @@
    - Watch each sensor step through **`FAILED -> PROBATION (5 clean windows, drift |z| <= 2.5) -> RESTORING (0.25 -> 0.50 -> 0.75 -> 1.00) -> HEALTHY`** with measured recovery **`latency_ms`** (no abrupt spike! In `E7`, `9/9` drifted sensors stayed blocked at `0%` false restore).
 
 5. **Step 5 — Research Bench & Offline Resilience (~15 s)**
-   - Switch to **Research Bench (`/bench`)** (`E1–E7` from `/api/experiments`), showing `RandomNull` baselines, calibrated ECE (`0.3036 -> 0.0594` DEV OOF nested), and transparent cross-run shift disclosure (`E2`).
+   - Switch to **Research Bench (`/bench`)** (`E1–E7` from `/api/experiments`), showing `RandomNull` baselines, near-uniform nested ECE (`0.0777` 5-seed / `0.0594` OOF vs `0.0517` `UniformRandomNull`; note calibration reaches uniform-predictor level because cross-run signal is weak), and transparent cross-run shift disclosure (`E2`).
    - Optionally highlight offline demo resilience: if Render is unreachable for `10 s`, the frontend switches smoothly to validated real recorded frames (`/demo-recording.json`, `recording: true`).

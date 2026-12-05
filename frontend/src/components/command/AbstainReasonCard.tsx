@@ -112,7 +112,7 @@ export function AbstainReasonCard({
               <TermTooltip term="abstain" light />
             </div>
             <p className="text-xs text-slate-200 mt-0.5">
-              Abstention is intentional safety protection — TARANG refuses to guess when reliability or calibration gates fail.
+              Abstention is intentional safety protection — abstention is driven by sensor health when fewer than two physical modalities remain reliable.
             </p>
           </div>
         </div>

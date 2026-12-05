@@ -280,6 +280,14 @@ describe('D4-FRONTEND-CORE Offline Recording, Research Bench Splits, and Guided 
     expect(screen.getAllByText(/95% CI \[/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/UniformRandomNull \(Random Abstention\)/)).toBeTruthy()
     expect(screen.getByLabelText('Calibration Error comparison diagram')).toBeTruthy()
+    expect(
+      screen.getByText(
+        /Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health\./,
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getAllByRole('button', { name: /Near-Uniform Calibration Caveat tooltip/i }).length,
+    ).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/681844e57e2bbae0/).length).toBeGreaterThanOrEqual(1)
 
     // Switch between E1 and E3

@@ -1,4 +1,5 @@
 import type { ExperimentRow } from '../../api/types'
+import { TermTooltip } from '../TermTooltip'
 
 export interface CalibrationReliabilityPanelProps {
   rows: ExperimentRow[]
@@ -26,17 +27,18 @@ export function CalibrationReliabilityPanel({
     <section className="tarang-card p-4 space-y-3 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-sm font-bold text-[#0F1B22]">
-            Calibration Diagram &amp; ECE Summary
+          <h4 className="text-sm font-bold text-[#0F1B22] flex items-center gap-1.5">
+            <span>Calibration Diagram &amp; ECE Summary</span>
+            <TermTooltip term="calibrationCaveat" ariaLabel="Near-Uniform Calibration Caveat tooltip" />
           </h4>
           {proposed && (
-            <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0A5C5B] font-mono text-[10px] font-semibold">
+            <span className="px-2 py-0.5 rounded bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-mono text-[10px] font-semibold">
               ECE {proposed.ece.mean.toFixed(3)} ± {proposed.ece.std.toFixed(3)}
             </span>
           )}
         </div>
         <p className="text-[11px] text-[#5B6B75]">
-          Expected Calibration Error (0 = ideal y=x) and Brier score from API rows
+          Expected Calibration Error &amp; Brier score from API rows (calibrated, near-uniform in this dataset; compare against UniformRandomNull &amp; StratifiedRandomNull).
         </p>
       </div>
 

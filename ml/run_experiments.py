@@ -249,7 +249,7 @@ def _predict_tarang_e1_e5(
     x_noise: dict[str, np.ndarray],
     s_dict: dict[str, np.ndarray],
     scenario: str,
-    deploy_temp: float,
+    temperature: float,
     health_threshold: float,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return calibrated 3-class probs and boolean sensor-health abstention mask."""
@@ -286,7 +286,7 @@ def _predict_tarang_e1_e5(
         torch.from_numpy(avail),
     )
     raw_probs = out["probs"].numpy().astype(np.float64)
-    cal_probs = apply_temperature(raw_probs, deploy_temp)
+    cal_probs = apply_temperature(raw_probs, temperature)
 
     # Adopted Decision-4 rule (a) (sensor_health_only): continue as long as >=2 physical
     # modalities remain available and healthy (>= health_threshold); abstain when <2 remain
@@ -316,6 +316,10 @@ def run_all_dev_experiments(
     )
     trust_doc = json.loads(trust_json_path.read_text(encoding="utf-8"))
     deploy_temp = float(trust_doc["deploy_temperature"])
+    nested_temps = {
+        int(k): float(v)
+        for k, v in trust_doc.get("nested_fold_temperatures", {}).items()
+    }
     health_thr = float(trust_doc["abstention_policy"]["thresholds"]["sensor_health_min"])
 
     dev_df, splits, fg = load_dev_inputs(data_dir)
@@ -473,7 +477,11 @@ def run_all_dev_experiments(
     for sd in seeds:
         per_sc_p: dict[str, list[np.ndarray]] = {sc: [] for sc in scenarios_e1_e5}
         per_sc_a: dict[str, list[np.ndarray]] = {sc: [] for sc in scenarios_e1_e5}
-        for fc in fold_cache:
+        for fc_idx, fc in enumerate(fold_cache):
+            fold_temp = nested_temps.get(
+                int(fc["fold"]),
+                nested_temps.get(fc_idx, deploy_temp),
+            )
             model = _train_tarang_fold(
                 x_tr_clean=fc["x_tr_c"],
                 x_tr_noise=fc["x_tr_n"],
@@ -490,7 +498,7 @@ def run_all_dev_experiments(
                     x_noise=fc["x_va_n"],
                     s_dict=fc["s_va"],
                     scenario=sc,
-                    deploy_temp=deploy_temp,
+                    temperature=fold_temp,
                     health_threshold=health_thr,
                 )
                 per_sc_p[sc].append(pr)

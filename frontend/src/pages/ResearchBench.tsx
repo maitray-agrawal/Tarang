@@ -5,6 +5,7 @@ import { AblationBarChart } from '../components/bench/AblationBarChart'
 import { CalibrationReliabilityPanel } from '../components/bench/CalibrationReliabilityPanel'
 import { ExperimentsTable } from '../components/bench/ExperimentsTable'
 import { RiskCoverageChart } from '../components/bench/RiskCoverageChart'
+import { TermTooltip } from '../components/TermTooltip'
 import { useTarang } from '../context/TarangContext'
 
 type EvaluationSplit = 'dev' | 'test' | 'loro'
@@ -179,6 +180,15 @@ export function ResearchBench() {
           </h2>
           <p className="text-xs text-[#5B6B75]">
             Multi-seed evaluation vs random nulls, calibration error, and selective abstention strictly from /api/experiments
+          </p>
+          <p
+            data-testid="bench-calibration-caveat"
+            className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#FFF7ED] border border-[#F5921E]/40 px-2.5 py-1 text-[11px] text-[#9A3412]"
+          >
+            <span>
+              Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health.
+            </span>
+            <TermTooltip term="calibrationCaveat" ariaLabel="Near-Uniform Calibration Caveat tooltip" />
           </p>
         </div>
 
