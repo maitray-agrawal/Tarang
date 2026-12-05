@@ -1,0 +1,20 @@
+TARANG (तरंग) — Third-Party & Dataset Notice
+
+1. Software Code License
+All original TARANG source code, backend services, machine-learning pipelines,
+frontend UI components, and documentation in this repository are licensed under
+the MIT License (see LICENSE), Copyright (c) 2026 Maitray Agrawal.
+
+2. Benchmark Dataset Attribution (CC BY 4.0 — Not Re-licensed as MIT)
+The derived demonstration windows (`backend/demo_data/`) and DEV experimental
+evaluations originate from the Multi-Sensor for Metal-Milling Anomaly (MSM)
+dataset (`imi_vm20i` configuration):
+
+  Dataset: manufuturetoday/multi-sensor-for-metal-milling-anomaly
+  Source:  https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Use of any derived dataset slices or features remains governed by CC BY 4.0 with
+attribution to the original Kaggle dataset authors. Sealed outer test runs
+(`dataset4`, `dataset5`) are excluded from this repository.

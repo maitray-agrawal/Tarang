@@ -30,7 +30,7 @@ jobs:
             echo "::error::RENDER_DEPLOY_HOOK_URL or BACKEND_URL must be configured for manual workflow_dispatch."
             exit 1
           else
-            echo "::notice::RENDER_DEPLOY_HOOK_URL not set - Render auto-deploys main directly via GitHub integration."
+            echo "::warning::RENDER_DEPLOY_HOOK_URL not set - Render deploy hook skipped (relying on native GitHub auto-deploy for main)."
           fi
 
   deploy-frontend:

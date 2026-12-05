@@ -2,9 +2,17 @@
 
 **When Sensors Fail, Intelligence Continues.**
 
-Multimodal selective prediction, sensor-health-conditioned fusion, and gated reconnection recovery for CNC milling state monitoring under sensor degradation, noise, disconnection, and recovery (SNH'26 AI-04 SenseFusion).
+Multimodal selective prediction, sensor-health-conditioned weighting, and gated reconnection recovery for CNC milling monitoring under noise, dropout, drift, and recovery (SNH'26 AI-04 SenseFusion).
+Evaluated strictly on leakage-free run-level cross-validation of the Kaggle `imi_vm20i` multi-sensor milling dataset (`CC BY 4.0`).
+Every dashboard readout binds directly to FastAPI REST and WebSocket endpoints without fabricated predictions or synthetic confidence.
 
-> **Test-Isolation & Runtime Status:** All reported experimental metrics come strictly from **DEV cross-run folds** (`train+val`, `9` non-empty runs, `799` windows) of the Kaggle `imi_vm20i` MSM dataset (CC BY 4.0). Sealed outer test runs (`dataset4`, `dataset5`, `169` windows) remain untouched awaiting human `FREEZE APPROVED` signoff. Until `v0.1.0` weight promotion, `InferenceService` fails closed cleanly in `tarang-dataset-availability-only` mode (Signal DNA health, dynamic weight zeroing, and recovery handshake run live; classification head withholds machine-state probabilities instead of guessing).
+**Live Demo:** https://astra-tarang.vercel.app · **Demo Video:** https://youtu.be/juQ7nXV7CEk · **Repository:** https://github.com/maitray-agrawal/Tarang
+
+![TARANG Live Dashboard Mid-Demo (Acoustic Fault & Abstention)](docs/img/screenshot.png)
+
+Reweights and abstains; it does not reconstruct signals. Accuracy and calibration are near chance on 12 runs; sealed test runs untouched. Confidence is labelled near-uniform.
+
+**What is live:** The Signal DNA health model and sensor-health abstention run live (`tarang-dataset-availability-only`), while the fusion classifier is DEV-only and not promoted (`dataset4` and `dataset5` remain sealed). See **[docs/NUMBERS_FOR_SUBMISSION.md](docs/NUMBERS_FOR_SUBMISSION.md)** for the verified metrics and claim boundaries.
 
 ---
 
@@ -124,10 +132,11 @@ Serves `http://localhost:10000` (`TARANG_ENV=prod`, `REPLAY_SOURCE=dataset`, tor
 | [docs/security.md](docs/security.md) | CSWSH origin guard, rightmost XFF, rate limits, XSS/DOM hygiene, SAST |
 | [docs/testing.md](docs/testing.md) | Test suites (`verify.sh`, security/chaos, Playwright E2E) & commands |
 | [docs/qa-prep.md](docs/qa-prep.md) | 32 judge & technical cross-examination questions grounded in artifacts |
+| [docs/NUMBERS_FOR_SUBMISSION.md](docs/NUMBERS_FOR_SUBMISSION.md) | Verified submission metrics table, JSON source paths, and do-not-claim list |
 
 ---
 
 ## AI-Tool Disclosure & Deployment Hosting
 
 - Built with AI-assisted engineering workflows (`Antigravity`), with every metric, split invariant, and security boundary verified via deterministic unit, integration, chaos, E2E Playwright, and static-analysis suites.
-- Production targets **Render Free Docker Web Service** (`backend/Dockerfile`, `PORT=10000`, repo-root context) and **Vercel Hobby** (`frontend/`). Live production smoke runs once repository owner configures hosting variables & secrets in GitHub Settings.
+- Production runs on **Render Free Docker Web Service** (`backend/Dockerfile`, `PORT=10000`, repo-root context) and **Vercel Hobby** (`frontend/`). Because `.github/workflows/keepalive.yml` only pings `/health` every 12 hours, an **external 5-minute uptime monitor on `/health`** (`https://tarang-api-555m.onrender.com/health`) is recommended so Render's free instance does not sleep between demo visits.

@@ -209,8 +209,11 @@ def test_golden_path_5_step_storyline_under_90s(target_urls: tuple[str, str]) ->
         page.get_by_label("Replay run picker").select_option("dataset3")
         page.get_by_role("button", name="4x").click()
         guided = page.get_by_test_id("guided-demo-panel")
-        if not guided.is_visible():
-            page.get_by_role("button", name="Try a sensor failure (Guided Demo)").click()
+        restart_btn = page.get_by_role("button", name="Try a sensor failure (Guided Demo)")
+        guided.or_(restart_btn).first.wait_for(state="visible", timeout=15000)
+        if not guided.is_visible() and restart_btn.is_visible():
+            restart_btn.click()
+        guided.wait_for(state="visible", timeout=15000)
         guided.get_by_role("button", name="Start: Acoustic Noise").click()
         page.screenshot(path=str(ARTIFACTS_UX_DIR / "golden_step1_normal.png"), full_page=True)
 

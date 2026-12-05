@@ -1,8 +1,13 @@
 # TARANG — Dataset Attribution, Splits & Licensing
 
-## 1. Source Dataset (`imi_vm20i`, CC BY 4.0)
+## 1. Dual Licensing (Code vs. Dataset)
 
-- **Source:** Kaggle [`manufuturetoday/multi-sensor-for-metal-milling-anomaly`](https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly) (`imi_vm20i`, **CC BY 4.0** license).
+- **Software Code (`LICENSE`)**: MIT License, Copyright (c) 2026 **Maitray Agrawal**. Applies to all original Python, TypeScript/React, infrastructure, and documentation files authored for TARANG.
+- **Benchmark Dataset (`NOTICE` & Citation)**: Derived benchmark data (`backend/demo_data/`) and experimental runs come from the **Multi-Sensor for Metal-Milling Anomaly (MSM)** dataset (`imi_vm20i`), which remains under **Creative Commons Attribution 4.0 International (`CC BY 4.0`)** and is **not** re-licensed under MIT.
+
+## 2. Source Dataset (`imi_vm20i`, CC BY 4.0)
+
+- **Source & Citation:** Kaggle [`manufuturetoday/multi-sensor-for-metal-milling-anomaly`](https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly) (`imi_vm20i`, **CC BY 4.0** license — `https://creativecommons.org/licenses/by/4.0/`).
 - **Physical Modalities**:
   - **Vibration** (`acc.csv`, `51,200 Hz`, 2-axis accelerometer)
   - **Acoustic** (`s0/s1/s2.wav`, `48,000 Hz`, 3-channel audio)
