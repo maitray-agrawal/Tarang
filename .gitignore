@@ -41,3 +41,13 @@ coverage/
 # ---- OS / editor ----
 .DS_Store
 .idea/
+
+# ---- Demo video output (local only, NEVER pushed) ----
+video_out/
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
+*.srt
+video_out/**/*.png
