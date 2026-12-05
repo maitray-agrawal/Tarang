@@ -1,52 +1,51 @@
-# TARANG
+# TARANG (तरंग)
 
 **When Sensors Fail, Intelligence Continues.**
 
-Multimodal selective prediction and sensor-health-conditioned fusion for CNC machining state estimation under sensor degradation, disconnection, and recovery (SNH'26 AI-04 SenseFusion).
+Multimodal selective prediction, sensor-health-conditioned fusion, and gated reconnection recovery for CNC milling state monitoring under sensor degradation, noise, disconnection, and recovery (SNH'26 AI-04 SenseFusion).
 
-> **Test-Isolation Status:** All reported metrics in this repository come strictly from **DEV cross-run folds** (`train+val`, 9 non-empty runs, `799` windows) of the Kaggle `imi_vm20i` MSM subset. Held-out outer test runs (`dataset4`, `dataset5`, `169` windows) remain sealed awaiting human freeze approval (`FREEZE-GATE` / `NIGHT-3B`).
+> **Test-Isolation & Runtime Status:** All reported experimental metrics come strictly from **DEV cross-run folds** (`train+val`, `9` non-empty runs, `799` windows) of the Kaggle `imi_vm20i` MSM dataset (CC BY 4.0). Sealed outer test runs (`dataset4`, `dataset5`, `169` windows) remain untouched awaiting human `FREEZE APPROVED` signoff. Until `v0.1.0` weight promotion, `InferenceService` fails closed cleanly in `tarang-dataset-availability-only` mode (Signal DNA health, dynamic weight zeroing, and recovery handshake run live; classification head withholds machine-state probabilities instead of guessing).
 
 ---
 
-## Key Capabilities & System Architecture
+## System Architecture
 
-```text
-  Signals (32-pt replay + 147 features + Signal DNA health features)
-     │
-     ├──► Signal DNA Health Monitor (Isotonic-calibrated RF/HGB, n_jobs=1)
-     │       └─ Per-modality reliability [0, 1] + fault type
-     │
-     ├──► Recovery State Machine (FAILED -> PROBATION [5 clean windows] -> RESTORING -> HEALTHY)
-     │       └─ Weight multipliers (0.0 in FAILED/PROBATION; 0.25 -> 0.50 -> 0.75 -> 1.00 ramp)
-     │
-     └──► Pure-NumPy Fusion & Trust Engine (zero PyTorch runtime import)
-             ├─ Causal Ridge residualization + 32-d MLP encoders per modality
-             ├─ Reliability-gated fusion (weights >= 0, sum = 1.0 across available physical sensors; mtconnect = 0.0)
-             ├─ Temperature-scaled probabilities (T_deploy = 9.999995)
-             └─ Evidence-sufficiency abstention (sensor_health_only: abstain when < 2 physical sensors >= 0.55)
+```mermaid
+flowchart LR
+    DS["Dataset Window Source<br/>(1.0s windows, 0.5s or natural hop)"] -->|"Active fault lookup"| FB["Fault Bank<br/>(backend/demo_data/fault_bank.parquet)"]
+    FB -->|"147 features + 32-pt signals"| SDNA["Signal DNA Health Provider<br/>(n_jobs=1, threadpool_limits=1)"]
+    SDNA -->|"r_m in [0,1], failure_type, drift z"| REC["Recovery State Machine<br/>FAILED -> PROBATION(N=5) -> RESTORING(0.25..1.0) -> HEALTHY"]
+    REC -->|"Effective multiplier x gate"| INF["InferenceService<br/>(NumPy ensemble or availability-only fallback)"]
+    INF -->|"Weights w_m, confidence, abstain_reason"| API["FastAPI REST + /ws/stream<br/>(per-session RLock, CSWSH/XFF hardened)"]
+    API -->|"Live frames / snapshots"| UI["React 19 + Vite UI<br/>(Command Center, Signals, Failure Lab, Research Bench)"]
+    UI -.->|"Unreachable >10s"| OFF["Offline Recording Fallback<br/>(frontend/public/demo-recording.json)"]
 ```
 
-### Modalities & Dataset (`imi_vm20i`, CC BY 4.0)
-- **Dataset**: Kaggle [`manufuturetoday/multi-sensor-for-metal-milling-anomaly`](https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly) (`imi_vm20i`).
-- **3 Physical Modalities**:
+### Modalities & Dataset ([docs/dataset-and-licence.md](docs/dataset-and-licence.md))
+- **Source Dataset**: Kaggle [`manufuturetoday/multi-sensor-for-metal-milling-anomaly`](https://www.kaggle.com/datasets/manufuturetoday/multi-sensor-for-metal-milling-anomaly) (`imi_vm20i`, CC BY 4.0).
+- **Physical Modalities**:
   - **Vibration** (`acc.csv`, `51,200 Hz`, 2-axis)
   - **Acoustic** (`s0/s1/s2.wav`, `48,000 Hz`, 3-channel)
-  - **Electrical Power** (`watt` / `energy` in `mtc.csv`, `WATT` @ `~6.85–6.95 Hz`; direct electrical current `AMPERE` is unavailable on `imi_vm20i`)
-- **Auxiliary Context**: **MTConnect** machine metadata (`spindle_rpm`, `feed_mm_min`, tool state, axis loads) is separated from physical sensors and always assigned fusion weight `0.0`.
-- **Clean-Clone Demo Bundle (`backend/demo_data/`)**: Committed CC BY 4.0 DEV subset (`dataset16`, `dataset17`, `dataset3`, `181` 1.0 s windows; `dataset4`/`dataset5` excluded) with precomputed `fault_bank.parquet` (`793,090 B`, `2,896` rows across `8` fault presets × `{0.5, 1.0}` severity × `181` demo windows).
+  - **Electrical Power** (`watt` / `energy` in `mtc.csv`, `~6.85–6.95 Hz`; direct current `AMPERE` unavailable on `imi_vm20i`)
+- **Auxiliary Context**: **MTConnect** context (`spindle_rpm`, `feed_mm_min`, tool state) kept isolated from physical fusion weights (`weight = 0.0`).
+- **Clean-Clone Demo Bundle (`backend/demo_data/`)**: Derived DEV demo subset (`dataset16`, `dataset17`, `dataset3`, `181` windows) + `fault_bank.parquet` (`793,090 B`, `2,896` rows across `8` presets × `{0.5, 1.0}`).
 
 ---
 
-## DEV Evaluation Summary (`E1`–`E7`, 5 Seeds `[42..46]`)
+## DEV Benchmark Summary (`E1`–`E7`, 5 Seeds `[42..46]`)
 
-Metrics below come from `backend/model_store/experiments/E1.json`–`E7.json` (`ml/results/trust_calibration_dev.json`, `ml/results/recovery_e6_e7_dev.json`), evaluated strictly on **DEV group folds** (`dataset4`/`dataset5` untouched):
+Regenerate these DEV tables directly from JSON artifacts using:
+```bash
+python scripts/results_to_md.py
+```
 
-| Scenario | Method | Macro-F1 | ECE (15-bin) | Brier | Coverage | Selective Risk | Retention |
-|---|---|---|---|---|---|---|---|
+| Scenario (DEV, n=799) | Method | Macro-F1 | ECE (15-bin) | Brier | Coverage | Selective Risk | Retention |
+|---|---|---:|---:|---:|---:|---:|---:|
 | **E1** (Clean) | `B1_acoustic` | `0.3757` | `0.4788` | `1.0480` | `1.0000` | `0.6045` | `1.0000` |
 | **E1** (Clean) | `B4_mask_aware` | `0.3771` | `0.4803` | `1.0633` | `1.0000` | `0.5950` | `1.0000` |
 | **E1** (Clean) | **`TARANG` (`trial 13`)** | `0.3511` | **`0.0345`** | `0.6651` | `0.9950` | `0.6294` | `1.0000` |
 | **E1–E5** Null | `UniformRandomNull` | `0.3316` | `0.0517` | `0.6667` | `1.0000` | `0.6670` | `1.0000` |
+| **E1–E5** Null | `StratifiedRandomNull` | `0.3328` | `0.0000` | `0.6620` | `1.0000` | `0.6624` | `1.0000` |
 | **E2** (Vib Drop)* | `B4_mask_aware` | `0.3283` | `0.4845` | `1.0554` | `1.0000` | `0.6603` | `0.8704` |
 | **E2** (Vib Drop)* | **`TARANG` (`trial 13`)** | `0.5212` | `0.1573` | `0.6454` | `0.7222` | `0.4950` | `1.4944` |
 | **E3** (Aco Noise `0.6`) | `B4_mask_aware` | `0.2320` | `0.5040` | `1.1229` | `1.0000` | `0.6478` | `0.6154` |
@@ -56,22 +55,25 @@ Metrics below come from `backend/model_store/experiments/E1.json`–`E7.json` (`
 | **E5** (Dual Vib+Aco Noise) | `B4_mask_aware` | `0.2067` | `0.4769` | `1.0908` | `1.0000` | `0.6716` | `0.5488` |
 | **E5** (Dual Vib+Aco Noise) | **`TARANG` (`trial 13`)** | `0.2567` | `0.0831` | `0.6762` | **`0.0000`** | **`0.0000`** | `0.7368` |
 
-*\*Important `E2` note*: TARANG's score increasing when vibration is removed reflects **cross-run vibration domain shift** across CNC runs, **not** fault resilience.
+*\*Important `E2` note*: TARANG rising without vibration reflects **cross-run vibration domain shift**, **not** fault resilience (see [docs/claims-policy.md](docs/claims-policy.md)). Note also `DEFECT-11`: `E1..E5.json` applies `deploy_temperature` (`0.0345` `E1` ECE) whereas strict fold-nested calibration (`ml/results/trust_calibration_dev.json`) gives `0.0594` `E1` ECE.
 
-- **Signal DNA & Fault Bank (DEV)**: `2.54%` clean false-alarm rate on 32-pt replay signals (`ml/results/signal_dna_repaired.json`), `0/5` natural MTConnect power gaps flagged as faults (Clopper-Pearson 95% CI `[0.0, 0.5218]`), and `8/8` presets in `backend/demo_data/fault_bank.parquet` strictly reduce reliability with severity (`noise_acoustic`: `0.9976 -> 0.4613 -> 0.1379`).
-- **Recovery Handshake (`E6` / `E7`)**: Mean `8.0` windows (`257.09 ms`) across completed recoveries (`2/3` demo runs finished within run length), lower transition flip rate vs abrupt recovery (`0.3565 < 0.3828`), and `0/9` false restores on drifted sensors in `E7`.
-- **Honest Negative Results & Limitations**:
-  - Cross-run machine-state classification (`E1` `Macro-F1 = 0.3511`) remains near the uniform random null (`0.3316`); TARANG does **not** beat `B4_mask_aware` on overall multiclass accuracy.
-  - Calibrated confidence (`AUROC 0.5075`, 95% CI `[0.3600, 0.7130]`) and Mahalanobis OOD distance (`AUROC 0.5943`, 95% CI `[0.4844, 0.7448]`) overlap `0.5`, so runtime abstention uses **`sensor_health_only`** (`>= 2` healthy physical modalities at `>= 0.55`).
-  - Ghost Channel embedding reconstruction (`DEFECT-03`) trails the healthy mean-embedding baseline across modalities and remains **disabled** at runtime.
-  - Spindle-order spectral normalization (`ml/results/spindle_order_dev.json`) overlaps uniform chance (`95% CI [0.2702, 0.6019]`) and was not adopted.
-  - Dry-run pure-NumPy runtime export (`ml/promote.py --dry-run`) matches PyTorch within `<= 5.17e-8` (`raw_probs`) and `<= 3.34e-8` (`weights`); promotion of `v0.1.0` into `backend/model_store/` is pending `NIGHT-3B`, so backend startup currently uses `SignalDNAHealthProvider` + `tarang-dataset-availability-only` fallback when `MODEL_DIR/current` is absent.
+### Calibration, Recovery & Honest Negative Results ([docs/claims-policy.md](docs/claims-policy.md))
+- **Error-Prediction Gates Not Adopted**: Calibrated confidence (`AUROC 0.5075`, 95% CI `[0.3600, 0.7130]`) and Mahalanobis OOD (`AUROC 0.5943`, 95% CI `[0.4844, 0.7448]`) both overlap `0.5` on `E1–E4`; runtime abstention therefore enforces **`sensor_health_only`** (`>= 2` healthy physical modalities at `reliability >= 0.55`).
+- **Ghost Channel (`DEFECT-03`) & Spindle-Order**: Both trailed baselines/nulls and remain disabled in runtime.
+- **Recovery (`E6` / `E7`)**: Mean `8.0` windows (`257.09 ms`) across completed DEV recoveries (`2/3` runs finished ramp within run span), lower flip rate (`0.3565 < 0.3828` abrupt), and **`0/9` false restores** on drifted probes (`E7`).
+- **Pure-NumPy Export Parity**: `--dry-run` export (`403,508 B`) verified `<= 5.17e-8` (`raw_probs`) / `<= 3.34e-8` (`weights`) vs PyTorch; zero `torch` in runtime container.
+
+---
+
+## Replay Timing, Performance & Security Highlights
+
+- **Variable-Hop Replay Fidelity**: On uniform `dataset3`, WebSocket streaming matches `1x` (`512.09 ms` median / `1.95 fps`), `2x` (`256.34 ms` / `3.90 fps`), and `4x` (`135.68 ms` / `7.37 fps`); on irregular `dataset16` (`2x`), measured WS gaps track true source hops (`3.5s -> 1751.2 ms`, `4.5s -> 2268.5 ms`).
+- **Lighthouse Desktop & Accessibility**: Performance **`99`**, Accessibility **`100`**, Best Practices **`96`**, `CLS 0.001`, `FCP 0.6s`; `axe-core` scan reports `0` violations and `0 px` overflow across `1440×900`, `1024×768`, `768×900`, `390×844`, and `200%` zoom.
+- **Security Hardening ([docs/security.md](docs/security.md))**: `pip-audit` (`0` CVEs), `bandit -ll` (`0` Medium/High), `npm audit` (`0` vulnerabilities across `298` deps), production CSWSH WebSocket `Origin` guard + rightmost `X-Forwarded-For` parsing (`DEFECT-14`), `(session_id + IP)` `120/min` mutation rate limiting, strict query checking allowing `utm_*` tracking params (`422` otherwise).
 
 ---
 
 ## Local Quickstart (Clean Clone)
-
-The backend runs directly from committed `backend/demo_data/` and `backend/model_store/` without downloading raw Kaggle files.
 
 ### 1. One-time repo setup
 ```bash
@@ -93,51 +95,37 @@ cd frontend
 npm ci
 VITE_API_BASE_URL=http://localhost:8000 npm run dev
 ```
-Open `http://localhost:5173`.
+Open `http://localhost:5173` (see **[docs/demo-script.md](docs/demo-script.md)** for the 4-step demo walkthrough and **[docs/qa-prep.md](docs/qa-prep.md)** for technical Q&A).
 
 ### 4. Local Docker Container (Matches Render Config)
 ```bash
 docker compose up --build api
 ```
-Serves `http://localhost:10000` (`TARANG_ENV=prod`, `REPLAY_SOURCE=dataset`, torch-free runtime, SQLite `/tmp/tarang.db`).
+Serves `http://localhost:10000` (`TARANG_ENV=prod`, `REPLAY_SOURCE=dataset`, torch-free runtime, non-root `appuser`, SQLite `/tmp/tarang.db`).
 
 ---
 
-## Verification & Reproduction
+## Verification & Documentation Map
 
-Run the full CI mirror locally (backend `ruff` + `pytest`, frontend `eslint` + `tsc` + `vitest` + `vite build`):
-```bash
-bash scripts/verify.sh        # or scripts/verify.sh --fast
-```
+- `bash scripts/verify.sh` — full backend (`ruff` + `pytest`) + frontend (`eslint` + `tsc` + `vitest` + `vite build`) CI mirror ([docs/testing.md](docs/testing.md)).
+- `pytest tests/security tests/chaos -v -m "not slow"` — security, chaos, concurrency, and regression checks.
+- `pytest tests/e2e/test_golden_path_playwright.py tests/e2e/test_dod.py -v` — 5-step Playwright E2E and DoD suite.
+- `python scripts/results_to_md.py` — regenerate DEV result tables cleanly from artifacts.
 
-Run DEV ML benchmarks & dry-run NumPy export (requires processed features under `data/processed/`):
-```bash
-python -m ml.run_experiments --all --seeds 5 --split dev
-python -m ml.promote --version v0.1.0 --dry-run
-```
-
-Run security & chaos test suites from repository root (`PYTHONPATH=backend`):
-```bash
-pytest tests/security tests/chaos -q -m "not slow"
-```
-
----
-
-## Repository Map & API Overview
-
-| Path | Purpose |
+| Document | Contents |
 |---|---|
-| `backend/app/main.py` | Hardened FastAPI app, session isolation, rate limits (`120/min` session+IP), CORS & headers |
-| `backend/app/services/` | `DatasetFrameSource`, `FaultService` (`fault_bank.parquet`), `RecoveryService`, `InferenceService` (`numpy_runtime`), `ReplayService` |
-| `backend/app/api/routes/` | REST (`/health`, `/api/machines`, `/api/runs`, `/api/replay/*`, `/api/sensors/health`, `/api/fusion/weights`, `/api/trust/latest`, `/api/failures*`, `/api/recovery/*`, `/api/experiments*`, `/api/events`) + `/ws/stream` |
-| `backend/demo_data/` | Derived CC BY 4.0 `imi_vm20i` replay & precomputed fault bank bundle |
-| `backend/model_store/` | `signal_dna.joblib`, `model_manifest.json`, and stored `experiments/E1.json`–`E7.json` |
-| `frontend/src/` | Command Center, Signals & Fusion, Failure Lab, Research Bench UI (`vercel.json` SPA rewrites) |
-| `ml/` | Training, baselines (`B1`–`B4`), calibration, fault injector, recovery eval, and `ml/promote.py` |
-| `docs/deployment.md` | **Render Free Docker + Vercel Hobby** production settings, env vars, and live smoke commands |
+| [docs/architecture.md](docs/architecture.md) | End-to-end backend, ML runtime, recovery machine, and frontend architecture |
+| [docs/deployment.md](docs/deployment.md) | Render Free Docker + Vercel Hobby env vars, CI/CD, and smoke commands |
+| [docs/demo-script.md](docs/demo-script.md) | Live pitch flow (`ACOUSTIC NOISE` -> 2nd fault Abstain -> Reconnect recovery -> Offline fallback) |
+| [docs/claims-policy.md](docs/claims-policy.md) | Honesty guardrails, `E2` domain-shift framing, and negative results |
+| [docs/dataset-and-licence.md](docs/dataset-and-licence.md) | `imi_vm20i` CC BY 4.0 specs, run-level splits, and `dataset4/5` seal |
+| [docs/security.md](docs/security.md) | CSWSH origin guard, rightmost XFF, rate limits, XSS/DOM hygiene, SAST |
+| [docs/testing.md](docs/testing.md) | Test suites (`verify.sh`, security/chaos, Playwright E2E) & commands |
+| [docs/qa-prep.md](docs/qa-prep.md) | 32 judge & technical cross-examination questions grounded in artifacts |
 
 ---
 
-## Deployment
+## AI-Tool Disclosure & Deployment Hosting
 
-Production hosting targets **Render (Free Docker Web Service)** for `backend/Dockerfile` (`PORT=10000`, repo-root context) and **Vercel (Hobby)** for `frontend/`. See **[docs/deployment.md](docs/deployment.md)** for dashboard configuration, exact environment variables, and smoke tests.
+- Built with AI-assisted engineering workflows (`Antigravity`), with every metric, split invariant, and security boundary verified via deterministic unit, integration, chaos, E2E Playwright, and static-analysis suites.
+- Production targets **Render Free Docker Web Service** (`backend/Dockerfile`, `PORT=10000`, repo-root context) and **Vercel Hobby** (`frontend/`). Live production smoke runs once repository owner configures hosting variables & secrets in GitHub Settings.
