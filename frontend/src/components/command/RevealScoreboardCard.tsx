@@ -92,7 +92,12 @@ export function RevealScoreboardCard({ reveals }: RevealScoreboardCardProps) {
           </div>
 
           {reveals.length > 1 && (
-            <div className="overflow-x-auto rounded-lg border border-[#E6E9EC]">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Session reveal scoreboard table"
+              className="overflow-x-auto rounded-lg border border-[#E6E9EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C7B]"
+            >
               <table className="w-full text-left border-collapse text-[11px] font-mono">
                 <thead className="bg-[#F8FAFC] border-b border-[#E6E9EC] text-[#475569]">
                   <tr>

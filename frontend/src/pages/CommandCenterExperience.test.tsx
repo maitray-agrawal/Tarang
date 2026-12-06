@@ -384,7 +384,7 @@ describe('CommandCenter D4 Experience, Guided Mode, Controls, and Accessibility'
     ).toBeTruthy()
   })
 
-  it('shows Backend Waking Up, Offline banner, WS reconnect notice, and mobile read-only notice at 390px', async () => {
+  it('shows Backend Waking Up and Offline banner while keeping mobile controls enabled at 390px', async () => {
     vi.useFakeTimers()
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
@@ -406,7 +406,7 @@ describe('CommandCenter D4 Experience, Guided Mode, Controls, and Accessibility'
       </TarangProvider>,
     )
 
-    expect(screen.getByText(/Read-only mobile view active/i)).toBeTruthy()
+    expect(screen.queryByText(/Read-only mobile view active/i)).toBeNull()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1900)

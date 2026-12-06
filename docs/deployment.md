@@ -69,9 +69,9 @@ No secrets are committed to Git. Live verification against deployed URLs cannot 
 - **No `localhost` in production**: Setting `VITE_API_BASE_URL` in Vercel Production prevents `client.ts`'s `?? 'http://localhost:8000'` dev default from targeting `localhost`. Do **not** set `VITE_USE_FIXTURES=1` in production.
 - **SPA Routing**: `frontend/vercel.json` rewrites `/(.*)` → `/index.html` so direct loads or reloads on `/signals`, `/failures`, and `/bench` succeed instead of returning `404`.
 - **Cold-start & WebSocket Resilience**: `frontend/src/hooks/useStream.ts` surfaces a waking-up indicator after `1.8 s`, connects `wss://.../ws/stream` with exponential backoff (`2 s → 4 s → 8 s → 15 s`), and polls `/api/trust/latest` every `2 s` if WebSocket disconnects.
-- **Known pre-deploy gaps until `D4-FRONTEND-CORE` merges**:
-  - Offline production fallback (`recordedDemoSession.json`) is not yet wired into `useStream.ts`; currently an unreachable API in a production build sets `connectionMode='disconnected'` (`currentFrame=null`).
-  - `FailureLab.tsx` opportunistically calls `POST /api/whatif/run` (currently `404` on backend, handled cleanly by `FailureLab.tsx`'s error banner without blocking fault injection). `GET /api/trust/{window_id}` returns `501` in `trust.py` and is unused by the UI; all active UI routes (`/health`, `/api/machines`, `/api/runs`, `/api/replay/*`, `/api/sensors/health`, `/api/fusion/weights`, `/api/trust/latest`, `/api/failures*`, `/api/recovery/*`, `/api/experiments*`, `/api/events`, `/ws/stream`) return valid responses.
+- **Verified Offline Fallback & Unused Stubs**:
+  - Offline production fallback (`frontend/public/demo-recording.json`) is wired into `useStream.ts`: after `10 s` unreachable backend, the UI enters `Recorded demo session (offline)` and recovers cleanly once `/health` returns `200 OK` after cold wake-up.
+  - `POST /api/whatif/run` is unimplemented and unused by UI tabs; `GET /api/trust/{window_id}` returns `501` in `trust.py` and is unused by the UI; all active UI routes (`/health`, `/version`, `/api/machines`, `/api/runs`, `/api/replay/*`, `/api/sensors/health`, `/api/fusion/weights`, `/api/trust/latest`, `/api/failures*`, `/api/recovery/*`, `/api/reconstruction/latest`, `/api/experiments*`, `/api/events`, `/ws/stream`) return valid responses.
 
 ---
 

@@ -54,7 +54,12 @@ export function ScenarioComparisonTable({
           </Link>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Scenario baseline comparison table"
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C7B]"
+        >
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-[#E6E9EC] text-[11px] font-mono text-[#5B6B75]">

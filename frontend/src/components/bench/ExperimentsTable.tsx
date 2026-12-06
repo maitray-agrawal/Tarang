@@ -43,7 +43,12 @@ function formatMethodLabel(method: string): {
 export function ExperimentsTable({ rows, seeds = 5 }: ExperimentsTableProps) {
   return (
     <div className="tarang-card overflow-hidden">
-      <div className="w-full overflow-x-auto">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Experiment comparison metrics table"
+        className="w-full overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C7B]"
+      >
         <table className="w-full min-w-[820px] table-fixed border-collapse text-left text-xs">
           <thead className="bg-[#F8FAFC] border-b border-[#E6E9EC] text-[11px] font-mono text-[#5B6B75]">
             <tr>

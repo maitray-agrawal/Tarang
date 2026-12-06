@@ -89,6 +89,23 @@ describe('TARANG-V2 404 Route, Inferred Conformal Bands, Strip, Reveal & A11y', 
               interval_hit_rate: 0.91,
               observed_at: '2026-12-06T12:00:00Z',
             },
+            {
+              modality: 'vibration',
+              window_id: 'imi_vm20i_dataset3__w00012',
+              method: 'history_hold_conformal',
+              gap_length: 2,
+              primary_feature: 'vib_acc0_rms',
+              estimated_value: 0.118,
+              observed_value: 0.125,
+              interval_low: 0.08,
+              interval_high: 0.16,
+              primary_abs_error: 0.007,
+              primary_inside_band: true,
+              nrmse: 0.35,
+              mae: 0.008,
+              interval_hit_rate: 0.88,
+              observed_at: '2026-12-06T12:00:04Z',
+            },
           ]}
         />
       </div>,
@@ -100,6 +117,8 @@ describe('TARANG-V2 404 Route, Inferred Conformal Bands, Strip, Reveal & A11y', 
     expect(screen.getAllByText(/aco_s0_rms/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByTestId('latest-reveal-summary').textContent).toContain('We estimated')
     expect(screen.getByTestId('latest-reveal-summary').textContent).toContain('Inside 90% band: Yes')
+    const scrollRegion = screen.getByRole('region', { name: 'Session reveal scoreboard table' })
+    expect(scrollRegion.getAttribute('tabindex')).toBe('0')
 
     const results = await axe.run(container)
     const seriousOrCritical = results.violations.filter(

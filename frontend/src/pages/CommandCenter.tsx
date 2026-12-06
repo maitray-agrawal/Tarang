@@ -357,7 +357,7 @@ export function CommandCenter() {
               </div>
               <p className="text-xs mt-0.5">
                 {failedModality.modality} failure ({failedModality.failure_type}); Ghost Channel
-                maintains cross-modal inference safely within uncertainty limits.
+                v2 holds temporary history-based INFERRED bounds (useful for short gaps; observed=false).
               </p>
             </div>
           </div>

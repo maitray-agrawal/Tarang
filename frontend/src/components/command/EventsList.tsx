@@ -60,7 +60,11 @@ export function EventsList({
           No replay events recorded yet.
         </div>
       ) : (
-        <ul className="space-y-2 max-h-56 overflow-y-auto pr-1">
+        <ul
+          tabIndex={0}
+          aria-label="Replay event log entries"
+          className="space-y-2 max-h-56 overflow-y-auto pr-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C7B]"
+        >
           {events.map((ev, idx) => {
             const levelCls =
               ev.level === 'error'

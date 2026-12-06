@@ -321,14 +321,19 @@ export function ResearchBench() {
                     Ghost Channel v2 — DEV Leave-One-Run-Out Feature Reconstruction
                   </h3>
                   <p className="text-xs text-[#475569]">
-                    Adopted simple baseline ({reconMeta.method}) with 90% split-conformal intervals; cross-modal stacked blend rejected because 95% run-cluster CIs overlapped zero.
+                    Learned cross-modal estimators lost to history on DEV runs; runtime adopts the simple baseline ({reconMeta.method}) with 90% split-conformal bands useful for short gaps (worst held-out run coverage 0.70 on vibration, dataset16). Classification stays near chance on 9 development runs and outer test runs remain sealed.
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-md bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-mono text-[11px] font-semibold">
                   Target Coverage: {(reconMeta.conformal_target_coverage * 100).toFixed(0)}% (DEV-Only)
                 </span>
               </div>
-              <div className="overflow-x-auto rounded-lg border border-[#E6E9EC]">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Ghost Channel v2 DEV LORO metrics table"
+                className="overflow-x-auto rounded-lg border border-[#E6E9EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C7B]"
+              >
                 <table className="w-full text-left border-collapse text-xs font-mono">
                   <thead className="bg-[#F8FAFC] border-b border-[#E6E9EC] text-[#475569]">
                     <tr>

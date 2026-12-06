@@ -438,7 +438,12 @@ export function SignalChart({
       </div>
 
       {showDataTable ? (
-        <div className="overflow-x-auto rounded-xl border border-[#E6E9EC]">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Multi-modal signal channel data table"
+          className="overflow-x-auto rounded-xl border border-[#E6E9EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C7B]"
+        >
           <table className="w-full text-left border-collapse text-xs font-mono">
             <caption className="sr-only">
               Multi-modal signal channel statistics and latest samples

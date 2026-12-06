@@ -175,9 +175,8 @@ export function TarangProvider({
   const [guidedRecoveryComplete, setGuidedRecoveryComplete] = useState<boolean>(false)
   const [guidedFaultIds, setGuidedFaultIds] = useState<string[]>([])
   const guidedBusy = guidedAction !== null
-  const [isMobileReadOnly, setIsMobileReadOnly] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 640 : false,
-  )
+  // Mobile viewports remain interactive so 390px evaluators can run the 4-step demo & replay controls.
+  const isMobileReadOnly = false
 
   const prevSeqRef = useRef<number>(-1)
   const prevSourceTsRef = useRef<number | null>(null)
@@ -187,13 +186,6 @@ export function TarangProvider({
     stream.selectedRunId || stream.currentFrame?.run_id || runs[0]?.run_id || ''
   const activeRunMeta = runs.find((r) => r.run_id === effectiveSelectedRunId)
   const maxSeq = Math.max(1, (activeRunMeta?.window_count ?? 120) - 1)
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const onResize = () => setIsMobileReadOnly(window.innerWidth < 640)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
 
   // Sync offline replay speed & loop controls cleanly without re-creating interval on every frame.
   const { isOfflineRecording, setOfflinePlaybackParams } = stream
