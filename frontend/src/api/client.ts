@@ -7,10 +7,12 @@ import type {
   Modality,
   ModalityStatus,
   ReconnectResponse,
+  ReconstructionLatestResponse,
   RecoveryStatusItem,
   StreamFrame,
   SystemEvent,
   TrustEnvelope,
+  VersionResponse,
 } from './types'
 
 const BASE_URL = (
@@ -243,4 +245,12 @@ export function getExperimentById(id: string): Promise<ExperimentResult> {
 
 export function getEvents(limit = 50): Promise<SystemEvent[]> {
   return request<SystemEvent[]>(`/api/events?limit=${limit}`)
+}
+
+export function getReconstructionLatest(): Promise<ReconstructionLatestResponse> {
+  return request<ReconstructionLatestResponse>('/api/reconstruction/latest')
+}
+
+export function getVersion(): Promise<VersionResponse> {
+  return request<VersionResponse>('/version')
 }

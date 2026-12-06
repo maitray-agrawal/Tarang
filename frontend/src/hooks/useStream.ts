@@ -16,6 +16,7 @@ import type {
   HealthResponse,
   MachineInfo,
   ModalityStatus,
+  ReconstructionReveal,
   RecoveryStatusItem,
   StreamFrame,
   SystemEvent,
@@ -104,6 +105,9 @@ export function useStream({
   const [recoveryStatus, setRecoveryStatus] = useState<RecoveryStatusItem[]>(
     initialRecovery ?? [],
   )
+  const [reveals, setReveals] = useState<ReconstructionReveal[]>(
+    initialFrame?.reconstruction_reveal ?? [],
+  )
   const [syntheticScenario, setSyntheticScenarioState] =
     useState<CommandScenario>('normal')
   const [connectAttempt, setConnectAttempt] = useState<number>(0)
@@ -133,6 +137,22 @@ export function useStream({
   const resetFpsWindow = useCallback(() => {
     frameArrivalsRef.current = []
     setMeasuredFps(0)
+  }, [])
+
+  const mergeReveals = useCallback((incoming?: ReconstructionReveal[]) => {
+    if (!incoming || incoming.length === 0) return
+    setReveals((prev) => {
+      const seen = new Set(prev.map((r) => `${r.window_id}:${r.modality}:${r.observed_at}`))
+      const fresh = incoming.filter(
+        (r) => !seen.has(`${r.window_id}:${r.modality}:${r.observed_at}`),
+      )
+      if (fresh.length === 0) return prev
+      return [...fresh, ...prev].slice(0, 32)
+    })
+  }, [])
+
+  const clearReveals = useCallback(() => {
+    setReveals([])
   }, [])
 
   const recordFrameArrival = useCallback((seq: number, isPausedFrame: boolean) => {
@@ -194,11 +214,12 @@ export function useStream({
         return [...h.slice(-29), frame]
       })
       if (frame.events?.length) setEvents(frame.events)
+      mergeReveals(frame.reconstruction_reveal)
       if (Array.isArray(raw.recovery_status)) {
         setRecoveryStatus(raw.recovery_status)
       }
     },
-    [recordFrameArrival],
+    [mergeReveals, recordFrameArrival],
   )
 
   const scheduleNextOfflineTick = useCallback(() => {
@@ -452,6 +473,7 @@ export function useStream({
         return [...h.slice(-29), atomicFrame]
       })
       if (atomicFrame.events?.length) setEvents(atomicFrame.events)
+      mergeReveals(atomicFrame.reconstruction_reveal)
       if (safeRecovery.length > 0) setRecoveryStatus(safeRecovery)
       return
     }
@@ -492,7 +514,7 @@ export function useStream({
     })
     if (safeEvents.length > 0) setEvents(safeEvents)
     if (safeRecovery.length > 0) setRecoveryStatus(safeRecovery)
-  }, [selectedRunId])
+  }, [mergeReveals, selectedRunId])
 
   const refreshTelemetry = useCallback(async (): Promise<ModalityStatus[] | null> => {
     if (isOfflineRecording) {
@@ -523,6 +545,7 @@ export function useStream({
           return [...h.slice(-29), atomicFrame]
         })
         if (atomicFrame.events?.length) setEvents(atomicFrame.events)
+        mergeReveals(atomicFrame.reconstruction_reveal)
         if (Array.isArray(recovery) && recovery.length > 0) setRecoveryStatus(recovery)
         return atomicFrame.modalities
       }
@@ -563,7 +586,7 @@ export function useStream({
     } catch {
       return null
     }
-  }, [isOfflineRecording])
+  }, [isOfflineRecording, mergeReveals])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -748,6 +771,7 @@ export function useStream({
             return [...h.slice(-29), frame]
           })
           if (frame.events?.length) setEvents(frame.events)
+          mergeReveals(frame.reconstruction_reveal)
           const hasNonHealthy = frame.modalities.some(
             (m) =>
               m.modality !== 'mtconnect' &&
@@ -923,6 +947,8 @@ export function useStream({
     events,
     recoveryStatus,
     setRecoveryStatus,
+    reveals,
+    clearReveals,
     syntheticScenario,
     setSyntheticScenario,
     refreshTelemetry,

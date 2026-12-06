@@ -5,9 +5,10 @@ import { ALL_MODALITIES, computeSpectrumBins, MODALITY_META } from '../utils/mod
 import { GhostChannelPanel } from '../components/signals/GhostChannelPanel'
 import { ModalityNegotiationMap } from '../components/signals/ModalityNegotiationMap'
 import { SignalDNACard } from '../components/signals/SignalDNACard'
+import { RevealScoreboardCard } from '../components/command/RevealScoreboardCard'
 
 export function SignalsFusion() {
-  const { isLoading, currentFrame, frameHistory, recoveryStatus } = useTarang()
+  const { isLoading, currentFrame, frameHistory, recoveryStatus, reveals } = useTarang()
   const [selectedModality, setSelectedModality] = useState<Modality>('vibration')
   const [viewTab, setViewTab] = useState<'waveform' | 'spectrum'>('waveform')
 
@@ -63,7 +64,7 @@ export function SignalsFusion() {
         <div className="lg:col-span-8">
           <ModalityNegotiationMap history={frameHistory} />
         </div>
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-4 space-y-5">
           <GhostChannelPanel
             modalities={currentFrame.modalities}
             ghost={currentFrame.ghost}
@@ -71,6 +72,8 @@ export function SignalsFusion() {
           />
         </div>
       </div>
+
+      <RevealScoreboardCard reveals={reveals} />
 
       {/* Bottom: Waveform & Spectrum Explorer */}
       <section className="tarang-card p-5 space-y-4">

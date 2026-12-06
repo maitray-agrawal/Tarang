@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
 import { useTarang } from '../context/TarangContext'
 import { AboutModal } from './AboutModal'
 import {
@@ -70,6 +70,17 @@ export function Layout({ children }: { children: ReactNode }) {
   } = useTarang()
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const location = useLocation()
+
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      '/': 'Command Center | TARANG (तरंग)',
+      '/signals': 'Signals & Fusion | TARANG (तरंग)',
+      '/failures': 'Failure Lab | TARANG (तरंग)',
+      '/bench': 'Research Bench | TARANG (तरंग)',
+    }
+    document.title = titles[location.pathname] ?? '404 Page Not Found | TARANG (तरंग)'
+  }, [location.pathname])
 
   const resolvedOrigin =
     dataOrigin === 'synthetic_dev'

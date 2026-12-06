@@ -29,6 +29,7 @@ from app.sensor_intelligence.signal_dna import (
 from app.services.faults import FaultService
 from app.services.health import HealthProvider, invoke_health_provider
 from app.services.inference import InferenceService
+from app.services.reconstruction import ReconstructionService
 from app.services.recovery import RecoveryService
 
 BASE_REPLAY_TS = datetime(2026, 12, 2, 0, 0, 0, tzinfo=timezone.utc)
@@ -98,6 +99,7 @@ class DatasetFrameSource(FrameSource):
         fault_service: FaultService | None = None,
         inference_service: InferenceService | None = None,
         recovery_service: RecoveryService | None = None,
+        reconstruction_service: ReconstructionService | None = None,
     ) -> None:
         self._dir = resolve_dataset_dir(data_dir, config=config)
         self._config = config
@@ -106,6 +108,9 @@ class DatasetFrameSource(FrameSource):
         self._fault_service = fault_service
         self._inference_service = inference_service or InferenceService()
         self._recovery_service = recovery_service or RecoveryService()
+        self._reconstruction_service = (
+            reconstruction_service or ReconstructionService.from_model_dir()
+        )
         self._lock = threading.RLock()
 
         import pandas as pd
@@ -289,6 +294,7 @@ class DatasetFrameSource(FrameSource):
         *,
         fault_service: FaultService | None = None,
         recovery_service: RecoveryService | None = None,
+        reconstruction_service: ReconstructionService | None = None,
     ) -> DatasetFrameSource:
         """Create a per-session cursor sharing read-only preloaded datasets without disk I/O."""
         clone = object.__new__(DatasetFrameSource)
@@ -299,6 +305,9 @@ class DatasetFrameSource(FrameSource):
         clone._fault_service = fault_service
         clone._inference_service = self._inference_service
         clone._recovery_service = recovery_service or RecoveryService()
+        clone._reconstruction_service = (
+            reconstruction_service or self._reconstruction_service.clone_for_session("session")
+        )
         clone._lock = threading.RLock()
         clone._runs = self._runs
         clone._run_catalog = self._run_catalog
@@ -427,6 +436,21 @@ class DatasetFrameSource(FrameSource):
             bank_sdna=bank_sdna if isinstance(bank_sdna, dict) else None,
             advance_handshake=advance_recovery,
         )
+        ts = BASE_REPLAY_TS + timedelta(seconds=t_start)
+        modalities, ghost_status, reveals, reveal_events, ghost_errors = (
+            self._reconstruction_service.step_window(
+                run_id=active_run_id,
+                window_id=wid,
+                ts=ts,
+                modalities=modalities,
+                clean_features=feat,
+                active_faults=set(active_faults.keys()),
+                advance=advance_recovery,
+            )
+        )
+        if ghost_errors:
+            self._recovery_service.record_ghost_errors(ghost_errors)
+
         inference = self._inference_service.infer_window(
             features=eval_features,
             modalities=modalities,
@@ -435,7 +459,6 @@ class DatasetFrameSource(FrameSource):
             data_origin=Source.REPLAY,
         )
 
-        ts = BASE_REPLAY_TS + timedelta(seconds=t_start)
         gap_note = " [natural_mtc_gap]" if window_meta["natural_mtc_gap"] else ""
         events = [
             SystemEvent(
@@ -449,6 +472,7 @@ class DatasetFrameSource(FrameSource):
                 kind=EventKind.INFO,
             ),
             *rec_events,
+            *reveal_events,
         ]
         if inference.trust.abstained and inference.trust.abstain_reason and active_faults:
             events.append(
@@ -461,6 +485,10 @@ class DatasetFrameSource(FrameSource):
                 )
             )
 
+        frame_observed = not (
+            (ghost_status is not None and ghost_status.inferred)
+            or any(m.provenance.value == "inferred" for m in inference.modalities)
+        )
         return StreamFrame(
             seq=idx,
             ts=ts,
@@ -468,6 +496,7 @@ class DatasetFrameSource(FrameSource):
             window_id=wid,
             source=Source.REPLAY,
             data_origin=Source.REPLAY,
+            observed=frame_observed,
             machine=MachineInfo(
                 id=f"CNC MILL / {self._config.upper()} (dataset)",
                 spindle_rpm=float(sig.get("spindle_rpm", 0.0)),
@@ -482,7 +511,8 @@ class DatasetFrameSource(FrameSource):
                 "power": list(payload["power"]),
                 "mtconnect": list(payload["mtconnect"]),
             },
-            ghost=None,
+            ghost=ghost_status,
+            reconstruction_reveal=reveals,
             events=events,
             latency_ms=inference.latency_ms,
             source_t_start_s=t_start,

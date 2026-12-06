@@ -15,12 +15,25 @@ export type MachineState = 'normal' | 'abnormal' | 'defective_tool'
 export type RecoveryPhase = 'healthy' | 'failed' | 'probation' | 'restoring'
 export type Source = 'replay' | 'live'
 export type EventLevel = 'info' | 'warn' | 'error'
-export type EventKind = 'failure' | 'recovery' | 'abstain' | 'info'
+export type EventKind =
+  | 'failure'
+  | 'recovery'
+  | 'abstain'
+  | 'info'
+  | 'reconstruction_reveal'
 
 export interface HealthResponse {
   status: string
   version: string
   model_loaded: boolean
+}
+
+export interface VersionResponse {
+  version: string
+  git_sha: string
+  build_time: string
+  model_version: string
+  reconstruction_method: string
 }
 
 export interface MachineInfo {
@@ -59,12 +72,54 @@ export interface SystemEvent {
   modality: Modality | null
   message: string
   kind: EventKind
+  details?: Record<string, unknown> | null
+}
+
+export interface ReconstructionReveal {
+  modality: Modality
+  window_id: string
+  method: string
+  gap_length: number
+  primary_feature: string
+  estimated_value: number
+  observed_value: number
+  interval_low: number
+  interval_high: number
+  primary_abs_error: number
+  primary_inside_band: boolean
+  nrmse: number
+  mae: number
+  interval_hit_rate: number
+  observed_at: string
 }
 
 export interface GhostStatus {
   modality: Modality
   inferred: boolean
   uncertainty: number
+  observed?: boolean
+  inferred_features?: Record<string, number> | null
+  interval_low?: Record<string, number> | null
+  interval_high?: Record<string, number> | null
+  method?: string | null
+  gap_length?: number
+  coverage_target?: number
+  summary_metric_name?: string | null
+  summary_value?: number | null
+  summary_low?: number | null
+  summary_high?: number | null
+}
+
+export interface ReconstructionLatestResponse {
+  observed: boolean
+  inferred: boolean
+  method: string
+  conformal_target_coverage: number
+  run_id: string
+  window_id: string
+  active_ghost: GhostStatus | null
+  modalities_meta: Record<string, unknown>
+  reveals: ReconstructionReveal[]
 }
 
 export interface StreamFrame {
@@ -74,11 +129,13 @@ export interface StreamFrame {
   window_id: string
   source: Source
   data_origin: Source
+  observed?: boolean
   machine: MachineInfo
   modalities: ModalityStatus[]
   trust: TrustEnvelope
   signals: Record<string, number[]>
   ghost: GhostStatus | null
+  reconstruction_reveal?: ReconstructionReveal[]
   events: SystemEvent[]
   latency_ms?: number | null
   source_t_start_s?: number | null

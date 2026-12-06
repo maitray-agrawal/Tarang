@@ -27,6 +27,7 @@ import type {
   MachineInfo,
   Modality,
   ModalityStatus,
+  ReconstructionReveal,
   RecoveryStatusItem,
   StreamFrame,
   SystemEvent,
@@ -67,6 +68,7 @@ export interface TarangContextValue {
   frameHistory: StreamFrame[]
   events: SystemEvent[]
   recoveryStatus: RecoveryStatusItem[]
+  reveals: ReconstructionReveal[]
   syntheticScenario: CommandScenario
   setSyntheticScenario: (scenario: CommandScenario) => void
   isPaused: boolean
@@ -354,6 +356,7 @@ export function TarangProvider({
     async (runId: string) => {
       stream.setSelectedRunId(runId)
       stream.resetFpsWindow()
+      stream.clearReveals()
       setElapsedReplayS(0)
       setSourceGapS(null)
       prevSourceTsRef.current = null
@@ -396,6 +399,7 @@ export function TarangProvider({
     setSourceGapS(null)
     prevSourceTsRef.current = null
     stream.resetFpsWindow()
+    stream.clearReveals()
     stream.setPausedGuard(false)
     if (stream.isOfflineRecording) {
       setIsPaused(false)
@@ -681,6 +685,7 @@ export function TarangProvider({
         frameHistory: stream.frameHistory,
         events: stream.events,
         recoveryStatus: stream.recoveryStatus,
+        reveals: stream.reveals,
         syntheticScenario: stream.syntheticScenario,
         setSyntheticScenario: stream.setSyntheticScenario,
         isPaused,

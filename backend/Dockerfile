@@ -1,5 +1,8 @@
 FROM python:3.11-slim
 
+ARG GIT_SHA=unknown
+ARG BUILD_TIME=unknown
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     MALLOC_ARENA_MAX=2 \
@@ -7,7 +10,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     REPLAY_SOURCE=dataset \
     MODEL_DIR=/app/model_store \
     DATABASE_URL=sqlite:////tmp/tarang.db \
-    PORT=10000
+    PORT=10000 \
+    GIT_SHA=${GIT_SHA} \
+    BUILD_TIME=${BUILD_TIME}
 
 WORKDIR /app
 

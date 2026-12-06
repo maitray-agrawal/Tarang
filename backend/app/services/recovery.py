@@ -234,6 +234,16 @@ class RecoveryService:
         with self._lock:
             return dict(self._machine.multipliers())
 
+    def record_ghost_errors(self, ghost_errors: dict[Modality, float]) -> None:
+        """Store latest Ghost v2 reveal normalized RMSE on per-modality recovery trackers."""
+        if not ghost_errors:
+            return
+        with self._lock:
+            for mod, err in ghost_errors.items():
+                if mod in PHYSICAL_MODALITIES:
+                    tracker = self._machine.tracker(mod)  # type: ignore[attr-defined]
+                    tracker.ghost_error = float(err)
+
     @staticmethod
     def _transition_event(
         *,

@@ -31,6 +31,7 @@ from app.services.dataset_source import DatasetFrameSource, FrameSource
 from app.services.faults import FaultService
 from app.services.health import HealthProvider, invoke_health_provider
 from app.services.inference import _normalize_weights
+from app.services.reconstruction import ReconstructionService
 from app.services.recovery import RecoveryService
 
 DEV_ALLOWED_ENVS = {"dev", "development", "test"}
@@ -223,6 +224,7 @@ class ReplayService:
         health_provider: HealthProvider | None = None,
         fault_service: FaultService | None = None,
         recovery_service: RecoveryService | None = None,
+        reconstruction_service: ReconstructionService | None = None,
         base_interval_s: float = NOMINAL_HOP_S,
         *,
         session_id: str = "default",
@@ -235,6 +237,14 @@ class ReplayService:
             repository=repository, session_id=session_id
         )
         self._recovery_service = recovery_service or RecoveryService(session_id=session_id)
+        if reconstruction_service is not None:
+            self._reconstruction_service = reconstruction_service
+        elif isinstance(source, DatasetFrameSource):
+            self._reconstruction_service = source._reconstruction_service
+        else:
+            self._reconstruction_service = ReconstructionService.from_model_dir(
+                session_id=session_id
+            )
         self._lock = threading.RLock()
         self._base_interval_s = max(0.01, base_interval_s)
         self._session_id = session_id
@@ -317,6 +327,11 @@ class ReplayService:
     def recovery_service(self) -> RecoveryService:
         """Return the isolated RecoveryService bound to this session."""
         return self._recovery_service
+
+    @property
+    def reconstruction_service(self) -> ReconstructionService:
+        """Return the isolated ReconstructionService bound to this session."""
+        return self._reconstruction_service
 
     def _apply_dev_overlay(
         self, frame: StreamFrame, *, advance_recovery: bool
@@ -447,6 +462,7 @@ class ReplayService:
                     mod, run_id=target_run
                 ):
                     self._recovery_service.reset_modality(mod)
+            self._reconstruction_service.reset_run(target_run)
             frame = source.reset()
             if isinstance(source, DevFrameSource):
                 frame = self._apply_dev_overlay(frame, advance_recovery=True)
@@ -725,13 +741,16 @@ class SessionReplayManager:
             tmpl_src = self._default_replay._source
             tmpl_faults = self._default_replay._fault_service
             tmpl_recovery = self._default_replay.recovery_service
+            tmpl_recon = self._default_replay.reconstruction_service
             sess_faults = tmpl_faults.clone_for_session(sid)
             sess_recovery = tmpl_recovery.clone_for_session(sid)
+            sess_recon = tmpl_recon.clone_for_session(sid)
             sess_src: FrameSource | None = None
             if isinstance(tmpl_src, DatasetFrameSource):
                 sess_src = tmpl_src.clone_for_session(
                     fault_service=sess_faults,
                     recovery_service=sess_recovery,
+                    reconstruction_service=sess_recon,
                 )
             elif isinstance(tmpl_src, DevFrameSource):
                 sess_src = DevFrameSource(self._tarang_env)
@@ -742,6 +761,7 @@ class SessionReplayManager:
                 health_provider=self._default_replay._health_provider,
                 fault_service=sess_faults,
                 recovery_service=sess_recovery,
+                reconstruction_service=sess_recon,
                 base_interval_s=self._default_replay._base_interval_s,
                 session_id=sid,
                 seed_on_init=False,

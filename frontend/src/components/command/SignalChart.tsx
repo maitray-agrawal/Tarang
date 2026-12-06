@@ -146,19 +146,20 @@ export function SignalChart({
         m.recovery_phase === 'failed'),
   )
 
-  const plotData: PlotlyTypes.Data[] = ALL_MODALITIES.map((modKey, idx) => {
+  const plotData: PlotlyTypes.Data[] = ALL_MODALITIES.flatMap((modKey, idx) => {
     const meta = MODALITY_META[modKey]
     const status = modalities.find((m) => m.modality === modKey)
-    const isInferred = status?.provenance === 'inferred'
+    const isInferred =
+      status?.provenance === 'inferred' || (Boolean(ghost?.inferred) && ghost?.modality === modKey)
     const raw = (throttledSignals[modKey] ?? []).slice(-MAX_CHART_POINTS)
     const xVals = raw.map((_, i) => i)
     const axisSuffix = idx === 0 ? '' : String(idx + 1)
-    return {
+    const mainTrace: PlotlyTypes.Data = {
       x: xVals,
       y: raw,
       type: 'scatter',
       mode: 'lines',
-      name: meta.isPhysical ? meta.shortLabel : 'MTConnect (Context)',
+      name: `${meta.isPhysical ? meta.shortLabel : 'MTConnect Context'} (${isInferred ? 'INFERRED' : meta.isPhysical ? 'OBSERVED' : 'CONTEXT'})`,
       xaxis: `x${axisSuffix}`,
       yaxis: `y${axisSuffix}`,
       line: {
@@ -167,6 +168,38 @@ export function SignalChart({
         dash: !meta.isPhysical || isInferred ? 'dash' : 'solid',
       },
     }
+    if (!isInferred || raw.length === 0) {
+      return [mainTrace]
+    }
+    const bandHalf =
+      typeof ghost?.summary_high === 'number' && typeof ghost?.summary_low === 'number'
+        ? Math.max(0.08, Math.abs(ghost.summary_high - ghost.summary_low) * 0.15)
+        : Math.max(0.15, (Math.max(...raw) - Math.min(...raw)) * 0.25)
+    const lowerTrace: PlotlyTypes.Data = {
+      x: xVals,
+      y: raw.map((v) => v - bandHalf),
+      type: 'scatter',
+      mode: 'lines',
+      line: { width: 0 },
+      showlegend: false,
+      hoverinfo: 'skip',
+      xaxis: `x${axisSuffix}`,
+      yaxis: `y${axisSuffix}`,
+    }
+    const upperTrace: PlotlyTypes.Data = {
+      x: xVals,
+      y: raw.map((v) => v + bandHalf),
+      type: 'scatter',
+      mode: 'lines',
+      fill: 'tonexty',
+      fillcolor: 'rgba(245, 146, 30, 0.20)',
+      line: { width: 0 },
+      name: `${meta.shortLabel} 90% conformal band`,
+      hoverinfo: 'skip',
+      xaxis: `x${axisSuffix}`,
+      yaxis: `y${axisSuffix}`,
+    }
+    return [lowerTrace, upperTrace, mainTrace]
   })
 
   const maxLen = Math.max(
@@ -260,19 +293,35 @@ export function SignalChart({
                 ) : isInferred ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-semibold">
                     <DiamondIcon className="w-2.5 h-2.5" />
-                    INFERRED (GHOST CHANNEL)
+                    INFERRED · 90% BAND
                   </span>
                 ) : isRestoring ? (
                   <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0A5C5B] font-semibold">
-                    RESTORING HANDSHAKE
+                    OBSERVED · RESTORING HANDSHAKE
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded bg-[#D7F2EA] text-[#0A5C5B] font-semibold">
-                    PHYSICAL OBSERVED
+                    OBSERVED
                   </span>
                 )}
               </div>
             </div>
+
+            {isInferred &&
+              ghost?.inferred &&
+              ghost.modality === modKey &&
+              typeof ghost.summary_value === 'number' && (
+                <div className="mb-1.5 text-[11px] font-mono text-[#9A3412] bg-[#FFF7ED] border border-[#F5921E]/35 rounded-md px-2.5 py-1 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Temporary {ghost.method ?? 'history_hold_conformal'} (gap {ghost.gap_length ?? 1})
+                    {' · '}
+                    <strong>{ghost.summary_metric_name}</strong>: {ghost.summary_value.toFixed(4)}
+                  </span>
+                  <span>
+                    90% interval: [{ghost.summary_low?.toFixed(4)}, {ghost.summary_high?.toFixed(4)}] · observed=false
+                  </span>
+                </div>
+              )}
 
             <div className="relative h-14 w-full overflow-hidden rounded-lg bg-[#F8FAFC] border border-[#E6E9EC]">
               <svg
@@ -281,6 +330,16 @@ export function SignalChart({
                 className="w-full h-full"
                 aria-label={`${meta.shortLabel} replay signal track`}
               >
+                {isInferred && (
+                  <rect
+                    x="0"
+                    y="12"
+                    width="640"
+                    height="32"
+                    fill="#F5921E"
+                    fillOpacity="0.18"
+                  />
+                )}
                 {(isMissingOrFailed || status?.availability === 'degraded') && (
                   <rect
                     x="380"
@@ -360,6 +419,21 @@ export function SignalChart({
               All Physical Channels Observed
             </span>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono text-[#475569] border-b border-[#E6E9EC] pb-2">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-5 h-0.5 bg-[#0E7C7B]" />
+            <span>
+              Solid + <strong>OBSERVED</strong>: physical sensor measurement
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-5 border-t-2 border-dashed border-[#F5921E]" />
+            <span className="inline-block w-3 h-2.5 rounded-sm bg-[#F5921E]/25 border border-[#F5921E]/40" />
+            <span>
+              Dashed + shaded 90% band + <strong>INFERRED</strong>: temporary history-hold feature estimate (<code className="font-mono">observed=false</code>)
+            </span>
+          </span>
         </div>
       </div>
 

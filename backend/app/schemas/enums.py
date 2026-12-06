@@ -80,3 +80,4 @@ class EventKind(str, Enum):
     RECOVERY = "recovery"
     ABSTAIN = "abstain"
     INFO = "info"
+    RECONSTRUCTION_REVEAL = "reconstruction_reveal"

@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ApiHttpError, getExperimentById, getExperiments } from '../api/client'
-import type { ExperimentResult } from '../api/types'
+import {
+  ApiHttpError,
+  getExperimentById,
+  getExperiments,
+  getReconstructionLatest,
+} from '../api/client'
+import type { ExperimentResult, ReconstructionLatestResponse } from '../api/types'
 import { AblationBarChart } from '../components/bench/AblationBarChart'
 import { CalibrationReliabilityPanel } from '../components/bench/CalibrationReliabilityPanel'
 import { ExperimentsTable } from '../components/bench/ExperimentsTable'
@@ -32,8 +37,26 @@ export function ResearchBench() {
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState<number>(0)
+  const [reconMeta, setReconMeta] = useState<ReconstructionLatestResponse | null>(null)
 
   const useOfflineExps = isOfflineRecording && offlineExperiments.length > 0
+
+  useEffect(() => {
+    if (isOfflineRecording) return
+    let cancelled = false
+    getReconstructionLatest()
+      .then((res) => {
+        if (!cancelled && res && res.modalities_meta) {
+          setReconMeta(res)
+        }
+      })
+      .catch(() => {
+        // Optional v2 metadata endpoint; omit card cleanly if unreachable
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isOfflineRecording, reloadToken])
 
   useEffect(() => {
     if (useOfflineExps) {
@@ -286,6 +309,68 @@ export function ResearchBench() {
             <CalibrationReliabilityPanel rows={activeDetail.rows} />
             <AblationBarChart rows={activeDetail.rows} />
           </div>
+
+          {reconMeta && Object.keys(reconMeta.modalities_meta ?? {}).length > 0 && (
+            <section
+              data-testid="bench-reconstruction-summary"
+              className="tarang-card p-5 bg-white space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#0F1B22]">
+                    Ghost Channel v2 — DEV Leave-One-Run-Out Feature Reconstruction
+                  </h3>
+                  <p className="text-xs text-[#475569]">
+                    Adopted simple baseline ({reconMeta.method}) with 90% split-conformal intervals; cross-modal stacked blend rejected because 95% run-cluster CIs overlapped zero.
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-md bg-[#FFF7ED] text-[#9A3412] border border-[#F5921E]/40 font-mono text-[11px] font-semibold">
+                  Target Coverage: {(reconMeta.conformal_target_coverage * 100).toFixed(0)}% (DEV-Only)
+                </span>
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-[#E6E9EC]">
+                <table className="w-full text-left border-collapse text-xs font-mono">
+                  <thead className="bg-[#F8FAFC] border-b border-[#E6E9EC] text-[#475569]">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Modality</th>
+                      <th className="px-3 py-2 font-semibold">Adopted Method (K)</th>
+                      <th className="px-3 py-2 font-semibold">LORO nRMSE (g=1)</th>
+                      <th className="px-3 py-2 font-semibold">LORO R² (g=1)</th>
+                      <th className="px-3 py-2 font-semibold">Conformal 90% Empirical Coverage</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E6E9EC] bg-white">
+                    {Object.entries(reconMeta.modalities_meta).map(([mod, raw]) => {
+                      const entry = raw as Record<string, unknown>
+                      return (
+                        <tr key={mod}>
+                          <td className="px-3 py-2 font-semibold capitalize text-[#0F1B22]">{mod}</td>
+                          <td className="px-3 py-2 text-[#334155]">
+                            {String(entry.method ?? 'running_mean_history')} (K={String(entry.k_history ?? '?')})
+                          </td>
+                          <td className="px-3 py-2 tabular-nums">
+                            {typeof entry.pooled_nrmse_g1 === 'number'
+                              ? entry.pooled_nrmse_g1.toFixed(4)
+                              : '—'}
+                          </td>
+                          <td className="px-3 py-2 tabular-nums">
+                            {typeof entry.pooled_r2_g1 === 'number'
+                              ? entry.pooled_r2_g1.toFixed(4)
+                              : '—'}
+                          </td>
+                          <td className="px-3 py-2 tabular-nums">
+                            {typeof entry.empirical_coverage_g1 === 'number'
+                              ? entry.empirical_coverage_g1.toFixed(4)
+                              : '—'}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <footer className="pt-2 pb-4 text-center text-[11px] font-mono text-[#5B6B75]">
             Generated from stored experiment artifacts; config hash ({activeDetail.config_hash}) and seeds ({activeDetail.seeds}) shown · Created {activeDetail.created_at}.

@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import subprocess
+import time
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -20,6 +24,7 @@ from app.api.routes import (
     failures,
     fusion,
     machines,
+    reconstruction,
     recovery,
     replay,
     runs,
@@ -48,6 +53,7 @@ from app.services.dataset_source import DatasetFrameSource, FrameSource
 from app.services.faults import FaultService
 from app.services.health import HealthProvider
 from app.services.inference import InferenceService
+from app.services.reconstruction import ReconstructionService
 from app.services.recovery import RecoveryService
 from app.services.replay import (
     DEV_ALLOWED_ENVS,
@@ -104,6 +110,33 @@ def resolve_replay_source_mode(tarang_env: str, replay_source: str) -> str:
     return raw_mode
 
 
+def _resolve_git_sha() -> str:
+    for env_key in ("RENDER_GIT_COMMIT", "GIT_SHA", "VERCEL_GIT_COMMIT_SHA", "GITHUB_SHA"):
+        val = os.environ.get(env_key, "").strip()
+        if val and val.lower() != "unknown":
+            return val
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=str(Path(__file__).resolve().parents[2]),
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2.0,
+        ).strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    return "unknown"
+
+
+def _resolve_build_time(startup_iso: str) -> str:
+    val = os.environ.get("BUILD_TIME", "").strip()
+    if val and val.lower() != "unknown":
+        return val
+    return startup_iso
+
+
 def _select_replay_source(
     settings: Settings,
     *,
@@ -111,6 +144,7 @@ def _select_replay_source(
     fault_service: FaultService,
     inference_service: InferenceService,
     recovery_service: RecoveryService,
+    reconstruction_service: ReconstructionService,
 ) -> FrameSource | None:
     """Select Replay FrameSource by REPLAY_SOURCE and TARANG_ENV settings."""
     env_norm = settings.TARANG_ENV.strip().lower()
@@ -125,6 +159,7 @@ def _select_replay_source(
                 fault_service=fault_service,
                 inference_service=inference_service,
                 recovery_service=recovery_service,
+                reconstruction_service=reconstruction_service,
             )
         except FileNotFoundError:
             logger.error(
@@ -140,6 +175,7 @@ def _select_replay_source(
                 fault_service=fault_service,
                 inference_service=inference_service,
                 recovery_service=recovery_service,
+                reconstruction_service=reconstruction_service,
             )
         except FileNotFoundError:
             logger.warning("REPLAY_SOURCE=auto dataset files missing; falling back by TARANG_ENV")
@@ -181,12 +217,17 @@ def create_app(
     active_fault_service = fault_service or FaultService(repository=repository)
     inference_service = InferenceService.from_model_dir(settings.MODEL_DIR)
     recovery_service = RecoveryService()
+    reconstruction_service = ReconstructionService.from_model_dir(settings.MODEL_DIR)
+    startup_iso = datetime.now(UTC).isoformat()
+    git_sha = _resolve_git_sha()
+    build_time = _resolve_build_time(startup_iso)
     source = _select_replay_source(
         settings,
         health_provider=active_health_provider,
         fault_service=active_fault_service,
         inference_service=inference_service,
         recovery_service=recovery_service,
+        reconstruction_service=reconstruction_service,
     )
     replay_service = ReplayService(
         source=source,
@@ -194,6 +235,7 @@ def create_app(
         health_provider=active_health_provider,
         fault_service=active_fault_service,
         recovery_service=recovery_service,
+        reconstruction_service=reconstruction_service,
     )
     session_manager = SessionReplayManager(
         default_replay=replay_service,
@@ -243,6 +285,7 @@ def create_app(
 
     @application.middleware("http")
     async def security_hardening_middleware(request: Request, call_next: Any):
+        t0 = time.perf_counter()
         request_id = uuid4().hex[:12]
         request.state.request_id = request_id
 
@@ -370,6 +413,16 @@ def create_app(
                 path="/",
             )
         _apply_security_headers(response, request_id=request_id)
+        duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        logger.info(
+            "HTTP request method=%s path=%s status=%s duration_ms=%.2f session_id=%s request_id=%s",
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+            sid,
+            request_id,
+        )
         return response
 
     # Registered last so CORS runs outermost and covers error responses as well.
@@ -469,6 +522,17 @@ def create_app(
             ),
         }
 
+    @application.get("/version", dependencies=[Depends(no_extra_query)])
+    def version_info() -> dict[str, Any]:
+        """Return git SHA, build timestamp, fusion model version, and reconstruction method."""
+        return {
+            "version": APP_VERSION,
+            "git_sha": git_sha,
+            "build_time": build_time,
+            "model_version": inference_service.model_version,
+            "reconstruction_method": reconstruction_service.runtime_method,
+        }
+
     application.include_router(machines.router)
     application.include_router(runs.router)
     application.include_router(replay.router)
@@ -478,6 +542,7 @@ def create_app(
     application.include_router(trust.router)
     application.include_router(experiments.router)
     application.include_router(recovery.router)
+    application.include_router(reconstruction.router)
     application.include_router(events.router)
     application.include_router(stubs.router)
     application.include_router(stream.router)

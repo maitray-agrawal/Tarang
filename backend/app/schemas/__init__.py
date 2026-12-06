@@ -23,7 +23,7 @@ from app.schemas.faults import (
     RecoveryStatusItem,
 )
 from app.schemas.status import HealthResponse, MachineInfo, ModalityStatus
-from app.schemas.stream import GhostStatus, StreamFrame, SystemEvent
+from app.schemas.stream import GhostStatus, ReconstructionReveal, StreamFrame, SystemEvent
 from app.schemas.trust import TrustEnvelope
 
 __all__ = [
@@ -45,6 +45,7 @@ __all__ = [
     "Provenance",
     "ReconnectRequest",
     "ReconnectResponse",
+    "ReconstructionReveal",
     "RecoveryPhase",
     "RecoveryStatusItem",
     "RiskCoverageCurve",

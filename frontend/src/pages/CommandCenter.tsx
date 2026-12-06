@@ -8,7 +8,10 @@ import { ContextRow } from '../components/command/ContextRow'
 import { EventsList } from '../components/command/EventsList'
 import { FusionDonut } from '../components/command/FusionDonut'
 import { GuidedDemoPanel } from '../components/command/GuidedDemoPanel'
+import { HowToReadPanel } from '../components/command/HowToReadPanel'
 import { KPIRow } from '../components/command/KPIRow'
+import { ModalityStatusStrip } from '../components/command/ModalityStatusStrip'
+import { RevealScoreboardCard } from '../components/command/RevealScoreboardCard'
 import { SensorHealthList } from '../components/command/SensorHealthList'
 import { SignalChart } from '../components/command/SignalChart'
 import { TrustEnvelopeCard } from '../components/command/TrustEnvelopeCard'
@@ -50,6 +53,7 @@ export function CommandCenter() {
     currentFrame,
     events: streamEvents,
     recoveryStatus,
+    reveals,
     syntheticScenario,
     setSyntheticScenario,
     triggerReconnect,
@@ -384,6 +388,8 @@ export function CommandCenter() {
         variant={panelVariant}
       />
 
+      <ModalityStatusStrip modalities={modalities} ghost={ghost} />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-5 min-w-0">
           <SignalChart
@@ -393,12 +399,14 @@ export function CommandCenter() {
             abstained={trust.abstained}
             variant={panelVariant}
           />
+          <RevealScoreboardCard reveals={reveals} />
           <SensorHealthList
             modalities={modalities}
             recoveryStatus={recoveryStatus}
             onReconnect={isMobileReadOnly ? undefined : (m) => void triggerReconnect(m)}
             variant={panelVariant}
           />
+          <HowToReadPanel />
         </div>
 
         <div className="lg:col-span-4 space-y-5 min-w-0">

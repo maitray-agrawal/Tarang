@@ -24,7 +24,7 @@ export function GhostChannelPanel({
         <div>
           <h3 className="text-sm font-bold text-[#0F1B22]">Ghost Channel</h3>
           <p className="text-xs text-[#5B6B75]">
-            Cross-modal embedding synthesis &amp; uncertainty envelope
+            Ghost v2 temporary running-mean history hold &amp; 90% split-conformal bounds (observed=false)
           </p>
         </div>
         {ghost?.inferred || inferred.length > 0 ? (
@@ -78,13 +78,22 @@ export function GhostChannelPanel({
 
       <div className="rounded-xl border border-[#E6E9EC] bg-[#F8FAFC] p-3 space-y-1 text-xs font-mono">
         <div className="flex justify-between">
-          <span className="text-[#5B6B75]">Ghost Uncertainty Band</span>
+          <span className="text-[#5B6B75]">Ghost 90% Conformal Band</span>
           <span className="font-bold text-[#0F1B22]">
-            {ghost ? `± ${ghost.uncertainty.toFixed(2)}` : 'N/A'}
+            {ghost?.inferred && typeof ghost.summary_low === 'number' && typeof ghost.summary_high === 'number'
+              ? `[${ghost.summary_low.toFixed(4)}, ${ghost.summary_high.toFixed(4)}]`
+              : ghost
+                ? `± ${ghost.uncertainty.toFixed(2)}`
+                : 'N/A'}
           </span>
         </div>
+        {ghost?.inferred && typeof ghost.summary_value === 'number' && (
+          <div className="text-[11px] text-[#9A3412]">
+            {ghost.summary_metric_name}: {ghost.summary_value.toFixed(4)} · gap {ghost.gap_length ?? 1} · {ghost.method ?? 'history_hold_conformal'}
+          </div>
+        )}
         <p className="text-[10px] text-[#5B6B75]">
-          Reconstructs latent embeddings (not raw waveforms) from surviving sensors.
+          Estimates temporary window features (not raw waveforms); never flagged observed=true.
         </p>
       </div>
 
@@ -95,7 +104,7 @@ export function GhostChannelPanel({
         </div>
         {ghostRec ? (
           <div className="text-sm font-bold text-[#0E7C7B]">
-            {ghostRec.modality}: MSE {ghostRec.ghost_error?.toFixed(4)}
+            {ghostRec.modality}: nRMSE {ghostRec.ghost_error?.toFixed(4)}
           </div>
         ) : (
           <div className="text-[11px] text-[#5B6B75]">

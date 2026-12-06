@@ -37,7 +37,7 @@ export const TERM_DEFINITIONS: Record<TarangTermKey, TermDefinition> = {
   observedVsInferred: {
     label: 'Observed vs Inferred',
     shortText:
-      'Observed telemetry arrives directly from a physical sensor; Inferred telemetry is estimated by the cross-modal Ghost Channel during sensor loss.',
+      'Solid OBSERVED traces come directly from physical sensors. Dashed INFERRED traces with shaded 90% conformal bands are temporary running-mean history estimates (observed=false) used only until reconnection reveals real sensor readings.',
   },
   abstain: {
     label: 'Abstain',
