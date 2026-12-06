@@ -1,6 +1,8 @@
 # TARANG — Verified Numbers for Submission (`SNH'26 | AI-04 SenseFusion`)
 
-> **Scope & Honesty Guardrail:** Every quantitative claim below comes exclusively from stored **DEV** evaluation artifacts (`9` non-empty runs, `n = 799` windows of Kaggle `imi_vm20i`, CC BY 4.0) and measured runtime benchmarks. **Outer test runs (`dataset4`, `dataset5`, `n = 169` windows) remain sealed and untouched.** The live Render backend runs `tarang-dataset-availability-only` (`SignalDNAHealthProvider` + sensor-health abstention + recovery handshake; fusion classification head is **DEV-only and not promoted**).
+**Repo:** https://github.com/maitray-agrawal/Tarang · **Live:** https://astra-tarang.vercel.app · **Video:** https://youtu.be/juQ7nXV7CEk
+
+> **Scope & Honesty Guardrail:** Every quantitative claim below comes exclusively from stored **DEV** evaluation artifacts (`9` non-empty runs, `n = 799` windows of Kaggle `imi_vm20i`, CC BY 4.0) and measured runtime benchmarks. **Outer test runs (`dataset4`, `dataset5`, `n = 169` windows) remain sealed and untouched.** The live Render backend runs `tarang-dataset-availability-only` (`SignalDNAHealthProvider` + Ghost Channel v2 `history_hold_conformal` + sensor-health abstention + recovery handshake; fusion classification head is **DEV-only and not promoted**).
 
 ---
 

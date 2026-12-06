@@ -2,17 +2,20 @@
 
 **When Sensors Fail, Intelligence Continues.**
 
-Multimodal selective prediction, sensor-health-conditioned weighting, and gated reconnection recovery for CNC milling monitoring under noise, dropout, drift, and recovery (SNH'26 AI-04 SenseFusion).
-Evaluated strictly on leakage-free run-level cross-validation of the Kaggle `imi_vm20i` multi-sensor milling dataset (`CC BY 4.0`).
-Every dashboard readout binds directly to FastAPI REST and WebSocket endpoints without fabricated predictions or synthetic confidence.
+A reliability-aware multimodal monitor for CNC milling using real vibration, acoustic and electrical-power data (MSM `imi_vm20i`, Kaggle `CC BY 4.0`). Every dashboard readout binds directly to FastAPI REST and WebSocket endpoints without fabricated predictions or synthetic confidence.
 
-**Live Demo:** https://astra-tarang.vercel.app · **Demo Video:** https://youtu.be/juQ7nXV7CEk · **Repository:** https://github.com/maitray-agrawal/Tarang
+1. **Detect:** a per-sensor health model (Signal DNA) spots dropout, noise, drift, stale and saturated signals.
+2. **Reliability:** each sensor gets a `0`-to-`1` score that sets its fusion weight; a faulty sensor goes to `0` and healthy ones carry on.
+3. **Infer:** when a sensor is lost, a history-based estimator (`history_hold_conformal`) gives a temporary feature estimate with a 90% conformal band (leave-run-out `R²` `0.33–0.56`, empirical band coverage `0.88–0.89`). It is always labelled **`INFERRED`**, never `OBSERVED`. With fewer than 2 healthy sensors the system abstains.
+4. **Recover and reveal:** a probation-and-ramp handshake (`FAILED -> PROBATION -> RESTORING -> HEALTHY`) restores the sensor (`0` of `9` false restores), and the app reveals how far the estimate was from the real sensor value.
+
+**Repo:** https://github.com/maitray-agrawal/Tarang · **Live:** https://astra-tarang.vercel.app · **Video:** https://youtu.be/juQ7nXV7CEk
 
 ![TARANG Live Dashboard Mid-Demo (Acoustic Fault & Abstention)](docs/img/screenshot.png)
 
-Reweights and abstains; it does not reconstruct signals. Accuracy and calibration are near chance on 12 runs; sealed test runs untouched. Confidence is labelled near-uniform.
+**Honest scope:** Learned cross-modal models did not beat the history estimate, so we ship the simple one (`running_mean_history` + 90% conformal bounds; useful for short gaps only, and raw waveforms are never reconstructed). Multiclass classification and confidence stay near chance / near-uniform on 9 development runs; the 2 outer test runs (`dataset4`, `dataset5`) remain sealed and untouched.
 
-**What is live:** The Signal DNA health model and sensor-health abstention run live (`tarang-dataset-availability-only`), while the fusion classifier is DEV-only and not promoted (`dataset4` and `dataset5` remain sealed). See **[docs/NUMBERS_FOR_SUBMISSION.md](docs/NUMBERS_FOR_SUBMISSION.md)** for the verified metrics and claim boundaries.
+**What is live:** The Signal DNA health model, Ghost Channel v2 conformal estimator (`observed=false, inferred=true`), sensor-health abstention, and gated recovery run live (`tarang-dataset-availability-only`), while the fusion classifier is DEV-only and not promoted. See **[docs/NUMBERS_FOR_SUBMISSION.md](docs/NUMBERS_FOR_SUBMISSION.md)** for the verified metrics and claim boundaries.
 
 ---
 
