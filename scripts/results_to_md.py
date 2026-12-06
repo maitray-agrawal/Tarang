@@ -51,6 +51,8 @@ def render_markdown() -> str:
     )
     fb_path = ML_RESULTS_DIR / "fault_bank_report.json"
     fb = json.loads(fb_path.read_text(encoding="utf-8")) if fb_path.is_file() else {}
+    recon_path = ML_RESULTS_DIR / "reconstruction_dev.json"
+    recon = json.loads(recon_path.read_text(encoding="utf-8")) if recon_path.is_file() else {}
 
     lines: list[str] = []
     lines.append(
@@ -194,6 +196,32 @@ def render_markdown() -> str:
             f"- **Precomputed Fault Bank (`{fb.get('parquet_path')}`):** `{fb.get('total_rows')}` windows (`{fb.get('file_size_mb')} MB`), "
             f"demo runs `{fb.get('demo_runs')}`, `all_presets_monotone_fall = {fb.get('all_presets_monotone_fall')}`."
         )
+    if recon:
+        lines.append("")
+        lines.append("### Ghost Channel v2 Feature Reconstruction (DEV LORO, `ml/results/reconstruction_dev.json`)")
+        lines.append("")
+        lines.append(
+            f"- **Adopted Runtime Method:** `{recon.get('global_runtime_method')}` (`any_stacked_adopted = {recon.get('any_stacked_adopted')}`; "
+            "cross-modal `stacked_blend` rejected on all 3 modalities because 95% run-cluster CIs overlapped zero)."
+        )
+        lines.append("")
+        lines.append("| Modality (K) | Adopted Method | Running-Mean nRMSE `[95% CI]` / R² | Stacked Blend nRMSE / R² | Stacked Δ nRMSE `95% CI` | 90% Conformal Coverage |")
+        lines.append("|---|---|---:|---:|---|---:|")
+        for mod in ("vibration", "acoustic", "power"):
+            mr = recon.get("modalities", {}).get(mod, {})
+            if not mr:
+                continue
+            rm = mr["methods"]["running_mean_history"]
+            sb = mr["methods"]["stacked_blend"]
+            rm_ci = rm["bootstrap_95ci"]["nrmse"]
+            sb_d = sb["bootstrap_95ci"]["nrmse_improvement_over_best_baseline"]
+            lines.append(
+                f"| **{mod}** (`K={mr.get('adopted_k')}`) | `{mr.get('adopted_method')}` | "
+                f"`{rm['pooled_nrmse']:.4f}` `[{rm_ci['ci95_low']:.4f}, {rm_ci['ci95_high']:.4f}]` / `{rm['pooled_r2']:.4f}` | "
+                f"`{sb['pooled_nrmse']:.4f}` / `{sb['pooled_r2']:.4f}` | "
+                f"`{sb_d['mean']:+.4f}` `[{sb_d['ci95_low']:+.4f}, {sb_d['ci95_high']:+.4f}]` | "
+                f"`{rm['conformal_90_empirical_coverage']:.4f}` |"
+            )
     lines.append("")
     return "\n".join(lines)
 

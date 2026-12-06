@@ -117,3 +117,37 @@ Everything below reflects verified codebase behavior and **DEV-only (`n = 799` w
 
 32. **Q: What single command reproduces your DEV result tables directly from JSON artifacts?**
     - **A:** `python scripts/results_to_md.py` reads directly from `backend/model_store/experiments/E1..E7.json` and `ml/results/` without hardcoding or network calls.
+
+---
+
+### F. Ghost Channel v2 Reconstruction, Reveal & Final-Day Audit (`Q33–Q42`)
+
+33. **Q: Why does Ghost Channel v2 reconstruct *window features* instead of raw `51.2 kHz` vibration or `48 kHz` acoustic waveforms?**
+    - **A:** Raw waveform synthesis across unobserved `51.2 kHz`/`48 kHz` channels from concurrent sensors violates observability limits under tool/workpiece domain shift and would risk fabricating deceptive high-frequency plots. TARANG estimates strictly the `30` vibration, `84` acoustic, and `8` power window features (`ml/reconstruct.py`) cleanly bounded by split-conformal 90% intervals, and tags every inferred payload `observed=false, inferred=true`.
+
+34. **Q: Why did you reject your cross-modal `stacked_blend` in Ghost Channel v2 and adopt `running_mean_history` instead?**
+    - **A:** Pre-registered honesty rules (`ml/results/reconstruction_dev.json`) require beating the best simple baseline on DEV Leave-One-Run-Out `nRMSE` with a 1,000-rep run-cluster 95% CI excluding zero. `stacked_blend` failed on all 3 modalities (vibration Δ `-0.0638` `[-0.1500, +0.0072]`, acoustic Δ `+0.0171` `[-0.0634, +0.0878]`, power Δ `-0.0417` `[-0.0831, +0.0032]`), and cross-modal `Ridge`/`PLS` had negative `R²` (`-0.0199` to `-0.5098`). We therefore adopted the best simple baseline (`running_mean_history`, `K=10/5/10`) with conformal intervals and disclosed the rejection.
+
+35. **Q: Why does split-conformal 90% coverage drop to `~0.70–0.80` on some individual runs (e.g., `dataset16` vibration `0.6984`)?**
+    - **A:** Split conformal guarantees *marginal* coverage across exchangeable runs (~`0.882–0.892` pooled DEV LORO), not *conditional* coverage when a held-out CNC run exhibits higher variance than training runs (`dataset16–18`). Our UI and `docs/reconstruction.md` explicitly warn that per-run coverage degrades under cross-run shift and as gap length grows from `1` to `25` windows (`acoustic R²: 0.5665 -> -0.0013`).
+
+36. **Q: What happens during the `"reconstruction_reveal"` event on recovery?**
+    - **A:** Once a reconnected sensor completes probation (`N=5` clean windows) and re-enters observed telemetry, `ReconstructionService` compares the previous Ghost v2 `inferred_features` + `[interval_low, interval_high]` against the newly observed clean feature vector, emitting a `reconstruction_reveal` event (`estimated`, `observed`, `error`, `nRMSE`, `Inside 90% band: Yes/No`) that accumulates in the UI session scoreboard.
+
+37. **Q: Why can an inferred estimate *never* pass as `observed=true`?**
+    - **A:** Two Pydantic `@model_validator` invariants (`GhostStatus` and `StreamFrame`) plus API contract tests (`backend/tests/ml/test_reconstruction_v2.py`) raise `ValueError` if any inferred payload carries `observed=true`. UI tracks render `INFERRED` dashed amber traces with a shaded 90% band while healthy sensors render solid `OBSERVED` traces.
+
+38. **Q: Why does the fusion classifier remain DEV-only and near random chance (`E1` Macro-F1 `0.3511`), instead of fine-tuning thresholds until it looks higher?**
+    - **A:** On 9 non-empty DEV runs (`n=799`), run-level confounding (`Cramer V=0.7681`) and accelerometer domain shift limit out-of-run transfer (`UniformRandomNull` = `0.3316`). Per TARANG honesty rules, post-freeze retuning or leaking `dataset4`/`dataset5` is forbidden; negative/chance results are reported verbatim.
+
+39. **Q: Why is runtime abstention based purely on Signal DNA sensor health (`>= 2` healthy physical modalities at `reliability >= 0.55`) instead of softmax probability or OOD?**
+    - **A:** On DEV `E1–E4`, calibrated confidence error-prediction AUROC (`0.5075`, 95% CI `[0.3600, 0.7130]`) and Mahalanobis OOD AUROC (`0.5943`, 95% CI `[0.4844, 0.7448]`) both overlapped `0.50`, whereas `SignalDNA` cleanly isolates physical faults (`2.54%` FPR / `90.25%` recall on deployed 32-pt replay) and achieves `100%` dual-fault abstention on `E5`.
+
+40. **Q: Can `GET /version` prove which build is actually serving traffic on Render or Vercel?**
+    - **A:** Yes — `GET /version` returns `version`, `git_sha` (reading Render's `RENDER_GIT_COMMIT` / Docker `GIT_SHA` / git HEAD), `build_time`, `model_version`, and `reconstruction_method` (`history_hold_conformal`) without touching `dataset4`/`dataset5` or requiring `torch`/`sklearn`.
+
+41. **Q: How does TARANG handle invalid URLs or backend sleep during a live judge visit?**
+    - **A:** Unknown client routes render a designed `NotFound` (`404`) page with valid console links and a `Back to Command Center` action (never silently redirecting or swallowing errors); backend sleep beyond `1.8 s` surfaces `"Backend waking up"`, falling back cleanly at `10 s` to `Recorded demo session (offline)` and auto-recovering via `/health` polling once the container wakes.
+
+42. **Q: Does Ghost Channel v2 pull `torch` or `scikit-learn` into production Docker memory?**
+    - **A:** No. `ml/reconstruct.py` exports pure-NumPy arrays into `backend/model_store/reconstruction_v2.npz`, and `backend/app/models/ghost/reconstruct_runtime.py` runs purely on `numpy` (verified by subprocess import guard and `--memory=512m` Docker budget at `~293 MiB` RSS).

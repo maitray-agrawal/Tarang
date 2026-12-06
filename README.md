@@ -18,6 +18,8 @@ Reweights and abstains; it does not reconstruct signals. Accuracy and calibratio
 
 ## System Architecture
 
+![TARANG System Architecture](docs/img/architecture.png)
+
 ```mermaid
 flowchart LR
     DS["Dataset Window Source<br/>(1.0s windows, 0.5s or natural hop)"] -->|"Active fault lookup"| FB["Fault Bank<br/>(backend/demo_data/fault_bank.parquet)"]
@@ -69,7 +71,12 @@ python scripts/results_to_md.py
 
 ### Calibration, Recovery & Honest Negative Results ([docs/claims-policy.md](docs/claims-policy.md))
 - **Near-Uniform Temperature Calibration & Abstention Gate**: Nested temperature search reached its upper bound (`~10.0`; `E1` 5-seed ECE `0.0777`, Brier `0.6744`, and single-seed OOF ECE `0.0594`, Brier `0.6733` vs `UniformRandomNull` ECE `0.0517`, Brier `0.6667` and `StratifiedRandomNull` ECE `0.0000`, Brier `0.6620`). Calibration reaches the uniform-predictor level because cross-run signal is weak; confidence cannot rank errors; abstention is driven by sensor health. Calibrated confidence (`AUROC 0.5075`, 95% CI `[0.3600, 0.7130]`) and Mahalanobis OOD (`AUROC 0.5943`, 95% CI `[0.4844, 0.7448]`) both overlap `0.5` on `E1–E4`; runtime abstention therefore enforces **`sensor_health_only`** (`>= 2` healthy physical modalities at `reliability >= 0.55`).
-- **Ghost Channel (`DEFECT-03`) & Spindle-Order**: Both trailed baselines/nulls and remain disabled in runtime.
+- **Ghost Channel v1 (`DEFECT-03`) & Spindle-Order**: Both trailed baselines/nulls and remain disabled in fusion.
+- **Ghost Channel v2 Feature Reconstruction (`ml/reconstruct.py`, DEV LORO, `ml/results/reconstruction_dev.json`)**: When a physical modality fails, TARANG provides a **temporary, uncertainty-bounded estimate of that modality's window feature vector** (never raw waveforms, never fused into state confidence, and strictly marked `observed=false`, `inferred=true`). Cross-modal `ridge_cross_modal` (R² `-0.2021` to `-0.5098`), `pls_cross_modal` (R² `-0.0199` to `-0.2783`), and `stacked_blend` were **rejected** because `stacked_blend` failed to beat simple within-run history with a 95% run-cluster CI excluding zero (vibration Δ `-0.0638` `[-0.1500, +0.0072]`, acoustic Δ `+0.0171` `[-0.0634, +0.0878]`, power Δ `-0.0417` `[-0.0831, +0.0032]`). TARANG therefore adopts **`history_hold_conformal`** (`running_mean_history`, nested `K=10/5/10`) with split-conformal 90% intervals:
+  - **Vibration (`K=10`, 30 features):** nRMSE `0.7299` `[0.4971, 1.0081]`, R² `0.4381`, empirical 90% coverage **`0.8818`** (dips to `0.6984` on shifted run `dataset16`).
+  - **Acoustic (`K=5`, 84 features):** nRMSE `0.6487` `[0.5262, 0.7364]`, R² `0.5584`, empirical 90% coverage **`0.8918`** (dips to `0.7711` on `dataset18`).
+  - **Power (`K=10`, 8 features):** nRMSE `0.7882` `[0.5678, 0.9343]`, R² `0.3341`, empirical 90% coverage **`0.8914`** (dips to `0.8163` on `dataset27`).
+  - **What Reconstruction Does vs. Does Not Do:** Computes temporary feature estimates + 90% conformal bounds while waiting for sensor recovery and emits `reconstruction_reveal` (estimated vs observed error and band hit/miss) on reconnection. It **does not** reconstruct raw `51.2 kHz`/`48 kHz` waveforms, guarantee conditional 90% coverage on out-of-distribution runs, or improve classification accuracy.
 - **Recovery (`E6` / `E7`)**: Mean `8.0` windows (`257.09 ms`) across completed DEV recoveries (`2/3` runs finished ramp within run span), lower flip rate (`0.3565 < 0.3828` abrupt), and **`0/9` false restores** on drifted probes (`E7`).
 - **Pure-NumPy Export Parity**: `--dry-run` export (`403,508 B`) verified `<= 5.17e-8` (`raw_probs`) / `<= 3.34e-8` (`weights`) vs PyTorch; zero `torch` in runtime container.
 
@@ -125,6 +132,8 @@ Serves `http://localhost:10000` (`TARANG_ENV=prod`, `REPLAY_SOURCE=dataset`, tor
 | Document | Contents |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | End-to-end backend, ML runtime, recovery machine, and frontend architecture |
+| [docs/reconstruction.md](docs/reconstruction.md) | Ghost Channel v2 LORO study, conformal bounds, gap degradation & negative findings |
+| [docs/api-reference.md](docs/api-reference.md) | FastAPI REST & WebSocket `/ws/stream`, `/version`, `/api/reconstruction/latest` specs |
 | [docs/deployment.md](docs/deployment.md) | Render Free Docker + Vercel Hobby env vars, CI/CD, and smoke commands |
 | [docs/demo-script.md](docs/demo-script.md) | Live pitch flow (`ACOUSTIC NOISE` -> 2nd fault Abstain -> Reconnect recovery -> Offline fallback) |
 | [docs/claims-policy.md](docs/claims-policy.md) | Honesty guardrails, `E2` domain-shift framing, and negative results |
