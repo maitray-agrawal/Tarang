@@ -1,0 +1,3034 @@
+{
+  "generated_at_utc": "2026-12-06T12:31:43.225896+00:00",
+  "dev_runs_only": true,
+  "excluded_test_runs": [
+    "dataset4",
+    "dataset5"
+  ],
+  "dev_runs": [
+    "dataset1",
+    "dataset16",
+    "dataset17",
+    "dataset18",
+    "dataset19",
+    "dataset2",
+    "dataset26",
+    "dataset27",
+    "dataset3"
+  ],
+  "n_dev_windows": 799,
+  "conformal_target_coverage": 0.9,
+  "adoption_rule": "Adopt stacked_blend only if 95% run-cluster bootstrap CI of (best_baseline_nRMSE - stacked_nRMSE) excludes 0; otherwise adopt best simple baseline (history hold + split-conformal 90% interval).",
+  "global_runtime_method": "history_hold_conformal",
+  "any_stacked_adopted": false,
+  "modalities": {
+    "vibration": {
+      "feature_count": 30,
+      "feature_names": [
+        "vib_acc0_rms",
+        "vib_acc0_peak",
+        "vib_acc0_crest",
+        "vib_acc0_std",
+        "vib_acc0_kurtosis",
+        "vib_acc0_skew",
+        "vib_acc0_zcr",
+        "vib_acc0_spec_centroid_hz",
+        "vib_acc0_spec_bandwidth_hz",
+        "vib_acc0_spec_rolloff85_hz",
+        "vib_acc0_dom_freq_hz",
+        "vib_acc0_spec_flatness",
+        "vib_acc0_band_low_ratio",
+        "vib_acc0_band_mid_ratio",
+        "vib_acc0_band_high_ratio",
+        "vib_acc1_rms",
+        "vib_acc1_peak",
+        "vib_acc1_crest",
+        "vib_acc1_std",
+        "vib_acc1_kurtosis",
+        "vib_acc1_skew",
+        "vib_acc1_zcr",
+        "vib_acc1_spec_centroid_hz",
+        "vib_acc1_spec_bandwidth_hz",
+        "vib_acc1_spec_rolloff85_hz",
+        "vib_acc1_dom_freq_hz",
+        "vib_acc1_spec_flatness",
+        "vib_acc1_band_low_ratio",
+        "vib_acc1_band_mid_ratio",
+        "vib_acc1_band_high_ratio"
+      ],
+      "nested_selected_k": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        5,
+        10
+      ],
+      "adopted_k": 10,
+      "best_baseline": "running_mean_history",
+      "best_candidate": "exp_smoothing_history",
+      "adopted_method": "running_mean_history",
+      "stacked_adopted": false,
+      "adoption_reason": "stacked_blend did NOT beat best baseline running_mean_history with 95% CI excluding 0 (delta={'mean': -0.063802, 'std': 0.040061, 'ci95_low': -0.149951, 'ci95_high': 0.007193, 'beats_baseline_ci_excludes_zero': False}); adopted best simple baseline running_mean_history with split-conformal 90% interval per honesty rule",
+      "gap_scale_ratios": {
+        "g5": 1.061045,
+        "g10": 1.102555
+      },
+      "methods": {
+        "last_healthy_value": {
+          "pooled_nrmse": 0.839869,
+          "pooled_r2": 0.224526,
+          "conformal_90_empirical_coverage": 0.892199,
+          "conformal_mean_norm_width": 1.811713,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.151723,
+              "r2": -0.55401,
+              "conformal_90_coverage": 0.988272,
+              "conformal_mean_norm_width": 1.888309
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.209688,
+              "r2": -1.144025,
+              "conformal_90_coverage": 0.613415,
+              "conformal_mean_norm_width": 1.408469
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.999303,
+              "r2": -1.100011,
+              "conformal_90_coverage": 0.731111,
+              "conformal_mean_norm_width": 1.828238
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 5.240752,
+              "r2": -0.493002,
+              "conformal_90_coverage": 0.764103,
+              "conformal_mean_norm_width": 1.804215
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.566198,
+              "r2": -1.623665,
+              "conformal_90_coverage": 0.85,
+              "conformal_mean_norm_width": 1.738085
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.4081,
+              "r2": -1.431072,
+              "conformal_90_coverage": 0.974906,
+              "conformal_mean_norm_width": 2.226018
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.872797,
+              "r2": 0.142908,
+              "conformal_90_coverage": 0.896757,
+              "conformal_mean_norm_width": 1.822498
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.535843,
+              "r2": -0.007374,
+              "conformal_90_coverage": 0.906145,
+              "conformal_mean_norm_width": 1.73093
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.123034,
+              "r2": -0.846577,
+              "conformal_90_coverage": 0.984127,
+              "conformal_mean_norm_width": 1.858655
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.829437,
+              "std": 0.187998,
+              "ci95_low": 0.50168,
+              "ci95_high": 1.242308
+            },
+            "r2": {
+              "mean": 0.163167,
+              "std": 0.19287,
+              "ci95_low": -0.27294,
+              "ci95_high": 0.478501
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.105605,
+              "std": 0.06723,
+              "ci95_low": -0.247234,
+              "ci95_high": 0.006188,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "running_mean_history": {
+          "pooled_nrmse": 0.729908,
+          "pooled_r2": 0.438117,
+          "conformal_90_empirical_coverage": 0.881769,
+          "conformal_mean_norm_width": 1.877152,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.272688,
+              "r2": -1.219456,
+              "conformal_90_coverage": 0.975,
+              "conformal_mean_norm_width": 1.884344
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.852619,
+              "r2": -0.170572,
+              "conformal_90_coverage": 0.698374,
+              "conformal_mean_norm_width": 1.770594
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.838985,
+              "r2": -0.915247,
+              "conformal_90_coverage": 0.708889,
+              "conformal_mean_norm_width": 1.905072
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 4.044168,
+              "r2": -0.528444,
+              "conformal_90_coverage": 0.702564,
+              "conformal_mean_norm_width": 1.88258
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.478624,
+              "r2": -1.206309,
+              "conformal_90_coverage": 0.862121,
+              "conformal_mean_norm_width": 1.814146
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.405847,
+              "r2": -1.50675,
+              "conformal_90_coverage": 0.9603,
+              "conformal_mean_norm_width": 2.184729
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.86244,
+              "r2": 0.175942,
+              "conformal_90_coverage": 0.872432,
+              "conformal_mean_norm_width": 1.814669
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.548272,
+              "r2": -0.027852,
+              "conformal_90_coverage": 0.884544,
+              "conformal_mean_norm_width": 1.762412
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.173411,
+              "r2": -1.228866,
+              "conformal_90_coverage": 0.94127,
+              "conformal_mean_norm_width": 1.875824
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "r2": {
+              "mean": 0.369408,
+              "std": 0.144788,
+              "ci95_low": 0.074948,
+              "ci95_high": 0.542837
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": 0.0,
+              "std": 0.0,
+              "ci95_low": 0.0,
+              "ci95_high": 0.0,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "cross_run_mean": {
+          "pooled_nrmse": 1.063914,
+          "pooled_r2": -0.133361,
+          "conformal_90_empirical_coverage": 0.89441,
+          "conformal_mean_norm_width": 2.643803,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.573254,
+              "r2": -4.552316,
+              "conformal_90_coverage": 0.923765,
+              "conformal_mean_norm_width": 2.601726
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.068599,
+              "r2": -1.550283,
+              "conformal_90_coverage": 0.886992,
+              "conformal_mean_norm_width": 2.773725
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.951814,
+              "r2": -1.295259,
+              "conformal_90_coverage": 0.891111,
+              "conformal_mean_norm_width": 2.656489
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 4.06693,
+              "r2": -1.526411,
+              "conformal_90_coverage": 0.9,
+              "conformal_mean_norm_width": 2.65125
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.589094,
+              "r2": -3.322901,
+              "conformal_90_coverage": 0.992424,
+              "conformal_mean_norm_width": 2.609776
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 1.785187,
+              "r2": -8.598325,
+              "conformal_90_coverage": 0.592884,
+              "conformal_mean_norm_width": 2.442686
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.244189,
+              "r2": -2.233016,
+              "conformal_90_coverage": 0.918018,
+              "conformal_mean_norm_width": 2.743127
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.752274,
+              "r2": -2.478702,
+              "conformal_90_coverage": 0.94432,
+              "conformal_mean_norm_width": 2.721017
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.519616,
+              "r2": -5.809277,
+              "conformal_90_coverage": 0.973413,
+              "conformal_mean_norm_width": 2.594428
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.058012,
+              "std": 0.164342,
+              "ci95_low": 0.780844,
+              "ci95_high": 1.434975
+            },
+            "r2": {
+              "mean": -0.392803,
+              "std": 0.357683,
+              "ci95_low": -1.430599,
+              "ci95_high": -0.134485
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.33418,
+              "std": 0.118315,
+              "ci95_low": -0.602771,
+              "ci95_high": -0.173126,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "ridge_cross_modal": {
+          "pooled_nrmse": 1.060089,
+          "pooled_r2": -0.202116,
+          "conformal_90_empirical_coverage": 0.87985,
+          "conformal_mean_norm_width": 3.005081,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.927515,
+              "r2": -7.462801,
+              "conformal_90_coverage": 0.876235,
+              "conformal_mean_norm_width": 2.823835
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.083194,
+              "r2": -2.900478,
+              "conformal_90_coverage": 0.879268,
+              "conformal_mean_norm_width": 3.043792
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.776082,
+              "r2": -1.397518,
+              "conformal_90_coverage": 0.864444,
+              "conformal_mean_norm_width": 2.892934
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 3.820826,
+              "r2": -1.193431,
+              "conformal_90_coverage": 0.910256,
+              "conformal_mean_norm_width": 2.91075
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.526325,
+              "r2": -4.138414,
+              "conformal_90_coverage": 0.978788,
+              "conformal_mean_norm_width": 3.029604
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.983336,
+              "r2": -6.79947,
+              "conformal_90_coverage": 0.886891,
+              "conformal_mean_norm_width": 3.330157
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.414932,
+              "r2": -4.375696,
+              "conformal_90_coverage": 0.867207,
+              "conformal_mean_norm_width": 3.105709
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.769355,
+              "r2": -2.73022,
+              "conformal_90_coverage": 0.882495,
+              "conformal_mean_norm_width": 3.097165
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.760692,
+              "r2": -7.913934,
+              "conformal_90_coverage": 0.846032,
+              "conformal_mean_norm_width": 2.811783
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.064486,
+              "std": 0.101934,
+              "ci95_low": 0.881597,
+              "ci95_high": 1.28144
+            },
+            "r2": {
+              "mean": -0.89211,
+              "std": 0.66074,
+              "ci95_low": -2.242398,
+              "ci95_high": -0.021753
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.340654,
+              "std": 0.081589,
+              "ci95_low": -0.497266,
+              "ci95_high": -0.177257,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "pls_cross_modal": {
+          "pooled_nrmse": 1.002087,
+          "pooled_r2": -0.019938,
+          "conformal_90_empirical_coverage": 0.890363,
+          "conformal_mean_norm_width": 2.614829,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.684894,
+              "r2": -5.820652,
+              "conformal_90_coverage": 0.935494,
+              "conformal_mean_norm_width": 2.347835
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.055134,
+              "r2": -2.628473,
+              "conformal_90_coverage": 0.886992,
+              "conformal_mean_norm_width": 2.813566
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.87432,
+              "r2": -1.271646,
+              "conformal_90_coverage": 0.86,
+              "conformal_mean_norm_width": 2.632624
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 3.945545,
+              "r2": -1.391308,
+              "conformal_90_coverage": 0.861538,
+              "conformal_mean_norm_width": 2.620937
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.474677,
+              "r2": -3.183122,
+              "conformal_90_coverage": 0.975758,
+              "conformal_mean_norm_width": 2.636007
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 1.33532,
+              "r2": -8.224642,
+              "conformal_90_coverage": 0.728464,
+              "conformal_mean_norm_width": 2.624094
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.194262,
+              "r2": -3.496575,
+              "conformal_90_coverage": 0.895315,
+              "conformal_mean_norm_width": 2.707489
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.749573,
+              "r2": -2.660799,
+              "conformal_90_coverage": 0.9,
+              "conformal_mean_norm_width": 2.758409
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.486753,
+              "r2": -4.879006,
+              "conformal_90_coverage": 0.940873,
+              "conformal_mean_norm_width": 2.392498
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.002274,
+              "std": 0.125156,
+              "ci95_low": 0.794478,
+              "ci95_high": 1.29921
+            },
+            "r2": {
+              "mean": -0.425089,
+              "std": 0.450142,
+              "ci95_low": -1.50098,
+              "ci95_high": 0.014514
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.278442,
+              "std": 0.070542,
+              "ci95_low": -0.426715,
+              "ci95_high": -0.155422,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "ar1_history": {
+          "pooled_nrmse": 0.788123,
+          "pooled_r2": 0.356006,
+          "conformal_90_empirical_coverage": 0.891114,
+          "conformal_mean_norm_width": 1.906092,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.248296,
+              "r2": -1.735641,
+              "conformal_90_coverage": 0.978704,
+              "conformal_mean_norm_width": 1.932458
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.108468,
+              "r2": -1.188135,
+              "conformal_90_coverage": 0.66748,
+              "conformal_mean_norm_width": 1.644652
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.774124,
+              "r2": -1.105172,
+              "conformal_90_coverage": 0.808889,
+              "conformal_mean_norm_width": 1.952062
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 4.009978,
+              "r2": -0.758431,
+              "conformal_90_coverage": 0.825641,
+              "conformal_mean_norm_width": 1.932107
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.537184,
+              "r2": -2.832336,
+              "conformal_90_coverage": 0.889394,
+              "conformal_mean_norm_width": 1.850332
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.864933,
+              "r2": -6.270793,
+              "conformal_90_coverage": 0.847191,
+              "conformal_mean_norm_width": 2.080561
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.830402,
+              "r2": -0.465561,
+              "conformal_90_coverage": 0.902523,
+              "conformal_mean_norm_width": 1.950113
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.528376,
+              "r2": -1.257618,
+              "conformal_90_coverage": 0.924395,
+              "conformal_mean_norm_width": 1.89052
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.200399,
+              "r2": -2.357883,
+              "conformal_90_coverage": 0.973016,
+              "conformal_mean_norm_width": 1.922022
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.78488,
+              "std": 0.148786,
+              "ci95_low": 0.529958,
+              "ci95_high": 1.099806
+            },
+            "r2": {
+              "mean": 0.212253,
+              "std": 0.230397,
+              "ci95_low": -0.37687,
+              "ci95_high": 0.464283
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.061048,
+              "std": 0.052717,
+              "ci95_low": -0.173789,
+              "ci95_high": 0.028039,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "exp_smoothing_history": {
+          "pooled_nrmse": 0.719171,
+          "pooled_r2": 0.451838,
+          "conformal_90_empirical_coverage": 0.884063,
+          "conformal_mean_norm_width": 1.84337,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.2376,
+              "r2": -0.985341,
+              "conformal_90_coverage": 0.984259,
+              "conformal_mean_norm_width": 1.857896
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.872197,
+              "r2": -0.207618,
+              "conformal_90_coverage": 0.693496,
+              "conformal_mean_norm_width": 1.734635
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.809677,
+              "r2": -0.891951,
+              "conformal_90_coverage": 0.697778,
+              "conformal_mean_norm_width": 1.86748
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 4.05662,
+              "r2": -0.441103,
+              "conformal_90_coverage": 0.697436,
+              "conformal_mean_norm_width": 1.843127
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.481885,
+              "r2": -1.204061,
+              "conformal_90_coverage": 0.857576,
+              "conformal_mean_norm_width": 1.785999
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.392164,
+              "r2": -1.466136,
+              "conformal_90_coverage": 0.956929,
+              "conformal_mean_norm_width": 2.146642
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.855645,
+              "r2": 0.190037,
+              "conformal_90_coverage": 0.867928,
+              "conformal_mean_norm_width": 1.786338
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.517358,
+              "r2": 0.066384,
+              "conformal_90_coverage": 0.895717,
+              "conformal_mean_norm_width": 1.71421
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.158474,
+              "r2": -1.07852,
+              "conformal_90_coverage": 0.950794,
+              "conformal_mean_norm_width": 1.854003
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.712989,
+              "std": 0.135956,
+              "ci95_low": 0.477452,
+              "ci95_high": 1.009936
+            },
+            "r2": {
+              "mean": 0.388369,
+              "std": 0.143125,
+              "ci95_low": 0.069962,
+              "ci95_high": 0.571865
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": 0.010843,
+              "std": 0.007485,
+              "ci95_low": -0.003372,
+              "ci95_high": 0.025224,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "stacked_blend": {
+          "pooled_nrmse": 0.788611,
+          "pooled_r2": 0.352946,
+          "conformal_90_empirical_coverage": 0.881727,
+          "conformal_mean_norm_width": 1.786017,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.375194,
+              "r2": -3.324265,
+              "conformal_90_coverage": 0.948148,
+              "conformal_mean_norm_width": 1.718788
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.036291,
+              "r2": -1.28596,
+              "conformal_90_coverage": 0.685366,
+              "conformal_mean_norm_width": 1.615458
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.699049,
+              "r2": -0.99125,
+              "conformal_90_coverage": 0.815556,
+              "conformal_mean_norm_width": 1.858887
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 3.929547,
+              "r2": -0.846368,
+              "conformal_90_coverage": 0.820513,
+              "conformal_mean_norm_width": 1.801726
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.481999,
+              "r2": -2.603562,
+              "conformal_90_coverage": 0.900758,
+              "conformal_mean_norm_width": 1.716232
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.820655,
+              "r2": -5.846314,
+              "conformal_90_coverage": 0.840075,
+              "conformal_mean_norm_width": 1.980067
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.870394,
+              "r2": -1.451257,
+              "conformal_90_coverage": 0.88955,
+              "conformal_mean_norm_width": 1.852593
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.5611,
+              "r2": -1.666522,
+              "conformal_90_coverage": 0.917132,
+              "conformal_mean_norm_width": 1.750537
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.341128,
+              "r2": -4.817941,
+              "conformal_90_coverage": 0.950794,
+              "conformal_mean_norm_width": 1.779863
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.787634,
+              "std": 0.130197,
+              "ci95_low": 0.575459,
+              "ci95_high": 1.074637
+            },
+            "r2": {
+              "mean": 0.155288,
+              "std": 0.280356,
+              "ci95_low": -0.666,
+              "ci95_high": 0.430334
+            },
+            "baseline_nrmse": {
+              "mean": 0.723832,
+              "std": 0.132763,
+              "ci95_low": 0.497144,
+              "ci95_high": 1.008148
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.063802,
+              "std": 0.040061,
+              "ci95_low": -0.149951,
+              "ci95_high": 0.007193,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        }
+      },
+      "gap_length_ablation": {
+        "1": {
+          "n_eval_windows": 790,
+          "running_mean_history": {
+            "nrmse": 0.724138,
+            "r2": 0.449038
+          },
+          "ar1_history": {
+            "nrmse": 0.78802,
+            "r2": 0.359399
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.063414,
+            "r2": -0.20264
+          },
+          "stacked_blend": {
+            "nrmse": 0.813224,
+            "r2": 0.304529
+          }
+        },
+        "5": {
+          "n_eval_windows": 754,
+          "running_mean_history": {
+            "nrmse": 0.768343,
+            "r2": 0.396852
+          },
+          "ar1_history": {
+            "nrmse": 0.984692,
+            "r2": 0.05146
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.075655,
+            "r2": -0.208639
+          },
+          "stacked_blend": {
+            "nrmse": 0.941974,
+            "r2": 0.112076
+          }
+        },
+        "10": {
+          "n_eval_windows": 709,
+          "running_mean_history": {
+            "nrmse": 0.798402,
+            "r2": 0.353602
+          },
+          "ar1_history": {
+            "nrmse": 1.05889,
+            "r2": -0.085713
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.082527,
+            "r2": -0.220606
+          },
+          "stacked_blend": {
+            "nrmse": 0.984496,
+            "r2": 0.04343
+          }
+        },
+        "25": {
+          "n_eval_windows": 596,
+          "running_mean_history": {
+            "nrmse": 0.696602,
+            "r2": 0.252172
+          },
+          "ar1_history": {
+            "nrmse": 0.924412,
+            "r2": -0.530728
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.002815,
+            "r2": -1.71503
+          },
+          "stacked_blend": {
+            "nrmse": 0.88009,
+            "r2": -1.059138
+          }
+        }
+      }
+    },
+    "acoustic": {
+      "feature_count": 84,
+      "feature_names": [
+        "aco_s0_rms",
+        "aco_s0_peak",
+        "aco_s0_crest",
+        "aco_s0_std",
+        "aco_s0_kurtosis",
+        "aco_s0_skew",
+        "aco_s0_zcr",
+        "aco_s0_spec_centroid_hz",
+        "aco_s0_spec_bandwidth_hz",
+        "aco_s0_spec_rolloff85_hz",
+        "aco_s0_dom_freq_hz",
+        "aco_s0_spec_flatness",
+        "aco_s0_band_low_ratio",
+        "aco_s0_band_mid_ratio",
+        "aco_s0_band_high_ratio",
+        "aco_s0_mfcc_01",
+        "aco_s0_mfcc_02",
+        "aco_s0_mfcc_03",
+        "aco_s0_mfcc_04",
+        "aco_s0_mfcc_05",
+        "aco_s0_mfcc_06",
+        "aco_s0_mfcc_07",
+        "aco_s0_mfcc_08",
+        "aco_s0_mfcc_09",
+        "aco_s0_mfcc_10",
+        "aco_s0_mfcc_11",
+        "aco_s0_mfcc_12",
+        "aco_s0_mfcc_13",
+        "aco_s1_rms",
+        "aco_s1_peak",
+        "aco_s1_crest",
+        "aco_s1_std",
+        "aco_s1_kurtosis",
+        "aco_s1_skew",
+        "aco_s1_zcr",
+        "aco_s1_spec_centroid_hz",
+        "aco_s1_spec_bandwidth_hz",
+        "aco_s1_spec_rolloff85_hz",
+        "aco_s1_dom_freq_hz",
+        "aco_s1_spec_flatness",
+        "aco_s1_band_low_ratio",
+        "aco_s1_band_mid_ratio",
+        "aco_s1_band_high_ratio",
+        "aco_s1_mfcc_01",
+        "aco_s1_mfcc_02",
+        "aco_s1_mfcc_03",
+        "aco_s1_mfcc_04",
+        "aco_s1_mfcc_05",
+        "aco_s1_mfcc_06",
+        "aco_s1_mfcc_07",
+        "aco_s1_mfcc_08",
+        "aco_s1_mfcc_09",
+        "aco_s1_mfcc_10",
+        "aco_s1_mfcc_11",
+        "aco_s1_mfcc_12",
+        "aco_s1_mfcc_13",
+        "aco_s2_rms",
+        "aco_s2_peak",
+        "aco_s2_crest",
+        "aco_s2_std",
+        "aco_s2_kurtosis",
+        "aco_s2_skew",
+        "aco_s2_zcr",
+        "aco_s2_spec_centroid_hz",
+        "aco_s2_spec_bandwidth_hz",
+        "aco_s2_spec_rolloff85_hz",
+        "aco_s2_dom_freq_hz",
+        "aco_s2_spec_flatness",
+        "aco_s2_band_low_ratio",
+        "aco_s2_band_mid_ratio",
+        "aco_s2_band_high_ratio",
+        "aco_s2_mfcc_01",
+        "aco_s2_mfcc_02",
+        "aco_s2_mfcc_03",
+        "aco_s2_mfcc_04",
+        "aco_s2_mfcc_05",
+        "aco_s2_mfcc_06",
+        "aco_s2_mfcc_07",
+        "aco_s2_mfcc_08",
+        "aco_s2_mfcc_09",
+        "aco_s2_mfcc_10",
+        "aco_s2_mfcc_11",
+        "aco_s2_mfcc_12",
+        "aco_s2_mfcc_13"
+      ],
+      "nested_selected_k": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "adopted_k": 5,
+      "best_baseline": "running_mean_history",
+      "best_candidate": "exp_smoothing_history",
+      "adopted_method": "running_mean_history",
+      "stacked_adopted": false,
+      "adoption_reason": "stacked_blend did NOT beat best baseline running_mean_history with 95% CI excluding 0 (delta={'mean': 0.017082, 'std': 0.040845, 'ci95_low': -0.063412, 'ci95_high': 0.087755, 'beats_baseline_ci_excludes_zero': False}); adopted best simple baseline running_mean_history with split-conformal 90% interval per honesty rule",
+      "gap_scale_ratios": {
+        "g5": 1.145964,
+        "g10": 1.311165
+      },
+      "methods": {
+        "last_healthy_value": {
+          "pooled_nrmse": 0.664942,
+          "pooled_r2": 0.528946,
+          "conformal_90_empirical_coverage": 0.896671,
+          "conformal_mean_norm_width": 2.048826,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.363685,
+              "r2": 0.297041,
+              "conformal_90_coverage": 0.970899,
+              "conformal_mean_norm_width": 2.318833
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.073098,
+              "r2": -0.471323,
+              "conformal_90_coverage": 0.696719,
+              "conformal_mean_norm_width": 1.714793
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.922468,
+              "r2": -0.797065,
+              "conformal_90_coverage": 0.77381,
+              "conformal_mean_norm_width": 2.000215
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.807605,
+              "r2": -0.513794,
+              "conformal_90_coverage": 0.777473,
+              "conformal_mean_norm_width": 1.997939
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.639128,
+              "r2": -0.374972,
+              "conformal_90_coverage": 0.856061,
+              "conformal_mean_norm_width": 2.027278
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.356145,
+              "r2": 0.25362,
+              "conformal_90_coverage": 0.961477,
+              "conformal_mean_norm_width": 2.22338
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.793132,
+              "r2": 0.31195,
+              "conformal_90_coverage": 0.886808,
+              "conformal_mean_norm_width": 2.000428
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.592143,
+              "r2": 0.299421,
+              "conformal_90_coverage": 0.908619,
+              "conformal_mean_norm_width": 2.005705
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.221058,
+              "r2": 0.035238,
+              "conformal_90_coverage": 0.985686,
+              "conformal_mean_norm_width": 2.150863
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.666471,
+              "std": 0.088701,
+              "ci95_low": 0.488568,
+              "ci95_high": 0.836622
+            },
+            "r2": {
+              "mean": 0.468253,
+              "std": 0.123682,
+              "ci95_low": 0.195064,
+              "ci95_high": 0.661964
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.019548,
+              "std": 0.050281,
+              "ci95_low": -0.125293,
+              "ci95_high": 0.057222,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "running_mean_history": {
+          "pooled_nrmse": 0.648735,
+          "pooled_r2": 0.55844,
+          "conformal_90_empirical_coverage": 0.891844,
+          "conformal_mean_norm_width": 2.168257,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.495397,
+              "r2": 0.071156,
+              "conformal_90_coverage": 0.935516,
+              "conformal_mean_norm_width": 2.319966
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.791284,
+              "r2": 0.200312,
+              "conformal_90_coverage": 0.803571,
+              "conformal_mean_norm_width": 2.052197
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.877413,
+              "r2": -0.379737,
+              "conformal_90_coverage": 0.796825,
+              "conformal_mean_norm_width": 2.159089
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.769784,
+              "r2": -0.320709,
+              "conformal_90_coverage": 0.771062,
+              "conformal_mean_norm_width": 2.145831
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.565967,
+              "r2": -0.142351,
+              "conformal_90_coverage": 0.869318,
+              "conformal_mean_norm_width": 2.162083
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.412379,
+              "r2": 0.129461,
+              "conformal_90_coverage": 0.946362,
+              "conformal_mean_norm_width": 2.283723
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.814092,
+              "r2": 0.289464,
+              "conformal_90_coverage": 0.865701,
+              "conformal_mean_norm_width": 2.0918
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.630609,
+              "r2": 0.217597,
+              "conformal_90_coverage": 0.888135,
+              "conformal_mean_norm_width": 2.082228
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.290425,
+              "r2": -0.170564,
+              "conformal_90_coverage": 0.977041,
+              "conformal_mean_norm_width": 2.217396
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "r2": {
+              "mean": 0.516138,
+              "std": 0.065584,
+              "ci95_low": 0.36948,
+              "ci95_high": 0.623125
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": 0.0,
+              "std": 0.0,
+              "ci95_low": 0.0,
+              "ci95_high": 0.0,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "cross_run_mean": {
+          "pooled_nrmse": 1.068916,
+          "pooled_r2": -0.143679,
+          "conformal_90_empirical_coverage": 0.893036,
+          "conformal_mean_norm_width": 3.302259,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 1.316383,
+              "r2": -3.938298,
+              "conformal_90_coverage": 0.760582,
+              "conformal_mean_norm_width": 3.293852
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.991596,
+              "r2": -0.293714,
+              "conformal_90_coverage": 0.922038,
+              "conformal_mean_norm_width": 3.267359
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.06982,
+              "r2": -1.796851,
+              "conformal_90_coverage": 0.915079,
+              "conformal_mean_norm_width": 3.253802
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.927845,
+              "r2": -1.51248,
+              "conformal_90_coverage": 0.906593,
+              "conformal_mean_norm_width": 3.241091
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.9807,
+              "r2": -3.106846,
+              "conformal_90_coverage": 0.892045,
+              "conformal_mean_norm_width": 3.306584
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 1.175426,
+              "r2": -4.519583,
+              "conformal_90_coverage": 0.827983,
+              "conformal_mean_norm_width": 3.290472
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.16356,
+              "r2": -0.924432,
+              "conformal_90_coverage": 0.905534,
+              "conformal_mean_norm_width": 3.318511
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.875266,
+              "r2": -0.734098,
+              "conformal_90_coverage": 0.951184,
+              "conformal_mean_norm_width": 3.404376
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.817339,
+              "r2": -4.493505,
+              "conformal_90_coverage": 0.946995,
+              "conformal_mean_norm_width": 3.344287
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.068526,
+              "std": 0.059859,
+              "ci95_low": 0.954884,
+              "ci95_high": 1.187475
+            },
+            "r2": {
+              "mean": -0.252575,
+              "std": 0.184405,
+              "ci95_low": -0.696016,
+              "ci95_high": -0.147059
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.421603,
+              "std": 0.081315,
+              "ci95_low": -0.593111,
+              "ci95_high": -0.279279,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "ridge_cross_modal": {
+          "pooled_nrmse": 1.17557,
+          "pooled_r2": -0.466103,
+          "conformal_90_empirical_coverage": 0.884484,
+          "conformal_mean_norm_width": 3.890071,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 1.332571,
+              "r2": -4.030775,
+              "conformal_90_coverage": 0.742063,
+              "conformal_mean_norm_width": 3.307857
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.519308,
+              "r2": -3.148085,
+              "conformal_90_coverage": 0.824477,
+              "conformal_mean_norm_width": 3.684094
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.438852,
+              "r2": -4.073208,
+              "conformal_90_coverage": 0.87381,
+              "conformal_mean_norm_width": 3.501707
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 1.470636,
+              "r2": -4.450887,
+              "conformal_90_coverage": 0.893773,
+              "conformal_mean_norm_width": 3.522465
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.812765,
+              "r2": -2.232389,
+              "conformal_90_coverage": 0.945617,
+              "conformal_mean_norm_width": 3.604864
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 1.021345,
+              "r2": -4.144879,
+              "conformal_90_coverage": 0.861423,
+              "conformal_mean_norm_width": 3.690928
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.231623,
+              "r2": -1.540301,
+              "conformal_90_coverage": 0.923874,
+              "conformal_mean_norm_width": 4.822165
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.812073,
+              "r2": -0.580756,
+              "conformal_90_coverage": 0.982775,
+              "conformal_mean_norm_width": 5.476298
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.93011,
+              "r2": -5.030237,
+              "conformal_90_coverage": 0.822846,
+              "conformal_mean_norm_width": 3.400261
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.178295,
+              "std": 0.094765,
+              "ci95_low": 0.983306,
+              "ci95_high": 1.357403
+            },
+            "r2": {
+              "mean": -0.716643,
+              "std": 0.352905,
+              "ci95_low": -1.514396,
+              "ci95_high": -0.265185
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.531372,
+              "std": 0.089285,
+              "ci95_low": -0.693702,
+              "ci95_high": -0.354336,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "pls_cross_modal": {
+          "pooled_nrmse": 1.041357,
+          "pooled_r2": -0.114287,
+          "conformal_90_empirical_coverage": 0.877466,
+          "conformal_mean_norm_width": 3.47009,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 1.323506,
+              "r2": -4.032669,
+              "conformal_90_coverage": 0.708664,
+              "conformal_mean_norm_width": 3.042498
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.862844,
+              "r2": -0.197086,
+              "conformal_90_coverage": 0.946574,
+              "conformal_mean_norm_width": 3.615905
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.193021,
+              "r2": -2.774298,
+              "conformal_90_coverage": 0.896825,
+              "conformal_mean_norm_width": 3.396084
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 1.047448,
+              "r2": -2.721873,
+              "conformal_90_coverage": 0.89011,
+              "conformal_mean_norm_width": 3.374418
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.845711,
+              "r2": -2.431644,
+              "conformal_90_coverage": 0.906115,
+              "conformal_mean_norm_width": 3.414353
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 1.177625,
+              "r2": -4.563203,
+              "conformal_90_coverage": 0.781166,
+              "conformal_mean_norm_width": 3.309608
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.034263,
+              "r2": -1.018939,
+              "conformal_90_coverage": 0.924839,
+              "conformal_mean_norm_width": 3.728938
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.773875,
+              "r2": -0.555303,
+              "conformal_90_coverage": 0.966015,
+              "conformal_mean_norm_width": 4.05069
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.949107,
+              "r2": -5.005362,
+              "conformal_90_coverage": 0.815618,
+              "conformal_mean_norm_width": 3.298319
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.041046,
+              "std": 0.069209,
+              "ci95_low": 0.9111,
+              "ci95_high": 1.176998
+            },
+            "r2": {
+              "mean": -0.276328,
+              "std": 0.264866,
+              "ci95_low": -1.012706,
+              "ci95_high": -0.056371
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.394123,
+              "std": 0.104305,
+              "ci95_low": -0.607953,
+              "ci95_high": -0.20746,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "ar1_history": {
+          "pooled_nrmse": 0.657505,
+          "pooled_r2": 0.54211,
+          "conformal_90_empirical_coverage": 0.896075,
+          "conformal_mean_norm_width": 2.013964,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.483325,
+              "r2": -0.27631,
+              "conformal_90_coverage": 0.953263,
+              "conformal_mean_norm_width": 2.219931
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.964473,
+              "r2": -0.217841,
+              "conformal_90_coverage": 0.714866,
+              "conformal_mean_norm_width": 1.721118
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.902439,
+              "r2": -0.723133,
+              "conformal_90_coverage": 0.788095,
+              "conformal_mean_norm_width": 1.971644
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.768938,
+              "r2": -0.455853,
+              "conformal_90_coverage": 0.785714,
+              "conformal_mean_norm_width": 1.968737
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.649826,
+              "r2": -1.076639,
+              "conformal_90_coverage": 0.857143,
+              "conformal_mean_norm_width": 2.0099
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.478645,
+              "r2": -1.050845,
+              "conformal_90_coverage": 0.939139,
+              "conformal_mean_norm_width": 2.138435
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.789488,
+              "r2": 0.33433,
+              "conformal_90_coverage": 0.888739,
+              "conformal_mean_norm_width": 1.987529
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.570017,
+              "r2": 0.350888,
+              "conformal_90_coverage": 0.914937,
+              "conformal_mean_norm_width": 2.004588
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.28512,
+              "r2": -0.697948,
+              "conformal_90_coverage": 0.986536,
+              "conformal_mean_norm_width": 2.103794
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.660299,
+              "std": 0.068402,
+              "ci95_low": 0.522936,
+              "ci95_high": 0.791934
+            },
+            "r2": {
+              "mean": 0.484268,
+              "std": 0.099971,
+              "ci95_low": 0.245732,
+              "ci95_high": 0.622326
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.013376,
+              "std": 0.033009,
+              "ci95_low": -0.087383,
+              "ci95_high": 0.036844,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "exp_smoothing_history": {
+          "pooled_nrmse": 0.621204,
+          "pooled_r2": 0.594876,
+          "conformal_90_empirical_coverage": 0.892067,
+          "conformal_mean_norm_width": 2.054811,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.451799,
+              "r2": 0.166515,
+              "conformal_90_coverage": 0.946429,
+              "conformal_mean_norm_width": 2.216153
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.820799,
+              "r2": 0.143586,
+              "conformal_90_coverage": 0.77018,
+              "conformal_mean_norm_width": 1.918803
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.862222,
+              "r2": -0.373312,
+              "conformal_90_coverage": 0.777778,
+              "conformal_mean_norm_width": 2.037868
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.754081,
+              "r2": -0.278932,
+              "conformal_90_coverage": 0.749084,
+              "conformal_mean_norm_width": 2.022977
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.571178,
+              "r2": -0.159981,
+              "conformal_90_coverage": 0.847944,
+              "conformal_mean_norm_width": 2.040252
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.382601,
+              "r2": 0.224839,
+              "conformal_90_coverage": 0.95091,
+              "conformal_mean_norm_width": 2.170185
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.762589,
+              "r2": 0.373024,
+              "conformal_90_coverage": 0.87323,
+              "conformal_mean_norm_width": 2.003931
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.590621,
+              "r2": 0.311979,
+              "conformal_90_coverage": 0.894852,
+              "conformal_mean_norm_width": 1.979946
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.26687,
+              "r2": -0.086019,
+              "conformal_90_coverage": 0.980017,
+              "conformal_mean_norm_width": 2.103186
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.621242,
+              "std": 0.056599,
+              "ci95_low": 0.494104,
+              "ci95_high": 0.718899
+            },
+            "r2": {
+              "mean": 0.552061,
+              "std": 0.067364,
+              "ci95_low": 0.40018,
+              "ci95_high": 0.660881
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": 0.025681,
+              "std": 0.011445,
+              "ci95_low": -0.00201,
+              "ci95_high": 0.041848,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "stacked_blend": {
+          "pooled_nrmse": 0.624908,
+          "pooled_r2": 0.596048,
+          "conformal_90_empirical_coverage": 0.884171,
+          "conformal_mean_norm_width": 1.818632,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.580502,
+              "r2": -0.670913,
+              "conformal_90_coverage": 0.892747,
+              "conformal_mean_norm_width": 1.889004
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.869588,
+              "r2": -0.026939,
+              "conformal_90_coverage": 0.728368,
+              "conformal_mean_norm_width": 1.586332
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.900692,
+              "r2": -0.870021,
+              "conformal_90_coverage": 0.784921,
+              "conformal_mean_norm_width": 1.892893
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.765406,
+              "r2": -0.628986,
+              "conformal_90_coverage": 0.781136,
+              "conformal_mean_norm_width": 1.804736
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.609862,
+              "r2": -0.883452,
+              "conformal_90_coverage": 0.844426,
+              "conformal_mean_norm_width": 1.765183
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.484159,
+              "r2": -0.708051,
+              "conformal_90_coverage": 0.906635,
+              "conformal_mean_norm_width": 1.859072
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.647137,
+              "r2": 0.476369,
+              "conformal_90_coverage": 0.907979,
+              "conformal_mean_norm_width": 1.933544
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 0.555907,
+              "r2": 0.375447,
+              "conformal_90_coverage": 0.909218,
+              "conformal_mean_norm_width": 1.814396
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.345664,
+              "r2": -1.347434,
+              "conformal_90_coverage": 0.950113,
+              "conformal_mean_norm_width": 1.822527
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.629841,
+              "std": 0.050199,
+              "ci95_low": 0.540856,
+              "ci95_high": 0.740369
+            },
+            "r2": {
+              "mean": 0.531897,
+              "std": 0.104264,
+              "ci95_low": 0.230251,
+              "ci95_high": 0.664912
+            },
+            "baseline_nrmse": {
+              "mean": 0.646923,
+              "std": 0.054377,
+              "ci95_low": 0.526248,
+              "ci95_high": 0.736385
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": 0.017082,
+              "std": 0.040845,
+              "ci95_low": -0.063412,
+              "ci95_high": 0.087755,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        }
+      },
+      "gap_length_ablation": {
+        "1": {
+          "n_eval_windows": 790,
+          "running_mean_history": {
+            "nrmse": 0.641739,
+            "r2": 0.566544
+          },
+          "ar1_history": {
+            "nrmse": 0.650569,
+            "r2": 0.550178
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.178192,
+            "r2": -0.47338
+          },
+          "stacked_blend": {
+            "nrmse": 0.753252,
+            "r2": 0.414557
+          }
+        },
+        "5": {
+          "n_eval_windows": 754,
+          "running_mean_history": {
+            "nrmse": 0.73541,
+            "r2": 0.438898
+          },
+          "ar1_history": {
+            "nrmse": 0.888271,
+            "r2": 0.19574
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.18623,
+            "r2": -0.501828
+          },
+          "stacked_blend": {
+            "nrmse": 0.887208,
+            "r2": 0.1824
+          }
+        },
+        "10": {
+          "n_eval_windows": 709,
+          "running_mean_history": {
+            "nrmse": 0.841426,
+            "r2": 0.26761
+          },
+          "ar1_history": {
+            "nrmse": 1.00395,
+            "r2": -0.016187
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.19206,
+            "r2": -0.518786
+          },
+          "stacked_blend": {
+            "nrmse": 0.941527,
+            "r2": 0.074893
+          }
+        },
+        "25": {
+          "n_eval_windows": 596,
+          "running_mean_history": {
+            "nrmse": 0.964182,
+            "r2": -0.00126
+          },
+          "ar1_history": {
+            "nrmse": 1.04593,
+            "r2": -0.143749
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.130719,
+            "r2": -0.43331
+          },
+          "stacked_blend": {
+            "nrmse": 0.939681,
+            "r2": 0.037657
+          }
+        }
+      }
+    },
+    "power": {
+      "feature_count": 8,
+      "feature_names": [
+        "pwr_watt_mean",
+        "pwr_watt_std",
+        "pwr_watt_min",
+        "pwr_watt_max",
+        "pwr_watt_p95",
+        "pwr_watt_slope",
+        "pwr_sample_count",
+        "pwr_gap_ratio"
+      ],
+      "nested_selected_k": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "adopted_k": 10,
+      "best_baseline": "running_mean_history",
+      "best_candidate": "exp_smoothing_history",
+      "adopted_method": "running_mean_history",
+      "stacked_adopted": false,
+      "adoption_reason": "stacked_blend did NOT beat best baseline running_mean_history with 95% CI excluding 0 (delta={'mean': -0.041687, 'std': 0.022006, 'ci95_low': -0.083118, 'ci95_high': 0.003223, 'beats_baseline_ci_excludes_zero': False}); adopted best simple baseline running_mean_history with split-conformal 90% interval per honesty rule",
+      "gap_scale_ratios": {
+        "g5": 1.060348,
+        "g10": 1.103209
+      },
+      "methods": {
+        "last_healthy_value": {
+          "pooled_nrmse": 0.950511,
+          "pooled_r2": 0.002262,
+          "conformal_90_empirical_coverage": 0.899249,
+          "conformal_mean_norm_width": 3.053146,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.267188,
+              "r2": -0.310009,
+              "conformal_90_coverage": 0.997685,
+              "conformal_mean_norm_width": 3.103364
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.085,
+              "r2": -0.510397,
+              "conformal_90_coverage": 0.85061,
+              "conformal_mean_norm_width": 3.004958
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.889317,
+              "r2": -0.480054,
+              "conformal_90_coverage": 0.95,
+              "conformal_mean_norm_width": 3.063747
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.980014,
+              "r2": -0.590626,
+              "conformal_90_coverage": 0.923077,
+              "conformal_mean_norm_width": 3.060141
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.862595,
+              "r2": -0.648996,
+              "conformal_90_coverage": 0.985795,
+              "conformal_mean_norm_width": 3.149803
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.617296,
+              "r2": -0.127936,
+              "conformal_90_coverage": 0.977528,
+              "conformal_mean_norm_width": 3.254094
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.058809,
+              "r2": -0.482319,
+              "conformal_90_coverage": 0.847973,
+              "conformal_mean_norm_width": 2.670221
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.405979,
+              "r2": -0.375724,
+              "conformal_90_coverage": 0.824022,
+              "conformal_mean_norm_width": 3.043642
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.313982,
+              "r2": -0.246821,
+              "conformal_90_coverage": 0.952381,
+              "conformal_mean_norm_width": 3.128342
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.935843,
+              "std": 0.132363,
+              "ci95_low": 0.644846,
+              "ci95_high": 1.147217
+            },
+            "r2": {
+              "mean": -0.044935,
+              "std": 0.108833,
+              "ci95_low": -0.275672,
+              "ci95_high": 0.143893
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.155592,
+              "std": 0.052907,
+              "ci95_low": -0.23875,
+              "ci95_high": -0.032449,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "running_mean_history": {
+          "pooled_nrmse": 0.788231,
+          "pooled_r2": 0.334115,
+          "conformal_90_empirical_coverage": 0.891427,
+          "conformal_mean_norm_width": 2.393255,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.244701,
+              "r2": -0.275567,
+              "conformal_90_coverage": 0.994213,
+              "conformal_mean_norm_width": 2.433726
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.845742,
+              "r2": 0.086615,
+              "conformal_90_coverage": 0.829268,
+              "conformal_mean_norm_width": 2.314736
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.829672,
+              "r2": -0.263577,
+              "conformal_90_coverage": 0.833333,
+              "conformal_mean_norm_width": 2.345032
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.868245,
+              "r2": -0.255797,
+              "conformal_90_coverage": 0.817308,
+              "conformal_mean_norm_width": 2.350041
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.841294,
+              "r2": -0.236892,
+              "conformal_90_coverage": 0.926136,
+              "conformal_mean_norm_width": 2.41054
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.71746,
+              "r2": -0.069991,
+              "conformal_90_coverage": 0.946629,
+              "conformal_mean_norm_width": 2.514431
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.807309,
+              "r2": 0.139036,
+              "conformal_90_coverage": 0.864865,
+              "conformal_mean_norm_width": 2.255487
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.093538,
+              "r2": 0.195235,
+              "conformal_90_coverage": 0.816341,
+              "conformal_mean_norm_width": 2.503615
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.280815,
+              "r2": -0.017191,
+              "conformal_90_coverage": 0.983631,
+              "conformal_mean_norm_width": 2.411686
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "r2": {
+              "mean": 0.300487,
+              "std": 0.0551,
+              "ci95_low": 0.165582,
+              "ci95_high": 0.393494
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": 0.0,
+              "std": 0.0,
+              "ci95_low": 0.0,
+              "ci95_high": 0.0,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "cross_run_mean": {
+          "pooled_nrmse": 1.054233,
+          "pooled_r2": -0.113141,
+          "conformal_90_empirical_coverage": 0.894243,
+          "conformal_mean_norm_width": 3.056616,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.659289,
+              "r2": -6.82525,
+              "conformal_90_coverage": 0.998843,
+              "conformal_mean_norm_width": 2.978837
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.925952,
+              "r2": -0.096383,
+              "conformal_90_coverage": 0.871951,
+              "conformal_mean_norm_width": 3.072854
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.825064,
+              "r2": -0.271734,
+              "conformal_90_coverage": 0.891667,
+              "conformal_mean_norm_width": 3.052357
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.86719,
+              "r2": -0.169684,
+              "conformal_90_coverage": 0.913462,
+              "conformal_mean_norm_width": 3.04111
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.989906,
+              "r2": -3.408275,
+              "conformal_90_coverage": 0.948864,
+              "conformal_mean_norm_width": 3.090934
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 1.040026,
+              "r2": -4.905995,
+              "conformal_90_coverage": 0.980337,
+              "conformal_mean_norm_width": 3.111738
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.942716,
+              "r2": -0.128764,
+              "conformal_90_coverage": 0.913514,
+              "conformal_mean_norm_width": 3.107148
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.634242,
+              "r2": -0.617389,
+              "conformal_90_coverage": 0.728352,
+              "conformal_mean_norm_width": 3.073849
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.752209,
+              "r2": -6.988525,
+              "conformal_90_coverage": 0.970238,
+              "conformal_mean_norm_width": 2.980714
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.042899,
+              "std": 0.123751,
+              "ci95_low": 0.83624,
+              "ci95_high": 1.284933
+            },
+            "r2": {
+              "mean": -0.243543,
+              "std": 0.424719,
+              "ci95_low": -1.259331,
+              "ci95_high": -0.061973
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.262648,
+              "std": 0.066541,
+              "ci95_low": -0.385163,
+              "ci95_high": -0.134548,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "ridge_cross_modal": {
+          "pooled_nrmse": 1.224238,
+          "pooled_r2": -0.509774,
+          "conformal_90_empirical_coverage": 0.885638,
+          "conformal_mean_norm_width": 3.458452,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.682053,
+              "r2": -7.68724,
+              "conformal_90_coverage": 0.996528,
+              "conformal_mean_norm_width": 3.450626
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 1.023962,
+              "r2": -0.327319,
+              "conformal_90_coverage": 0.884146,
+              "conformal_mean_norm_width": 3.525553
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 1.024975,
+              "r2": -0.869233,
+              "conformal_90_coverage": 0.891667,
+              "conformal_mean_norm_width": 3.395866
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 1.372054,
+              "r2": -2.624577,
+              "conformal_90_coverage": 0.855769,
+              "conformal_mean_norm_width": 3.408117
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.866056,
+              "r2": -1.145512,
+              "conformal_90_coverage": 0.971591,
+              "conformal_mean_norm_width": 3.730509
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 1.074364,
+              "r2": -4.199755,
+              "conformal_90_coverage": 0.957865,
+              "conformal_mean_norm_width": 3.610187
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.495171,
+              "r2": -2.114528,
+              "conformal_90_coverage": 0.828378,
+              "conformal_mean_norm_width": 3.251307
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.382744,
+              "r2": -0.238267,
+              "conformal_90_coverage": 0.828212,
+              "conformal_mean_norm_width": 3.44673
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 1.120411,
+              "r2": -7.769421,
+              "conformal_90_coverage": 0.875,
+              "conformal_mean_norm_width": 3.307171
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.208184,
+              "std": 0.116113,
+              "ci95_low": 0.961206,
+              "ci95_high": 1.39263
+            },
+            "r2": {
+              "mean": -0.783298,
+              "std": 0.720672,
+              "ci95_low": -2.244571,
+              "ci95_high": -0.001489
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.427932,
+              "std": 0.104618,
+              "ci95_low": -0.612512,
+              "ci95_high": -0.221397,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "pls_cross_modal": {
+          "pooled_nrmse": 1.125101,
+          "pooled_r2": -0.278254,
+          "conformal_90_empirical_coverage": 0.862171,
+          "conformal_mean_norm_width": 2.97548,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.435174,
+              "r2": -6.564325,
+              "conformal_90_coverage": 0.998843,
+              "conformal_mean_norm_width": 3.155486
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.871308,
+              "r2": 0.016645,
+              "conformal_90_coverage": 0.903963,
+              "conformal_mean_norm_width": 2.978734
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.870532,
+              "r2": -0.49779,
+              "conformal_90_coverage": 0.916667,
+              "conformal_mean_norm_width": 2.977451
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 1.012384,
+              "r2": -0.689564,
+              "conformal_90_coverage": 0.846154,
+              "conformal_mean_norm_width": 2.96684
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.817489,
+              "r2": -0.38421,
+              "conformal_90_coverage": 0.980114,
+              "conformal_mean_norm_width": 3.048921
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.927402,
+              "r2": -3.430344,
+              "conformal_90_coverage": 0.980337,
+              "conformal_mean_norm_width": 3.108938
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 1.399462,
+              "r2": -1.685077,
+              "conformal_90_coverage": 0.816892,
+              "conformal_mean_norm_width": 3.111343
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.375085,
+              "r2": -0.146325,
+              "conformal_90_coverage": 0.781425,
+              "conformal_mean_norm_width": 2.778876
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 1.071945,
+              "r2": -7.533712,
+              "conformal_90_coverage": 0.723214,
+              "conformal_mean_norm_width": 2.652736
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 1.106379,
+              "std": 0.125943,
+              "ci95_low": 0.820586,
+              "ci95_high": 1.300026
+            },
+            "r2": {
+              "mean": -0.467497,
+              "std": 0.556632,
+              "ci95_low": -1.439325,
+              "ci95_high": 0.151787
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.326127,
+              "std": 0.10121,
+              "ci95_low": -0.502574,
+              "ci95_high": -0.114367,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "ar1_history": {
+          "pooled_nrmse": 0.82404,
+          "pooled_r2": 0.279605,
+          "conformal_90_empirical_coverage": 0.898936,
+          "conformal_mean_norm_width": 2.365577,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.381386,
+              "r2": -3.23993,
+              "conformal_90_coverage": 0.996528,
+              "conformal_mean_norm_width": 2.40236
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.918907,
+              "r2": -0.079199,
+              "conformal_90_coverage": 0.821646,
+              "conformal_mean_norm_width": 2.2633
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.779426,
+              "r2": -0.119318,
+              "conformal_90_coverage": 0.908333,
+              "conformal_mean_norm_width": 2.322485
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.831308,
+              "r2": -0.107556,
+              "conformal_90_coverage": 0.846154,
+              "conformal_mean_norm_width": 2.288464
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.759612,
+              "r2": -0.344007,
+              "conformal_90_coverage": 0.96875,
+              "conformal_mean_norm_width": 2.429877
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.718543,
+              "r2": -0.985656,
+              "conformal_90_coverage": 0.973315,
+              "conformal_mean_norm_width": 2.484956
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.850954,
+              "r2": 0.060709,
+              "conformal_90_coverage": 0.883784,
+              "conformal_mean_norm_width": 2.31222
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.184637,
+              "r2": 0.078037,
+              "conformal_90_coverage": 0.805168,
+              "conformal_mean_norm_width": 2.365401
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.417389,
+              "r2": -2.86133,
+              "conformal_90_coverage": 0.973214,
+              "conformal_mean_norm_width": 2.42113
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.816212,
+              "std": 0.093232,
+              "ci95_low": 0.614643,
+              "ci95_high": 0.974303
+            },
+            "r2": {
+              "mean": 0.225618,
+              "std": 0.089747,
+              "ci95_low": 0.037404,
+              "ci95_high": 0.33064
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.035961,
+              "std": 0.018356,
+              "ci95_low": -0.06794,
+              "ci95_high": 0.005282,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "exp_smoothing_history": {
+          "pooled_nrmse": 0.783145,
+          "pooled_r2": 0.34042,
+          "conformal_90_empirical_coverage": 0.890332,
+          "conformal_mean_norm_width": 2.436213,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.241375,
+              "r2": -0.214789,
+              "conformal_90_coverage": 0.991898,
+              "conformal_mean_norm_width": 2.436993
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.854645,
+              "r2": 0.069092,
+              "conformal_90_coverage": 0.818598,
+              "conformal_mean_norm_width": 2.347543
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.789968,
+              "r2": -0.144263,
+              "conformal_90_coverage": 0.85,
+              "conformal_mean_norm_width": 2.407868
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.885867,
+              "r2": -0.342482,
+              "conformal_90_coverage": 0.788462,
+              "conformal_mean_norm_width": 2.406035
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.812496,
+              "r2": -0.175887,
+              "conformal_90_coverage": 0.917614,
+              "conformal_mean_norm_width": 2.468609
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.682325,
+              "r2": -0.038584,
+              "conformal_90_coverage": 0.946629,
+              "conformal_mean_norm_width": 2.545266
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.813647,
+              "r2": 0.122774,
+              "conformal_90_coverage": 0.872973,
+              "conformal_mean_norm_width": 2.315448
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.096699,
+              "r2": 0.18104,
+              "conformal_90_coverage": 0.812151,
+              "conformal_mean_norm_width": 2.542996
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.278443,
+              "r2": 0.006436,
+              "conformal_90_coverage": 0.983631,
+              "conformal_mean_norm_width": 2.45516
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.774792,
+              "std": 0.094983,
+              "ci95_low": 0.561567,
+              "ci95_high": 0.926706
+            },
+            "r2": {
+              "mean": 0.306757,
+              "std": 0.054503,
+              "ci95_low": 0.190155,
+              "ci95_high": 0.402534
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": 0.00546,
+              "std": 0.006074,
+              "ci95_low": -0.004504,
+              "ci95_high": 0.019284,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        },
+        "stacked_blend": {
+          "pooled_nrmse": 0.828813,
+          "pooled_r2": 0.273699,
+          "conformal_90_empirical_coverage": 0.885325,
+          "conformal_mean_norm_width": 2.321477,
+          "per_run": [
+            {
+              "run_id": "dataset1",
+              "n_windows": 108,
+              "nrmse": 0.34654,
+              "r2": -2.676902,
+              "conformal_90_coverage": 0.996528,
+              "conformal_mean_norm_width": 2.344372
+            },
+            {
+              "run_id": "dataset16",
+              "n_windows": 82,
+              "nrmse": 0.920448,
+              "r2": -0.076462,
+              "conformal_90_coverage": 0.814024,
+              "conformal_mean_norm_width": 2.21943
+            },
+            {
+              "run_id": "dataset17",
+              "n_windows": 15,
+              "nrmse": 0.779426,
+              "r2": -0.119318,
+              "conformal_90_coverage": 0.908333,
+              "conformal_mean_norm_width": 2.322485
+            },
+            {
+              "run_id": "dataset18",
+              "n_windows": 13,
+              "nrmse": 0.812191,
+              "r2": -0.059307,
+              "conformal_90_coverage": 0.855769,
+              "conformal_mean_norm_width": 2.306956
+            },
+            {
+              "run_id": "dataset19",
+              "n_windows": 44,
+              "nrmse": 0.738588,
+              "r2": -0.174573,
+              "conformal_90_coverage": 0.960227,
+              "conformal_mean_norm_width": 2.374337
+            },
+            {
+              "run_id": "dataset2",
+              "n_windows": 89,
+              "nrmse": 0.761226,
+              "r2": -2.097747,
+              "conformal_90_coverage": 0.973315,
+              "conformal_mean_norm_width": 2.411521
+            },
+            {
+              "run_id": "dataset26",
+              "n_windows": 185,
+              "nrmse": 0.831933,
+              "r2": 0.097102,
+              "conformal_90_coverage": 0.875,
+              "conformal_mean_norm_width": 2.296683
+            },
+            {
+              "run_id": "dataset27",
+              "n_windows": 179,
+              "nrmse": 1.195056,
+              "r2": 0.073461,
+              "conformal_90_coverage": 0.75838,
+              "conformal_mean_norm_width": 2.269288
+            },
+            {
+              "run_id": "dataset3",
+              "n_windows": 84,
+              "nrmse": 0.520218,
+              "r2": -4.369278,
+              "conformal_90_coverage": 0.973214,
+              "conformal_mean_norm_width": 2.348218
+            }
+          ],
+          "bootstrap_95ci": {
+            "nrmse": {
+              "mean": 0.821938,
+              "std": 0.090825,
+              "ci95_low": 0.626969,
+              "ci95_high": 0.980885
+            },
+            "r2": {
+              "mean": 0.214361,
+              "std": 0.112933,
+              "ci95_low": -0.037728,
+              "ci95_high": 0.311139
+            },
+            "baseline_nrmse": {
+              "mean": 0.780252,
+              "std": 0.094175,
+              "ci95_low": 0.567784,
+              "ci95_high": 0.9343
+            },
+            "nrmse_improvement_over_best_baseline": {
+              "mean": -0.041687,
+              "std": 0.022006,
+              "ci95_low": -0.083118,
+              "ci95_high": 0.003223,
+              "beats_baseline_ci_excludes_zero": false
+            }
+          }
+        }
+      },
+      "gap_length_ablation": {
+        "1": {
+          "n_eval_windows": 790,
+          "running_mean_history": {
+            "nrmse": 0.786207,
+            "r2": 0.337359
+          },
+          "ar1_history": {
+            "nrmse": 0.822516,
+            "r2": 0.28244
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.227505,
+            "r2": -0.513519
+          },
+          "stacked_blend": {
+            "nrmse": 0.921256,
+            "r2": 0.141709
+          }
+        },
+        "5": {
+          "n_eval_windows": 754,
+          "running_mean_history": {
+            "nrmse": 0.833653,
+            "r2": 0.125109
+          },
+          "ar1_history": {
+            "nrmse": 0.910869,
+            "r2": 0.084212
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.204193,
+            "r2": -0.56965
+          },
+          "stacked_blend": {
+            "nrmse": 0.945757,
+            "r2": 0.019045
+          }
+        },
+        "10": {
+          "n_eval_windows": 709,
+          "running_mean_history": {
+            "nrmse": 0.867351,
+            "r2": 0.083095
+          },
+          "ar1_history": {
+            "nrmse": 0.981568,
+            "r2": -0.029987
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.217746,
+            "r2": -0.58171
+          },
+          "stacked_blend": {
+            "nrmse": 0.974269,
+            "r2": -0.020087
+          }
+        },
+        "25": {
+          "n_eval_windows": 596,
+          "running_mean_history": {
+            "nrmse": 0.89304,
+            "r2": -0.089447
+          },
+          "ar1_history": {
+            "nrmse": 0.963988,
+            "r2": -0.109459
+          },
+          "ridge_cross_modal": {
+            "nrmse": 1.168326,
+            "r2": -0.62809
+          },
+          "stacked_blend": {
+            "nrmse": 0.933877,
+            "r2": -0.055054
+          }
+        }
+      }
+    }
+  }
+}
