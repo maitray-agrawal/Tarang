@@ -9,7 +9,7 @@ A reliability-aware multimodal monitor for CNC milling using real vibration, aco
 3. **Infer:** when a sensor is lost, a history-based estimator (`history_hold_conformal`) gives a temporary feature estimate with a 90% conformal band (leave-run-out `R²` `0.33–0.56`, empirical band coverage `0.88–0.89`). It is always labelled **`INFERRED`**, never `OBSERVED`. With fewer than 2 healthy sensors the system abstains.
 4. **Recover and reveal:** a probation-and-ramp handshake (`FAILED -> PROBATION -> RESTORING -> HEALTHY`) restores the sensor (`0` of `9` false restores), and the app reveals how far the estimate was from the real sensor value.
 
-**Repo:** https://github.com/maitray-agrawal/Tarang · **Live:** https://astra-tarang.vercel.app · **Video:** https://youtu.be/juQ7nXV7CEk
+**Repo:** https://github.com/maitray-agrawal/Tarang · **Live:** https://astra-tarang.vercel.app · **Video:** https://youtu.be/juQ7nXV7CEk · **Deployed SHA:** [`/version`](https://tarang-api-555m.onrender.com/version)
 
 ![TARANG Live Dashboard Mid-Demo (Acoustic Fault & Abstention)](docs/img/screenshot.png)
 
@@ -82,6 +82,18 @@ python scripts/results_to_md.py
   - **What Reconstruction Does vs. Does Not Do:** Computes temporary feature estimates + 90% conformal bounds while waiting for sensor recovery and emits `reconstruction_reveal` (estimated vs observed error and band hit/miss) on reconnection. It **does not** reconstruct raw `51.2 kHz`/`48 kHz` waveforms, guarantee conditional 90% coverage on out-of-distribution runs, or improve classification accuracy.
 - **Recovery (`E6` / `E7`)**: Mean `8.0` windows (`257.09 ms`) across completed DEV recoveries (`2/3` runs finished ramp within run span), lower flip rate (`0.3565 < 0.3828` abrupt), and **`0/9` false restores** on drifted probes (`E7`).
 - **Pure-NumPy Export Parity**: `--dry-run` export (`403,508 B`) verified `<= 5.17e-8` (`raw_probs`) / `<= 3.34e-8` (`weights`) vs PyTorch; zero `torch` in runtime container.
+
+---
+
+## Verification and hardening
+
+- **Clean-clone proof:** A fresh `git clone` builds from [backend/Dockerfile](backend/Dockerfile) with zero `data/`, `artifacts/`, `.env`, or `torch`; runs in a `512 MB` (`--memory=512m`) container on `PORT=10000` (idle RSS `301.2 MiB`, post-E2E `300.3 MiB`, post-chaos `295.5 MiB`, `OOMKilled=false`); end-to-end Playwright passes in `12.66 s` (`~12.7 s`), time-to-first-frame `656 ms` desktop / `703 ms` mobile. Deployed commit metadata is exposed live at [`/version`](https://tarang-api-555m.onrender.com/version).
+- **Judge-path simulations (`desktop 1440×900`, `390×844` mobile, `Slow 3G`, `double-click`, `two-tabs`, `40 s backend asleep`):** All 6 scenarios complete the 4-step demo (acoustic noise → `INFERRED` conformal band → 2nd fault abstention → reconnect & reveal) and designed `404` route with `0` console/page errors, `0 px` horizontal overflow, and `0` serious/critical `axe-core` violations; stopping the backend container triggers the honest `"Backend waking up"` banner and recovers automatically to `"WS Stream Active"` on restart.
+- **Chaos:** `15` rapid WebSocket connect/recv/ping/disconnect storm cycles and `50/50` precomputed fault-inject-and-reconnect cycles succeed with `0` inferred values flagged `observed`; invalid JSON returns `422`, oversized payload (`>16 KB`) returns `413`, unknown run ID returns `404`, and disallowed origins (`https://evil.example`) omit `Access-Control-Allow-Origin`.
+- **Security and supply chain:** `npm audit` `0` vulnerabilities, `pip-audit` `0` known CVEs, `bandit -ll` `0` Medium/High findings, full `git log -p --all` regex secret scan `0` hits, `/docs` & `/openapi.json` disabled (`404`) in `TARANG_ENV=prod`, and `0` source maps (`*.map`) or local path leaks in `frontend/dist/`.
+- **Tests:** `114` backend pytest, `36` frontend Vitest (`10` files), and `58` root security, chaos, contract, leakage, DoD, and Playwright E2E checks passing.
+
+These checks prove robustness and honest labelling, not classification accuracy.
 
 ---
 

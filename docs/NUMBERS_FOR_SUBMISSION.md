@@ -1,6 +1,6 @@
 # TARANG — Verified Numbers for Submission (`SNH'26 | AI-04 SenseFusion`)
 
-**Repo:** https://github.com/maitray-agrawal/Tarang · **Live:** https://astra-tarang.vercel.app · **Video:** https://youtu.be/juQ7nXV7CEk
+**Repo:** https://github.com/maitray-agrawal/Tarang · **Live:** https://astra-tarang.vercel.app · **Video:** https://youtu.be/juQ7nXV7CEk · **Deployed SHA:** [`/version`](https://tarang-api-555m.onrender.com/version)
 
 > **Scope & Honesty Guardrail:** Every quantitative claim below comes exclusively from stored **DEV** evaluation artifacts (`9` non-empty runs, `n = 799` windows of Kaggle `imi_vm20i`, CC BY 4.0) and measured runtime benchmarks. **Outer test runs (`dataset4`, `dataset5`, `n = 169` windows) remain sealed and untouched.** The live Render backend runs `tarang-dataset-availability-only` (`SignalDNAHealthProvider` + Ghost Channel v2 `history_hold_conformal` + sensor-health abstention + recovery handshake; fusion classification head is **DEV-only and not promoted**).
 
@@ -31,6 +31,18 @@
 | **Docker `--memory=512m` Runtime RSS** | Idle **`292.70 MiB`**, E2E peak **`293.50 MiB`** (`292.60` mean), 5-min fault peak **`294.20 MiB`** (`293.07` steady tail, `OOMKilled=false`), UI perf **`99 / 100`** (`0` a11y violations) | Torch-free NumPy + 8-session cap stays well below Render Free `512 MiB` RAM ceiling | `docs/deployment.md` Sec. 5 (Docker container benchmark) & `README.md` (Lighthouse) |
 | **Ghost Channel v2 (`history_hold_conformal`)** | Vib (`K=10`) nRMSE `0.7299` `[0.4971, 1.0081]`, R² `0.4381`, cov90 **`0.8818`**; Aco (`K=5`) nRMSE `0.6487` `[0.5262, 0.7364]`, R² `0.5584`, cov90 **`0.8918`**; Pwr (`K=10`) nRMSE `0.7882` `[0.5678, 0.9343]`, R² `0.3341`, cov90 **`0.8914`** | Best simple baseline adopted after rejecting `stacked_blend` (all 3 Δ 95% CIs overlapped `0`: vib `[-0.150, +0.007]`, aco `[-0.063, +0.088]`, pwr `[-0.083, +0.003]`) | `ml/results/reconstruction_dev.json -> global_runtime_method, modalities.{vibration,acoustic,power}` |
 | **Ghost v2 Shift & Gap Bounds (`g=1..25`)** | Lowest per-run cov90: `dataset16` vib `0.6984` (`~0.70`), `dataset18` aco `0.7711`, `dataset27` pwr `0.8163`; gap `g=1->25` aco R² `0.5665 -> -0.0013` | Estimates are useful for short gaps only; marginal 90% coverage drops on shifted runs and stale gaps (`observed=false`) | `ml/results/reconstruction_dev.json -> modalities.*.per_run, gap_length_ablation` |
+
+---
+
+## Verification and hardening
+
+- **Clean-clone proof (`--memory=512m`, `PORT=10000`):** Fresh public clone built from `backend/Dockerfile` without `data/`, `artifacts/`, `.env`, or `torch`; idle RSS `301.2 MiB`, post-E2E `300.3 MiB`, post-chaos `295.5 MiB`, `OOMKilled=false`; clean-clone Playwright E2E `12.66 s` (`~12.7 s`), TTFF `656 ms` desktop / `703 ms` mobile; deployed SHA verified at [`/version`](https://tarang-api-555m.onrender.com/version).
+- **Judge-path simulations (`desktop`, `390×844` mobile, `Slow 3G`, `double-click`, `two-tabs`, `40 s backend asleep`):** All 6 pass the 4-step demo + `404` route with `0` console/page errors, `0 px` overflow, and `0` serious/critical `axe-core` violations; honest `"Backend waking up"` banner transitions automatically back to `"WS Stream Active"`.
+- **Chaos:** `15` rapid WebSocket storm cycles + `50/50` precomputed inject/reconnect cycles with `0` inferred values marked `observed`; invalid JSON `422`, oversized body (`>16 KB`) `413`, unknown run `404`, wrong CORS origin rejected.
+- **Security & supply chain:** `npm audit` `0`, `pip-audit` `0`, `bandit -ll` `0` Med/High, git-history regex secret scan `0`, `/docs` & `/openapi.json` `404` in prod, `0` source maps (`*.map`).
+- **Tests:** `114` backend pytest, `36` frontend Vitest, `58` security/chaos/contracts/leakage/DoD/E2E.
+
+These checks prove robustness and honest labelling, not classification accuracy.
 
 ---
 
